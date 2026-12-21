@@ -19,6 +19,28 @@ Nothing here fixes visual design. Sections are listed in order of importance, wh
 
 **Reachable from everywhere:** Log a Connection (one tap on a phone), and search for a Person.
 
+## Navigation
+
+Navigation is by task, not by area. Three verbs carry everything a person comes to do, and the eight pages sit under them.
+
+| Verb | Caption | Leads to |
+| --- | --- | --- |
+| **Plan** | Who needs a visit | Care list, Timelines, Insights |
+| **Log** | Record a visit | Log a Connection, directly |
+| **Look up** | Find someone | Person search, People, and from there a Person |
+
+- **Log** is the most prominent of the three (gold) and sits in the center at every width.
+- **Plan** and **Look up** open a set of large choices, each with one line saying what it is for. Look up opens with a search field.
+- **Home** is reached from the app name. **Settings** sits apart from the verbs, quiet, for the Admin.
+- The verb that owns the current page is marked as current, and a plain trail under the bar says where you are, for example "Plan › Care list".
+- Insights appears under Plan only for an Admin.
+
+**Large screen:** one top bar: Home at the left, the three verbs as large equal buttons in the center, Settings at the right. Plan and Look up open a full-width band under the bar.
+
+**Phone:** the three verbs are a fixed bottom bar of three large buttons, Log largest. Plan and Look up open a sheet rising from the bottom. A slim top strip holds Home and Settings.
+
+This was chosen from four prototyped designs. A sidebar listing all eight areas was passable; a menu-free Home hub and Team tabs as primary navigation were rejected. The prototypes are on the `prototype` branch.
+
 **Signing in:** by invitation. The user enters their email and receives a link or code. There is no password and no self-registration.
 
 ## Principles for every page
