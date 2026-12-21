@@ -9,7 +9,9 @@ Nothing here fixes visual design. Sections are listed in order of importance, wh
 | # | Page | Purpose | Designed first for | Roles |
 | --- | --- | --- | --- | --- |
 | 1 | Home | What needs my attention | Phone | All |
-| 2 | Care list | Who needs a Connection, who is going | Large screen, print | All |
+| 2 | Care list | A committee Team decides who is going to whom | Large screen | All |
+| 2a | My visits | A Caregiver with Standing assignments sees whom to see next | Phone and large screen | All |
+| 2b | Care sheet | The one-page printed agenda for a Team's meeting | Print | All |
 | 3 | People | Find a Person or Household | Phone | All |
 | 4 | Person | Everything about one Person | Phone | All |
 | 5 | Log a Connection | Record a Connection in seconds | Phone | Coordinator, Admin, Caregivers with a Login |
@@ -32,7 +34,7 @@ Navigation is by task, not by area. Three verbs carry everything a person comes 
 - **Log** is the most prominent of the three (gold) and sits in the center at every width.
 - **Plan** and **Look up** open a set of large choices, each with one line saying what it is for. Look up opens with a search field.
 - **Home** is reached from the app name. **Settings** sits apart from the verbs, quiet, for the Admin.
-- The verb that owns the current page is marked as current, and a plain trail under the bar says where you are, for example "Plan › Care list".
+- The verb that owns the current page is marked as current, and a plain trail under the bar says where you are, for example "Plan › Care list › We Care Committee". Each step but the last is a link.
 - Insights appears under Plan only for an Admin.
 
 **Large screen:** one top bar: Home at the left, the three verbs as large equal buttons in the center, Settings at the right. Plan and Look up open a full-width band under the bar.
@@ -59,7 +61,7 @@ This was chosen from four prototyped designs. A sidebar listing all eight areas 
 
 **Sections**
 
-1. **My Teams.** One card per Team the user belongs to or coordinates, each showing counts of Needs, Overdue, and Due soon. Opens that Team's Care list.
+1. **My Teams.** One card per Team the user belongs to or coordinates, each showing counts of Needs, Overdue, and Due soon. Opens that Team's Care list or My visits.
 2. **My Assignments.** If the user is a Caregiver: the Connections assigned to them, each loggable in one tap.
 3. **Attention.** For Coordinators and Admins: temporary Circumstances up for review, Persons flagged by the last Import, Uncovered Persons, a stale Import reminder.
 4. **Log a Connection** and **Find a Person**, prominent.
@@ -70,26 +72,80 @@ This was chosen from four prototyped designs. A sidebar listing all eight areas 
 
 ## 2. Care list
 
-**Purpose:** a Team sees who needs a Connection and decides who is going. The center of the product.
+**Purpose:** a Team sees who needs a Connection and acts on it. The center of the product.
+
+Teams plan their work in one of two ways, and each way has its own screen. The Team's Rules decide which; nobody configures it.
+
+| The Team's Rules say | Example | The question | Screen |
+| --- | --- | --- | --- |
+| A small set, rotate, or anyone | We Care Committee | Who should go to each Person? | Care list |
+| The same Caregiver, for every Rule | Elders, Pastor | Which of my Households do I see next? | My visits |
+
+A Team is one kind or the other, never a mix.
+
+### Teams
+
+Plan › Care list opens on the user's Teams, not on a list.
+
+- **Your Teams** first, then **Other Teams**. One card per Team.
+- Each card shows counts of Needs, Overdue, Due soon and Current, and how many due rows have no one going yet.
+- Choosing a card opens that Team's Care list or My visits. "Care list" in the trail leads back here.
+
+### Care list (committee Teams)
+
+The meeting works through an agenda one item at a time.
 
 **Sections**
 
-1. **Team and period.** Which Team this is; the period being planned (for example this month). Switch Team here.
-2. **Summary.** How many Needs, Overdue, Due soon, Current. Any Uncovered warning.
-3. **The list.** One row per Person or Household that is due under one of the Team's Rules.
-   - Order: Needs, then Overdue by Lateness, then Due soon.
-   - Each row shows: who, state, which Rule, last completed Connection and by whom, relevant Circumstances (subject to privacy), the assigned Caregiver or a Suggestion.
-   - Row actions: accept or change the Caregiver; log a Connection; open the Person.
-4. **Caregivers.** The Team's Caregivers with how many Assignments each holds this period, to balance the load.
-5. **Print.** Care sheet for the whole Team, or one per Caregiver.
+1. **Header.** The Team and period, counts of Needs, Overdue and Due soon, and Print Care sheet.
+2. **The item.** One Person or Household, in one column, top to bottom:
+   - state, name, how late or when due, and the Rule or the Need; Circumstances (subject to privacy);
+   - the Timeline for the last months (see page 6 for the marks), with a sentence saying how long since the last completed Connection;
+   - **Who is going?** Accept the Suggestion with one button, or choose another Caregiver; each shows how many they already hold.
+3. **Step buttons.** Back, Skip for now, Logged, Next. They are the item's footer and are in view without scrolling on a standard laptop screen.
+4. **Agenda.** Beside the item: every due row under headings Needs, Overdue and Due soon, with progress ("3 of 7 decided") and a button to jump to the next undecided row. It scrolls on its own, under headings that stay in place, so it works with a hundred rows. The current row is marked by a tint, a ring, bold text and an arrow.
+5. **Finish.** When every row is decided or skipped: who is going to whom, grouped by Caregiver, and the skipped rows to go back to.
 
-**Workflows**
+**Order:** Needs, then Overdue by Lateness, then Due soon. Current rows are not on the agenda.
 
-- _Standing review (Elders):_ open the Team; rows are grouped by each Elder's Standing assignments; the meeting walks down the Overdue rows.
-- _Period planning (We Care):_ open the Team for the coming month; accept or change the Suggestion on each row; print a Care sheet per Caregiver.
-- _Logging in the meeting:_ as Caregivers report, the Coordinator taps the row and confirms.
+**Large screen:** item and agenda side by side, filling the window; suitable for a projector. **Phone:** the item fills the screen, the step buttons are fixed above the bottom bar, and the agenda opens as an overlay.
 
-**Large screen:** the full list with the Caregivers panel beside it; suitable for a projector. **Phone:** the list only, one row per card, read-mostly. **Print:** black and white safe; fields not marked for print are omitted; Sensitive items show their neutral label.
+This was chosen from four prototyped designs. One long list, columns per Caregiver, and a board of gaps were set aside.
+
+### My visits (same-Caregiver Teams)
+
+Each Caregiver works their own list. Nobody decides who goes, and there is no plan to commit to: the Caregiver sees where they stand and logs visits as they happen. It does not depend on a meeting. "My visits" is a working name.
+
+**Sections**
+
+1. **Header.** The Team and period.
+2. **Who to see next.** Counts by state, and the pace in plain words: "50 Households · about one visit every week".
+3. **My list.** Every Household with a Standing assignment to me, in one ranked list: Overdue by Lateness, then Due soon, then Current by soonest due. Each row shows state, name, how late or when due, the last visit, Circumstances, a Timeline, and two actions: Log a visit, and Visited today.
+4. **Other Caregivers.** One collapsed line each, in Team order, with counts by state. Opening one shows their list. No ranking or comparison of Caregivers.
+
+A user who is not a Caregiver on the Team sees the Team's Caregivers' lists directly.
+
+An Elder may hold around fifty Households, so the list must stay readable at that length.
+
+This was chosen from three prototyped designs. A pace summary with "see next" cards, and columns by the month each Household falls due, were set aside.
+
+### Care sheet
+
+**Purpose:** leaders print copies, bring them to the meeting, and update the app afterwards. The sheet gives the whole picture of what should be discussed. It is its own page, designed for paper, and not the screen with a print style.
+
+**Sections**
+
+1. **Header.** Team, period, date printed.
+2. **Counts.** Needs, Overdue, Due soon, Current, as numbers.
+3. **Groups.** Needs, then Overdue, then Due soon, with clear space between them. The sheet is grouped by what is needed, not by Caregiver, because the meeting's purpose is to decide who goes.
+4. **Each entry**, two lines:
+   - Who; Why (the Rule or Need, and how late); Last visit (who and when); Going (the Caregiver, or a line to write on with the Suggestion's name in small italics beneath); Done (a checkbox, the narrowest column).
+   - The Timeline for the last months, across the full width.
+5. **Footer.** A legend for the marks.
+
+**Rules:** one US Letter page for a committee Team's usual load. Black and white safe. Fields not marked for print are omitted; Sensitive items show their neutral label.
+
+**Open:** whether a Need's text prints, or only that there is a Need. The Elders need their own sheet, grouped by Elder; the committee sheet does not suit fifty Households each.
 
 ---
 
@@ -160,10 +216,15 @@ This was chosen from four prototyped designs. A sidebar listing all eight areas 
 
 1. **Who and when.** Choose the set (a Team's Persons, a Caregiver's Standing assignments, a Household, a filter from People) and the span of time.
 2. **Rows.** One row per Person:
-   - a mark per Connection: shape for Kind, Caregiver's initials, faces if recorded; attempted and declined marks look different from completed;
+   - a mark per Connection: a round badge with a picture of its Kind (house for a Visit, phone for a Call, envelope for a Card, speech bubble for a Message), in that Kind's color with a white edge. Completed is filled, attempted is hollow, declined is hollow with a slash. No initials; who and when is shown on selecting the mark;
+   - all of a row's marks sit on one line and never stack;
    - a band per Circumstance;
    - empty space where nothing happened.
 3. **Detail.** Selecting a mark shows that Connection; selecting a row opens the Person.
+
+**Length:** a Timeline shows the last 12 months unless the Admin changes the Timeline length in Settings (6, 12, 18 or 24 months). The same length applies wherever a Timeline appears, including the Care list, My visits and the Care sheet.
+
+**Open:** whether a Timeline on My visits shows every Team's Connections or only that Team's, and how a yearly Rule's last visit stays visible when it is older than the Timeline length.
 
 **Large screen:** many rows, a year or more wide. **Phone:** a few rows, scrolling sideways; mainly reached per Person from page 4.
 
@@ -197,9 +258,10 @@ This was chosen from four prototyped designs. A sidebar listing all eight areas 
 2. **Teams.** Teams, their Caregivers, Standing assignments.
 3. **Lists.** Kinds, Reasons, Membership statuses, Circumstances (ongoing or temporary, default review period, Sensitive or not).
 4. **Mood.** Anchor wording; which Kinds offer Mood.
-5. **Privacy.** Per field: which Roles see it, and whether it prints. Notes on or off.
-6. **Logins and Roles.** Invite, assign a Role, remove. Custom Roles.
-7. **Import.** Upload, column mapping, preview of changes, history of Imports, reminder age.
+5. **Timeline length.** How many months a Timeline shows: 6, 12, 18 or 24. Default 12.
+6. **Privacy.** Per field: which Roles see it, and whether it prints. Notes on or off.
+7. **Logins and Roles.** Invite, assign a Role, remove. Custom Roles.
+8. **Import.** Upload, column mapping, preview of changes, history of Imports, reminder age.
 
 **Workflow: Import**
 

@@ -93,11 +93,14 @@ The app's proposal of which Caregiver should go next, from Continuity, history, 
 A Team's view of who needs a Connection and who is going. The center of the product.
 _Avoid:_ Dashboard, Meeting view, Report.
 
+**My visits**
+A Caregiver's own view of their Standing assignments, ranked by who to see next. Teams whose Rules all name the same Caregiver get this in place of a Care list. A working name.
+
 **Care sheet**
-The printed form of a Care list, for the whole Team or for one Caregiver.
+The printed agenda for a Team's meeting: one page, grouped by Needs, Overdue and Due soon, with room to write who is going.
 
 **Timeline**
-A picture of Connections over time: one row per Person, a mark per Connection, a band per Circumstance, and empty space where nothing happened.
+A picture of Connections over time: one row per Person, a mark per Connection showing its Kind, a band per Circumstance, and empty space where nothing happened.
 
 ## Mood
 

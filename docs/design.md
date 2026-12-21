@@ -119,10 +119,29 @@ A compact rhythm. Every gap, margin and padding is one of six steps:
 - The selected face is filled with the highlight gold and ringed in primary.
 - The selected face's Anchor word is shown as text beside the row label.
 
+## Timeline marks
+
+A Connection on a Timeline is a round badge, 25 px across, with a white picture of its Kind.
+
+| Kind | Picture | Token | Value |
+| --- | --- | --- | --- |
+| Visit | House | `--color-kind-visit` | `#3f2c7a` (the primary) |
+| Call | Phone | `--color-kind-call` | `#1565a8` |
+| Card | Envelope | `--color-kind-card` | `#a3381f` |
+| Message | Speech bubble | `--color-kind-message` | `#56660f` |
+
+- Kind is carried by the picture; the color is a second cue. The Kind colors are kept apart from the state colors so that a Call never reads as "Current".
+- Every badge has a white edge, so badges that overlap stay separate.
+- Completed is filled. Attempted is hollow: white inside, with the edge and picture in the Kind's color. Declined is hollow with a slash.
+- All of a row's badges sit on one line. They never stack, and they carry no initials.
+- No band or fill marks the time since the last Connection; the empty stretch of the line shows it. Gold bands on a Timeline mean a Circumstance and nothing else.
+- In print the badges are black.
+
 ## Print
 
 - Black text on white; background fills are dropped.
 - State is carried by the shape and the word alone.
+- The Care sheet is a page designed for paper, sized in points and inches, not a screen with a print style.
 - Fields not marked for print are omitted (see [ADR 0006](adr/0006-privacy-is-configured-per-field.md)).
 
 ## Rules for using the theme

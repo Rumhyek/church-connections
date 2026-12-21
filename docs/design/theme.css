@@ -58,4 +58,10 @@
   --target-min: 48px;            /* smallest height and width of anything tappable */
   --focus-ring: 3px solid var(--color-ink);
   --focus-offset: 3px;
+
+    /* Timeline marks: one color per Kind, kept apart from the state colors. */
+    --color-kind-visit: #3f2c7a;
+    --color-kind-call: #1565a8;
+    --color-kind-card: #a3381f;
+    --color-kind-message: #56660f;
 }
