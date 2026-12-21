@@ -1,0 +1,515 @@
+/* Households variant B, "A column per Elder": a board. Unassigned first, then one column per Elder.
+   Large screen: the page fills the window under the app bar; each column scrolls its own list.
+   Middling widths: the board scrolls sideways inside itself. Phone: one column at a time, picked above it. */
+
+/* ---------- The page fills the window ---------- */
+
+.hb-page {
+    /* The app's top bar (one tall verb button plus padding) and the trail line under it, as on the Care list. */
+    --hb-above: calc(var(--target-min) + var(--space-4) + var(--space-3) * 3 + var(--font-size-body) * var(--line-height-body));
+    /* The shell's bottom padding, kept for the prototype switcher. */
+    --hb-below: calc(var(--target-min) + var(--space-6) * 2);
+
+    height: calc(100dvh - var(--hb-above));
+    min-height: calc(var(--target-min) * 9);
+    margin-bottom: calc(-1 * var(--hb-below));
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-3);
+}
+
+/* ---------- Header: title, status, find: one row on a large screen ---------- */
+
+.head {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+}
+
+.title h1 {
+    font-size: var(--font-size-h2);
+}
+
+.status {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--target-min);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.toast,
+.picked {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.toast {
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.find {
+    position: relative;
+    width: calc(var(--target-min) * 5);
+}
+
+.find-icon {
+    position: absolute;
+    left: var(--space-3);
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    color: var(--color-muted);
+    pointer-events: none;
+}
+
+.find input {
+    width: 100%;
+    padding-left: calc(var(--space-6) + var(--space-2));
+}
+
+/* The phone's column picker; hidden where every column is in view. */
+.picker {
+    display: none;
+}
+
+/* ---------- The board: equal columns, each the full remaining height ---------- */
+
+.board {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--space-2);
+}
+
+.col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* Unassigned: always set apart by a dashed edge; gold when Households are waiting for an Elder. */
+.col-unassigned {
+    border-style: dashed;
+    border-color: var(--color-muted);
+}
+
+.col-unassigned.waiting {
+    border-style: solid;
+    border-color: var(--color-highlight);
+}
+
+.col-unassigned.waiting .col-head {
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+}
+
+/* ---------- Column head: name (the menu), count and bar, and Move here ---------- */
+
+.col-head {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-1) var(--space-2);
+    border-bottom: var(--border);
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.col-title {
+    position: relative;
+}
+
+.col-h {
+    font-size: var(--font-size-body);
+}
+
+.col-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: 0 var(--space-2);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-row);
+    color: inherit;
+    font-weight: var(--font-weight-bold);
+    text-align: left;
+    cursor: pointer;
+}
+
+.col-name:hover .col-name-text {
+    text-decoration: underline;
+}
+
+.col-name-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.chev {
+    flex: none;
+    display: inline-flex;
+    transform: rotate(90deg);
+    transition: transform 0.15s;
+}
+
+.col-name[aria-expanded=true] .chev {
+    transform: rotate(-90deg);
+}
+
+.col-count {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+}
+
+.num {
+    font-size: var(--font-size-h2);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    font-variant-numeric: tabular-nums;
+}
+
+.bar {
+    flex: 1;
+    align-self: center;
+    min-width: var(--space-5);
+    height: var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    border: var(--border);
+    overflow: hidden;
+}
+
+.bar span {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+}
+
+.move {
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    padding: var(--space-1) var(--space-2);
+}
+
+.move-why {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+/* Same height as the Move button, so every column's list starts at the same line. */
+.move-none {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--space-2);
+}
+
+/* ---------- Column list: its own scroll, one line per Household ---------- */
+
+.col-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: var(--space-1);
+}
+
+.empty {
+    padding: var(--space-3) var(--space-2);
+}
+
+/* The whole row is the target, so 40px is enough. */
+.hh {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: calc(var(--target-min) - var(--space-2));
+    padding: 0 var(--space-2);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.hh:hover {
+    background: var(--color-ground);
+}
+
+.hh:hover .hh-name {
+    text-decoration: underline;
+}
+
+/* Selected: a tint, a filled tick and bold. Never the tint alone. */
+.hh.on {
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+}
+
+.hh.on .hh-name {
+    font-weight: var(--font-weight-bold);
+}
+
+.tick,
+.shape {
+    display: inline-flex;
+    align-items: center;
+}
+
+.tick-box {
+    fill: none;
+    stroke: var(--color-muted);
+    stroke-width: 1.5;
+}
+
+.tick-box-on {
+    fill: var(--color-primary);
+}
+
+.tick-mark {
+    fill: none;
+    stroke: var(--color-on-primary);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.hh-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.hh-first {
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+/* ---------- The column menu ---------- */
+
+.menu {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 0;
+    z-index: 6;
+    width: calc(var(--target-min) * 6);
+    max-width: calc(100vw - var(--space-6));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border: var(--border);
+    border-color: var(--color-muted);
+    border-radius: var(--radius-card);
+}
+
+/* The right-hand columns open their menu leftward, so it stays on the page. */
+.col:nth-last-child(-n+3) .menu {
+    left: auto;
+    right: 0;
+}
+
+.menu-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-row);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    text-align: left;
+    cursor: pointer;
+}
+
+.menu-item:hover {
+    background: var(--color-ground);
+}
+
+.menu-why {
+    margin-top: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+.menu-sub {
+    display: flex;
+    flex-direction: column;
+    margin-left: var(--space-4);
+    padding-left: var(--space-1);
+    border-left: var(--border);
+}
+
+.menu-sub .menu-item {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.menu-sub .menu-why {
+    margin-top: 0;
+    white-space: nowrap;
+}
+
+.menu-target {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.menu-none {
+    padding: var(--space-2) var(--space-3);
+}
+
+/* Closes the menu on a tap anywhere else. */
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    padding: 0;
+    background: transparent;
+    border: none;
+    cursor: default;
+}
+
+/* ---------- Middling widths: the board scrolls sideways inside itself ---------- */
+
+@media (max-width: 1099px) {
+    .board {
+        grid-auto-columns: minmax(calc(var(--target-min) * 4), 1fr);
+        overflow-x: auto;
+    }
+}
+
+/* ---------- Phone: one column at a time, picked above it; the page scrolls ---------- */
+
+@media (max-width: 699px) {
+    .hb-page {
+        height: auto;
+        min-height: 0;
+        margin-bottom: 0;
+        padding: var(--space-4);
+    }
+
+    .find {
+        width: 100%;
+    }
+
+    .status {
+        flex-basis: 100%;
+    }
+
+    .picker {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-1);
+    }
+
+    .pick {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        min-height: var(--target-min);
+        padding: var(--space-1) var(--space-2);
+        background: var(--color-surface);
+        border: var(--border);
+        border-radius: var(--radius-row);
+        color: var(--color-ink);
+        font-size: var(--font-size-small);
+        line-height: var(--line-height-heading);
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .pick-unassigned {
+        border-style: dashed;
+        border-color: var(--color-muted);
+    }
+
+    .pick[aria-pressed=true] {
+        background: var(--color-primary);
+        border-style: solid;
+        border-color: var(--color-primary);
+        color: var(--color-on-primary);
+    }
+
+    .pick-name {
+        width: 100%;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-weight: var(--font-weight-bold);
+    }
+
+    .pick-count {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .board {
+        display: block;
+        overflow: visible;
+    }
+
+    .col {
+        display: none;
+    }
+
+    .col.active {
+        display: flex;
+    }
+
+    .col-list {
+        overflow: visible;
+    }
+
+    .hh {
+        min-height: var(--target-min);
+    }
+
+    .menu,
+    .col:nth-last-child(-n+3) .menu {
+        left: 0;
+        right: 0;
+        width: auto;
+    }
+}

@@ -18,9 +18,17 @@
 }
 else
 {
-    <article class="sheet">
+    @foreach (var pg in pages)
+    {
+    var tallies = pg.Tallies;
+    var groups = pg.Groups;
+    <article class="sheet @(pg.ShowGoing ? "" : "no-going")">
         <header class="sheet-head">
-            <h1 class="team">@team.Name</h1>
+            <h1 class="team">@pg.Title</h1>
+            @if (pg.Sub is not null)
+            {
+                <span class="period">@pg.Sub</span>
+            }
             <span class="period">@PrototypeData.Period</span>
             <span class="printed">printed @PrintedOn</span>
         </header>
@@ -34,7 +42,27 @@ else
             }
         </section>
 
-        @if (groups.Count == 0)
+        @if (pg.Summary is { } summary)
+        {
+            <table class="summary">
+                <thead>
+                    <tr><th>@CaregiverWord</th><th>Households</th><th>Overdue</th><th>Due soon</th><th>Current</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in summary)
+                    {
+                        <tr>
+                            <td class="sum-name">@line.Name</td>
+                            <td>@line.Total</td>
+                            <td>@StateMark("overdue") @line.Overdue</td>
+                            <td>@StateMark("due-soon") @line.DueSoon</td>
+                            <td>@StateMark("current") @line.Current</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else if (groups.Count == 0)
         {
             <p class="all-clear">Nobody is waiting on a Need, Overdue or Due soon.</p>
         }
@@ -42,7 +70,12 @@ else
         {
             <table class="cols">
                 <colgroup>
-                    <col class="c-mark" /><col class="c-who" /><col class="c-why" /><col class="c-last" /><col class="c-going" /><col class="c-done" />
+                    <col class="c-mark" /><col class="c-who" /><col class="c-why" /><col class="c-last" />
+                    @if (pg.ShowGoing)
+                    {
+                        <col class="c-going" />
+                    }
+                    <col class="c-done" />
                 </colgroup>
                 <thead>
                     <tr>
@@ -50,7 +83,10 @@ else
                         <th>Who</th>
                         <th>Why</th>
                         <th>Last visit</th>
-                        <th>Going</th>
+                        @if (pg.ShowGoing)
+                        {
+                            <th>Going</th>
+                        }
                         <th class="done-head">Done</th>
                     </tr>
                 </thead>
@@ -60,11 +96,16 @@ else
             {
                 <table class="group">
                     <colgroup>
-                        <col class="c-mark" /><col class="c-who" /><col class="c-why" /><col class="c-last" /><col class="c-going" /><col class="c-done" />
+                        <col class="c-mark" /><col class="c-who" /><col class="c-why" /><col class="c-last" />
+                    @if (pg.ShowGoing)
+                    {
+                        <col class="c-going" />
+                    }
+                    <col class="c-done" />
                     </colgroup>
                     <thead>
                         <tr>
-                            <th colspan="6" class="group-head">
+                            <th colspan="@(pg.ShowGoing ? 6 : 5)" class="group-head">
                                 <span class="group-title">
                                     @StateMark(g.Mark)
                                     <span class="group-word">@g.Title</span>
@@ -103,6 +144,8 @@ else
                                         <div class="last-who">No one yet</div>
                                     }
                                 </td>
+                                @if (pg.ShowGoing)
+                                {
                                 <td class="going">
                                     @if (going is not null)
                                     {
@@ -117,11 +160,12 @@ else
                                         }
                                     }
                                 </td>
+                                }
                                 <td class="done"><span class="box"></span></td>
                             </tr>
                             <tr class="past">
                                 <td></td>
-                                <td colspan="5">
+                                <td colspan="@(pg.ShowGoing ? 5 : 4)">
                                     @* The last months on a line of their own: one bar of Kind badges, today at the right. *@
                                     <svg class="mini" width="100%" height="20" aria-hidden="true">
                                         <line class="base" x1="0" x2="100%" y1="10" y2="10" />
@@ -146,6 +190,8 @@ else
         }
 
         <footer class="sheet-foot">
+            @if (pg.Summary is null)
+            {
             <div class="legend">
                 <span class="foot-label">Marks</span>
                 @foreach (var k in PrototypeData.Kinds)
@@ -155,8 +201,10 @@ else
                 <span class="key"><svg viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Attempted" Mono="true" /></svg>hollow: tried, not done</span>
                 <span class="key"><svg viewBox="0 0 10 10" aria-hidden="true"><line class="now" x1="5" x2="5" y1="0.5" y2="9.5" /></svg>today</span>
             </div>
+            }
         </footer>
     </article>
+    }
 }
 
 @code {
@@ -165,9 +213,7 @@ else
     private static readonly DateOnly Today = PrototypeData.Today;
 
     private Team? team;
-    private List<SheetGroup> groups = [];
-    private List<Tally> tallies = [];
-    private int currentCount;
+    private List<SheetPage> pages = [];
     private IReadOnlyList<CaregiverLoad> loads = [];
     private DateOnly from = PrototypeData.Today.AddMonths(-12);
     private List<DateOnly> monthTicks = [];
@@ -175,6 +221,11 @@ else
     private record SheetGroup(string Title, string Mark, string Note, List<CareListRow> Rows);
     private record Tally(string Word, string Mark, int Count);
     private record Visit(string Who, string When);
+    private record SummaryLine(string Name, int Total, int Overdue, int DueSoon, int Current);
+    // One printed page: a Team's sheet, one Caregiver's sheet, or the summary of every Caregiver's counts.
+    private record SheetPage(string Title, string? Sub, List<Tally> Tallies, List<SheetGroup> Groups, bool ShowGoing, List<SummaryLine>? Summary = null);
+
+    private string CaregiverWord => team?.Key == "elders" ? "Elder" : "Caregiver";
 
     private string Title => team is null ? "Care sheet" : $"Care sheet · {team.Name}";
     private static string PrintedOn => Today.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
@@ -210,27 +261,61 @@ else
         if (team is null) return;
 
         var rows = Session.Rows(team);
+        loads = Session.Caregivers(team);
+        pages = [];
+
+        if (!PrototypeData.IsStandingTeam(team) || team.CaregiverIds.Length == 1)
+        {
+            pages.Add(PageFor(team.Name, null, rows, showGoing: !PrototypeData.IsStandingTeam(team)));
+            return;
+        }
+
+        // Same-Caregiver Teams: a sheet per Caregiver with their own Overdue and Due soon, then one page of counts.
+        var summary = new List<SummaryLine>();
+        foreach (var id in team.CaregiverIds)
+        {
+            var person = PrototypeData.PersonById(id);
+            var own = rows.Where(r => r.StandingCaregiverId == id).ToList();
+            pages.Add(PageFor(person.FullName, team.Name, own, showGoing: false));
+            summary.Add(new(person.FullName, own.Count, own.Count(r => r.Rank == 1), own.Count(r => r.Rank == 2), own.Count(r => r.Rank == 3)));
+        }
+        var none = rows.Where(r => r.StandingCaregiverId is null).ToList();
+        if (none.Count > 0)
+        {
+            summary.Add(new($"No {CaregiverWord} yet", none.Count, none.Count(r => r.Rank == 1), none.Count(r => r.Rank == 2), none.Count(r => r.Rank == 3)));
+        }
+        pages.Add(new SheetPage(team.Name, "Summary", TalliesFor(rows), [], false, summary));
+    }
+
+    private static List<Tally> TalliesFor(IReadOnlyList<CareListRow> rows)
+    {
+        var needs = rows.Count(r => r.Rank == 0);
+        var list = new List<Tally>
+        {
+            new("Overdue", "overdue", rows.Count(r => r.Rank == 1)),
+            new("Due soon", "due-soon", rows.Count(r => r.Rank == 2)),
+            new("Current", "current", rows.Count(r => r.Rank == 3)),
+        };
+        if (needs > 0 || rows.Any(r => r.Rule is null)) list.Insert(0, new(needs == 1 ? "Need" : "Needs", "need", needs));
+        return list;
+    }
+
+    private static SheetPage PageFor(string title, string? sub, IReadOnlyList<CareListRow> rows, bool showGoing)
+    {
         var needs = rows.Where(r => r.Rank == 0).OrderBy(r => r.NeedRaised).ToList();
         var overdue = rows.Where(r => r.Rank == 1).ToList();
         var dueSoon = rows.Where(r => r.Rank == 2).OrderBy(r => r.DaysToDue).ToList();
-        currentCount = rows.Count(r => r.Rank == 3);
 
-        groups = new List<SheetGroup>
+        var groups = new List<SheetGroup>
         {
             new(needs.Count == 1 ? "Need" : "Needs", "need", "one-off requests, oldest first", needs),
             new("Overdue", "overdue", "most late first", overdue),
             new("Due soon", "due-soon", "soonest first", dueSoon),
         }.Where(g => g.Rows.Count > 0).ToList();
 
-        tallies =
-        [
-            new(needs.Count == 1 ? "Need" : "Needs", "need", needs.Count),
-            new("Overdue", "overdue", overdue.Count),
-            new("Due soon", "due-soon", dueSoon.Count),
-            new("Current", "current", currentCount),
-        ];
-
-        loads = Session.Caregivers(team);
+        var tallies = TalliesFor(rows);
+        if (showGoing && tallies[0].Mark != "need") tallies.Insert(0, new("Needs", "need", 0));
+        return new SheetPage(title, sub, tallies, groups, showGoing);
     }
 
     // The purpose in a few words. A Rule whose Reason or Circumstance is Sensitive prints the neutral label.

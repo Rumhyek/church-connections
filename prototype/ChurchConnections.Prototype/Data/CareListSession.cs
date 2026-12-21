@@ -22,6 +22,9 @@ public class CareListSession : IDisposable
     // How many Households each Elder has a Standing assignment for in the test data.
     public const int HouseholdsPerElder = 50;
 
+    // Elder Households with no Standing assignment yet in the test data (new members waiting for an Elder).
+    public const int UnassignedElderHouseholds = 6;
+
     // Ordered: Needs, then Overdue by Lateness, then Due soon, then Current.
     public IReadOnlyList<CareListRow> Rows(Team team)
     {
@@ -33,7 +36,7 @@ public class CareListSession : IDisposable
 
         IEnumerable<CareListRow> all = rows;
         // Elders always carry a realistic load: HouseholdsPerElder each, the rest invented.
-        var want = team.Key == "elders" ? Math.Max(settings.StressRows, HouseholdsPerElder * team.CaregiverIds.Length) : settings.StressRows;
+        var want = team.Key == "elders" ? Math.Max(settings.StressRows, HouseholdsPerElder * team.CaregiverIds.Length + UnassignedElderHouseholds) : settings.StressRows;
         if (want > rows.Count)
         {
             if (!padByTeam.TryGetValue(team.Key, out var pad))
@@ -69,6 +72,19 @@ public class CareListSession : IDisposable
             rows.Count(r => r.Rank == 3),
             rows.Count(r => r.Rank <= 2 && r.AssignedId is null));
     }
+
+    // Give these rows' Standing assignment to a Caregiver, or to no one (null: Unassigned).
+    public void SetStanding(IEnumerable<CareListRow> rows, int? caregiverId)
+    {
+        foreach (var row in rows)
+        {
+            row.StandingCaregiverId = caregiverId;
+            row.AssignedId = caregiverId;
+        }
+        Changed?.Invoke();
+    }
+
+    public void SetStanding(CareListRow row, int? caregiverId) => SetStanding([row], caregiverId);
 
     public void Assign(CareListRow row, int caregiverId)
     {
@@ -154,6 +170,7 @@ public class CareListSession : IDisposable
                 var has = real.Count(r => r.StandingCaregiverId == c);
                 for (var k = has; k < HouseholdsPerElder; k++) owners.Add(c);
             }
+            for (var k = 0; k < UnassignedElderHouseholds; k++) owners.Add(0);
         }
 
         for (var n = 0; n < count; n++)
@@ -167,7 +184,8 @@ public class CareListSession : IDisposable
             var rule = (slot == 0 && !elders) || rules.Count == 0 ? null : rules[rng.Next(rules.Count)];
             var isHousehold = rule is null ? team.Key == "elders" : rule.Unit == "Household";
             var visitees = isHousehold ? new List<int> { id, id + 1 } : new List<int> { id };
-            int? standing = elders ? (n < owners.Count ? owners[n] : caregivers[n % caregivers.Length]) : null;
+            int? standing = elders ? (n < owners.Count ? (owners[n] == 0 ? null : owners[n]) : caregivers[n % caregivers.Length]) : null;
+            var waiting = elders && standing is null;
 
             DateOnly? last = null;
             int? lastBy = null;
@@ -216,6 +234,10 @@ public class CareListSession : IDisposable
             if (standing is { } s)
             {
                 assigned = s;
+            }
+            else if (waiting)
+            {
+                // No Elder yet: nobody assigned, nothing suggested.
             }
             else if (rng.NextDouble() < (team.Key == "pastor" ? 0.6 : 0.35))
             {
@@ -446,7 +468,7 @@ public class CareListRow
     public int? SuggestedId { get; }
     public Person? Suggested => SuggestedId is { } id ? PrototypeData.PersonById(id) : null;
     public string? SuggestionReason { get; }
-    public int? StandingCaregiverId { get; }
+    public int? StandingCaregiverId { get; set; }
     public bool IsStanding => StandingCaregiverId is not null;
 
     // Every Connection with any of the Visitees within the Timeline length (Settings), newest first, any Team.

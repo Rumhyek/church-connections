@@ -281,7 +281,15 @@
         {
             // Inside one Team's Care list, "Care list" is the way back to all my Teams.
             steps.Add((item.Label, "/care-list"));
-            steps.Add((team.Name, null));
+            if (path.EndsWith("/households", StringComparison.OrdinalIgnoreCase))
+            {
+                steps.Add((team.Name, "/care-list?team=" + team.Key));
+                steps.Add(("Households", null));
+            }
+            else
+            {
+                steps.Add((team.Name, null));
+            }
         }
         else
         {

@@ -1,4 +1,5 @@
 using ChurchConnections.Prototype.Components.Pages.CareListVariants;
+using ChurchConnections.Prototype.Components.Pages.HouseholdsVariants;
 using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
 using ChurchConnections.Prototype.Data;
 using Microsoft.AspNetCore.WebUtilities;
@@ -13,6 +14,7 @@ public static class PageVariants
     private static readonly Dictionary<string, string> defaults = new(StringComparer.OrdinalIgnoreCase)
     {
         ["/care-list"] = "C",
+        ["/care-list/households"] = "C",
     };
 
     // The slot for a Care list of a Team where every Rule is "same Caregiver" (Elders, Pastor): the "My visits" screen.
@@ -26,6 +28,12 @@ public static class PageVariants
             new("B", "By Caregiver", typeof(CareListB)),
             new("C", "One at a time", typeof(CareListC)),
             new("D", "Gaps you can see", typeof(CareListD)),
+        ],
+        ["/care-list/households"] =
+        [
+            new("A", "One table", typeof(HouseholdsA)),
+            new("B", "A column per Elder", typeof(HouseholdsB)),
+            new("C", "Guided tasks", typeof(HouseholdsC)),
         ],
         [MyVisitsSlot] =
         [

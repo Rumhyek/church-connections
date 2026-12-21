@@ -1,0 +1,531 @@
+@* Households variant A, "One table": the plain baseline. Where the Team's Coordinator gives each Household its Caregiver
+   (the Standing assignment). A strip of the Team's Caregivers with the count each holds, which filters the table; one
+   table of every Household with a Change control per row; tick several and a bar at the bottom moves them together
+   or spreads them evenly. Every change shows a short confirmation with Undo. Plain rows, no timelines, so 256 stay quick.
+   Prototype: shown to everyone; in the product only the Coordinator and Admins can assign. *@
+@implements IDisposable
+@inject CareListSession Session
+
+@{
+    var shown = Shown();
+    var allShownPicked = shown.Count > 0 && shown.All(r => selected.Contains(r.Id));
+    var shownIds = shown.Select(r => r.Id).ToHashSet();
+    var hiddenPicked = selected.Count(id => !shownIds.Contains(id));
+    var lightest = Lightest();
+}
+
+<div class="page hh-page">
+    <header class="head">
+        <div class="title">
+            <h1>Households</h1>
+            <p class="muted">@Team.Name · who visits each Household</p>
+        </div>
+        <p class="explain small muted">
+            @if (rule is not null)
+            {
+                <span>The Rule sets how often (@rule.ShortName: @rule.IntervalText, by the same @One). Here you choose which @One.</span>
+            }
+            else
+            {
+                <span>Here you choose which @One visits each Household.</span>
+            }
+            A Household keeps its visits and due date when its @One changes.
+        </p>
+    </header>
+
+    <section class="holders" aria-labelledby="holders-h">
+        <div class="holders-head">
+            <h2 id="holders-h" class="section-h">Households held</h2>
+            <p class="small muted">@Plural(all.Count) among @Team.CaregiverIds.Length @(Many)@(EvenShareText). Choose one to see only theirs.</p>
+        </div>
+        <ul class="loads">
+            <li>
+                <button type="button" class="load" aria-pressed="@(filter == Everyone ? "true" : "false")" @onclick="() => SetFilter(Everyone)">
+                    <span class="load-name">Everyone</span>
+                    <span class="load-count"><strong>@all.Count</strong> Households</span>
+                </button>
+            </li>
+            @foreach (var id in Team.CaregiverIds)
+            {
+                var elderId = id;
+                var person = PrototypeData.PersonById(elderId);
+                <li>
+                    <button type="button" class="load" aria-pressed="@(filter == elderId ? "true" : "false")" @onclick="() => SetFilter(elderId)">
+                        <span class="load-name">@person.FullName</span>
+                        <span class="load-count"><strong>@CountOf(elderId)</strong> @(CountOf(elderId) == 1 ? "Household" : "Households")</span>
+                    </button>
+                </li>
+            }
+            <li>
+                <button type="button" class="load load-none @(unassignedCount > 0 ? "waiting" : "")" aria-pressed="@(filter == NoOne ? "true" : "false")" @onclick="() => SetFilter(NoOne)">
+                    <span class="load-name">
+                        @if (unassignedCount > 0)
+                        {
+                            <Icon Name="warning" Size="20" />
+                        }
+                        Unassigned
+                    </span>
+                    <span class="load-count"><strong>@unassignedCount</strong> @(unassignedCount > 0 ? "waiting for " + AnOne : "none waiting")</span>
+                </button>
+            </li>
+        </ul>
+    </section>
+
+    <section class="list" aria-labelledby="list-h">
+        <h2 id="list-h" class="visually-hidden">Every Household and its @One</h2>
+
+        <div class="toolbar">
+            <div class="find">
+                <label for="hh-find" class="visually-hidden">Find a Household</label>
+                <Icon Name="search" Size="20" />
+                <input id="hh-find" type="search" placeholder="Find a Household" autocomplete="off" @bind="search" @bind:event="oninput" />
+            </div>
+            <div class="order">
+                <label for="hh-order">Order</label>
+                <select id="hh-order" @bind="sort">
+                    <option value="unassigned">Unassigned first</option>
+                    <option value="name">Name, A to Z</option>
+                    <option value="elder">By @One</option>
+                    <option value="due">Due soonest</option>
+                </select>
+            </div>
+            <p class="shown-count small muted">Showing @shown.Count of @all.Count</p>
+            @if (shown.Count > 0)
+            {
+                @if (allShownPicked)
+                {
+                    <button type="button" class="btn btn-quiet" @onclick="() => PickAll(shown, false)">Clear the @shown.Count shown</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-quiet" @onclick="() => PickAll(shown, true)">Select all @shown.Count shown</button>
+                }
+            }
+        </div>
+
+        @if (shown.Count == 0)
+        {
+            <div class="empty">
+                <p>No Households match.</p>
+                <button type="button" class="btn btn-quiet" @onclick="ShowEveryone">Show every Household</button>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="hh">
+                    <caption class="visually-hidden">Households and their @Many, @FilterText</caption>
+                    <thead>
+                        <tr>
+                            <th class="c-pick" scope="col">
+                                <label class="pick">
+                                    <input type="checkbox" checked="@allShownPicked" @onchange="e => PickAll(shown, e.Value is true)" />
+                                    <span class="visually-hidden">Select all @shown.Count shown</span>
+                                </label>
+                            </th>
+                            <th scope="col">Household</th>
+                            <th scope="col">@One</th>
+                            <th scope="col">State</th>
+                            <th scope="col">Last visit</th>
+                            <th scope="col">Due</th>
+                            <th scope="col"><span class="visually-hidden">Change</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in shown)
+                        {
+                            var r = row;
+                            var picked = selected.Contains(r.Id);
+                            <tr @key="r.Id" class="@(picked ? "picked" : null)">
+                                <td class="c-pick">
+                                    <label class="pick">
+                                        <input type="checkbox" checked="@picked" @onchange="e => Pick(r.Id, e.Value is true)" />
+                                        <span class="visually-hidden">Select @r.Who</span>
+                                    </label>
+                                </td>
+                                <td class="c-name">
+                                    <a href="@r.Href">@r.Who</a>
+                                    <span class="small muted">@Address(r)</span>
+                                </td>
+                                <td class="c-elder">
+                                    @if (r.StandingCaregiverId is { } eid)
+                                    {
+                                        <span>@PrototypeData.PersonById(eid).FullName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="unassigned"><Icon Name="warning" Size="20" /> Unassigned</span>
+                                    }
+                                </td>
+                                <td class="c-state">
+                                    @if (r.IsNeed)
+                                    {
+                                        <span class="chip chip-highlight">Need</span>
+                                    }
+                                    else
+                                    {
+                                        <StateChip State="r.State" />
+                                    }
+                                </td>
+                                <td class="c-last">
+                                    <span class="m-label small muted">Last visit </span>
+                                    @if (r.LastDate is { } d)
+                                    {
+                                        <span>@PrototypeData.Date(d)</span>
+                                        @if (r.LastCaregiver is { } by)
+                                        {
+                                            <span class="small muted">by @by.ShortName</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">None yet</span>
+                                    }
+                                </td>
+                                <td class="c-due">
+                                    <span class="m-label small muted">Due </span>
+                                    <span>@PrototypeData.Date(r.Due)</span>
+                                    @if (r.State != CareState.Current)
+                                    {
+                                        <span class="small @StateChip.TextClass(r.State)">@r.LatenessText</span>
+                                    }
+                                </td>
+                                <td class="c-act">
+                                    @if (changingId == r.Id)
+                                    {
+                                        <div class="change">
+                                            <label for="@($"elder-{r.Id}")" class="visually-hidden">@One for @r.Who</label>
+                                            <select id="@($"elder-{r.Id}")" @onchange="e => ChangeTo(r, e.Value?.ToString())">
+                                                <option value="" selected>Choose @AnOne</option>
+                                                @foreach (var id in Team.CaregiverIds)
+                                                {
+                                                    <option value="@id" disabled="@(id == r.StandingCaregiverId)">@OptionText(id, r.StandingCaregiverId, lightest)</option>
+                                                }
+                                                @if (r.StandingCaregiverId is not null)
+                                                {
+                                                    <option value="none">Unassigned (no @One)</option>
+                                                }
+                                            </select>
+                                            <button type="button" class="btn btn-quiet" @onclick="() => changingId = null"><Icon Name="close" /> Cancel</button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="acts">
+                                            @if (r.StandingCaregiverId is null && lightest is { } sid)
+                                            {
+                                                <button type="button" class="btn btn-secondary give" title="Suggested: the @One with the fewest Households (@CountOf(sid))" @onclick="() => Give(r, sid)">
+                                                    <span>Give to @PrototypeData.PersonById(sid).ShortName</span>
+                                                    <span class="give-why">suggested · fewest Households</span>
+                                                </button>
+                                            }
+                                            <button type="button" class="btn btn-quiet" @onclick="() => changingId = r.Id">Change<span class="visually-hidden"> the @One for @r.Who</span></button>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @* The bottom dock: the confirmation with Undo, and the bar for the ticked rows. Sticks to the bottom while scrolling. *@
+    <div class="dock">
+        <div role="status" aria-live="polite">
+            @if (confirmation is { } c)
+            {
+                <div class="confirm">
+                    <Icon Name="check" Size="20" />
+                    <span class="confirm-text">@c.Message</span>
+                    @if (c.Undo.Count > 0)
+                    {
+                        <button type="button" class="btn btn-quiet" @onclick="Undo"><Icon Name="back" /> Undo</button>
+                    }
+                    <button type="button" class="btn btn-quiet" @onclick="() => confirmation = null"><Icon Name="close" /> Dismiss</button>
+                </div>
+            }
+        </div>
+
+        @if (selected.Count > 0)
+        {
+            var spreadTo = SpreadTargets();
+            <div class="bulk" role="region" aria-label="Selected Households">
+                <div class="bulk-move">
+                    <span>Move <strong>@Plural(selected.Count)</strong><span class="small muted">@(hiddenPicked > 0 ? $" ({hiddenPicked} not shown)" : "")</span> to</span>
+                    <label for="bulk-to" class="visually-hidden">Move to</label>
+                    <select id="bulk-to" @bind="bulkTarget">
+                        <option value="">Choose @AnOne</option>
+                        @foreach (var id in Team.CaregiverIds)
+                        {
+                            <option value="@id">@OptionText(id, null, null)</option>
+                        }
+                        <option value="none">Unassigned (no @One)</option>
+                    </select>
+                    <button type="button" class="btn btn-primary" disabled="@(bulkTarget == "")" @onclick="MoveSelected">Move</button>
+                </div>
+                <div class="bulk-other">
+                    <button type="button" class="btn btn-quiet" disabled="@(spreadTo.Count == 0)" title="@SpreadTitle(spreadTo)" @onclick="SpreadSelected">@SpreadLabel(spreadTo)</button>
+                    <button type="button" class="btn btn-quiet" @onclick="ClearSelection"><Icon Name="close" /> Clear selection</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private const int Everyone = -1;
+    private const int NoOne = 0;
+
+    private sealed record Confirmation(string Message, List<(CareListRow Row, int? Previous)> Undo);
+
+    private string? loadedTeamKey;
+    private Rule? rule;
+    private List<CareListRow> all = [];
+    private Dictionary<int, (string Name, string Address)> names = [];
+    private Dictionary<int, int> counts = [];
+    private int unassignedCount;
+
+    private int filter = Everyone;
+    private string search = "";
+    private string sort = "unassigned";
+    private readonly HashSet<int> selected = [];
+    private int? changingId;
+    private string bulkTarget = "";
+    private Confirmation? confirmation;
+
+    private string One => Team.Key == "elders" ? "Elder" : "Caregiver";
+    private string Many => One + "s";
+    private string AnOne => Team.Key == "elders" ? "an Elder" : "a Caregiver";
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet()
+    {
+        if (loadedTeamKey != Team.Key)
+        {
+            loadedTeamKey = Team.Key;
+            filter = Everyone;
+            search = "";
+            selected.Clear();
+            changingId = null;
+            bulkTarget = "";
+            confirmation = null;
+            rule = PrototypeData.Rules.FirstOrDefault(x => x.TeamKey == Team.Key && x.Continuity == "Same Caregiver")
+                ?? PrototypeData.Rules.FirstOrDefault(x => x.TeamKey == Team.Key);
+        }
+        Load();
+    }
+
+    private void Load()
+    {
+        all = Session.Rows(Team).ToList();
+        names = new Dictionary<int, (string, string)>();
+        foreach (var r in all)
+        {
+            var h = r.Household;
+            names[r.Id] = (h.Name, h.Address);
+        }
+        counts = Team.CaregiverIds.ToDictionary(id => id, id => all.Count(r => r.StandingCaregiverId == id));
+        unassignedCount = all.Count(r => r.StandingCaregiverId is null);
+        selected.IntersectWith(all.Select(r => r.Id));
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+
+    // ---------- What is shown ----------
+
+    private List<CareListRow> Shown()
+    {
+        IEnumerable<CareListRow> rows = all;
+        if (filter == NoOne) rows = rows.Where(r => r.StandingCaregiverId is null);
+        else if (filter != Everyone) rows = rows.Where(r => r.StandingCaregiverId == filter);
+
+        var q = search.Trim();
+        if (q.Length > 0)
+        {
+            rows = rows.Where(r => names[r.Id].Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || names[r.Id].Address.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var ordered = sort switch
+        {
+            "name" => rows.OrderBy(r => names[r.Id].Name),
+            "elder" => rows.OrderBy(r => r.StandingCaregiverId is { } id ? TeamOrder(id) : -1).ThenBy(r => names[r.Id].Name),
+            "due" => rows.OrderBy(r => r.Due).ThenBy(r => names[r.Id].Name),
+            _ => rows.OrderBy(r => r.StandingCaregiverId is null ? 0 : 1).ThenBy(r => names[r.Id].Name),
+        };
+        return ordered.ThenBy(r => names[r.Id].Address).ToList();
+    }
+
+    private string Address(CareListRow r) => names.TryGetValue(r.Id, out var n) ? n.Address : "";
+
+    private string FilterText => filter == Everyone ? "every Household"
+        : filter == NoOne ? "Unassigned only"
+        : $"{PrototypeData.PersonById(filter).FullName}'s only";
+
+    private void SetFilter(int value)
+    {
+        filter = value;
+        changingId = null;
+    }
+
+    private void ShowEveryone()
+    {
+        filter = Everyone;
+        search = "";
+    }
+
+    // ---------- Loads ----------
+
+    private int CountOf(int caregiverId) => counts.TryGetValue(caregiverId, out var n) ? n : 0;
+
+    private int TeamOrder(int caregiverId)
+    {
+        var i = Array.IndexOf(Team.CaregiverIds, caregiverId);
+        return i < 0 ? int.MaxValue : i;
+    }
+
+    // The Caregiver holding the fewest Households; the first in Team order on a tie.
+    private int? Lightest() => Team.CaregiverIds.Length == 0 ? null : Team.CaregiverIds.MinBy(id => CountOf(id));
+
+    private string EvenShareText => Team.CaregiverIds.Length == 0 || all.Count == 0
+        ? ""
+        : $": an even share is about {Math.Round(all.Count / (double)Team.CaregiverIds.Length)} each";
+
+    private string OptionText(int id, int? current, int? suggested)
+    {
+        var text = $"{PrototypeData.PersonById(id).FullName} · {Plural(CountOf(id))}";
+        if (id == current) text += " · has it now";
+        else if (current is null && id == suggested) text += " · suggested";
+        return text;
+    }
+
+    private static string Plural(int n) => n == 1 ? "1 Household" : $"{n} Households";
+
+    private static string NameOf(int? id) => id is { } i ? PrototypeData.PersonById(i).FullName : "Unassigned";
+
+    // ---------- Selecting ----------
+
+    private void Pick(int id, bool on)
+    {
+        if (on) selected.Add(id);
+        else selected.Remove(id);
+    }
+
+    private void PickAll(List<CareListRow> rows, bool on)
+    {
+        foreach (var r in rows)
+        {
+            if (on) selected.Add(r.Id);
+            else selected.Remove(r.Id);
+        }
+    }
+
+    private void ClearSelection()
+    {
+        selected.Clear();
+        bulkTarget = "";
+    }
+
+    private List<CareListRow> SelectedRows() => all.Where(r => selected.Contains(r.Id)).ToList();
+
+    // ---------- Changing ----------
+
+    private void ChangeTo(CareListRow row, string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return;
+        int? to = value == "none" ? null : int.Parse(value);
+        Apply([(row, to)], to is null ? $"{row.Who} is now Unassigned." : $"{row.Who} now goes to {NameOf(to)}.");
+    }
+
+    private void Give(CareListRow row, int caregiverId) =>
+        Apply([(row, (int?)caregiverId)], $"{row.Who} now goes to {NameOf(caregiverId)}.");
+
+    private void MoveSelected()
+    {
+        if (string.IsNullOrEmpty(bulkTarget)) return;
+        int? to = bulkTarget == "none" ? null : int.Parse(bulkTarget);
+        var rows = SelectedRows().Where(r => r.StandingCaregiverId != to).ToList();
+        var froms = rows.Select(r => r.StandingCaregiverId).Distinct().ToList();
+        var from = froms.Count == 1 ? $" from {NameOf(froms[0])}" : "";
+        Apply(rows.Select(r => (Row: r, To: to)).ToList(), $"Moved {Plural(rows.Count)}{from} to {NameOf(to)}.");
+        bulkTarget = "";
+    }
+
+    // The Caregivers who hold none of the ticked Households: the ones an even spread can go to.
+    private List<int> SpreadTargets()
+    {
+        var holders = SelectedRows().Where(r => r.StandingCaregiverId is not null).Select(r => r.StandingCaregiverId!.Value).ToHashSet();
+        return Team.CaregiverIds.Where(id => !holders.Contains(id)).ToList();
+    }
+
+    private string SpreadLabel(List<int> targets) =>
+        targets.Count == Team.CaregiverIds.Length ? $"Spread evenly among the {Many}" : $"Spread evenly among the other {Many}";
+
+    private string SpreadTitle(List<int> targets) => targets.Count == 0
+        ? $"Every {One} already holds one of these"
+        : "To " + string.Join(", ", targets.Select(id => PrototypeData.PersonById(id).FullName)) + ", lightest loads first";
+
+    // Fill the lightest loads first, then hand the ticked Households out A to Z in Team order,
+    // so each Caregiver's new Households sit together by name.
+    private void SpreadSelected()
+    {
+        var targets = SpreadTargets();
+        var rows = SelectedRows().OrderBy(r => names[r.Id].Name).ThenBy(r => names[r.Id].Address).ToList();
+        if (targets.Count == 0 || rows.Count == 0) return;
+
+        var load = targets.ToDictionary(id => id, id => CountOf(id));
+        var share = targets.ToDictionary(id => id, _ => 0);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var to = targets.MinBy(id => load[id]);
+            load[to]++;
+            share[to]++;
+        }
+
+        var plan = new List<(CareListRow Row, int? To)>();
+        var next = 0;
+        foreach (var id in targets)
+        {
+            for (var k = 0; k < share[id]; k++) plan.Add((rows[next++], id));
+        }
+
+        var parts = targets.Where(id => share[id] > 0).Select(id => $"{share[id]} to {NameOf(id)}");
+        Apply(plan, $"Spread {Plural(rows.Count)}: {string.Join(", ", parts)}.");
+    }
+
+    private void Apply(List<(CareListRow Row, int? To)> plan, string message)
+    {
+        var changes = plan.Where(p => p.Row.StandingCaregiverId != p.To).ToList();
+        changingId = null;
+        selected.ExceptWith(plan.Select(p => p.Row.Id));
+        if (changes.Count == 0) return;
+
+        var undo = changes.Select(p => (Row: p.Row, Previous: p.Row.StandingCaregiverId)).ToList();
+        foreach (var g in changes.GroupBy(p => p.To))
+        {
+            Session.SetStanding(g.Select(p => p.Row).ToList(), g.Key);
+        }
+        confirmation = new Confirmation(message, undo);
+    }
+
+    private void Undo()
+    {
+        if (confirmation is not { } c || c.Undo.Count == 0) return;
+        foreach (var g in c.Undo.GroupBy(u => u.Previous))
+        {
+            Session.SetStanding(g.Select(u => u.Row).ToList(), g.Key);
+        }
+        confirmation = new Confirmation($"Undone: {Plural(c.Undo.Count)} back as they were.", []);
+    }
+}

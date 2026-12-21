@@ -1,0 +1,580 @@
+/* Households variant C, "Guided tasks": the overview of counts, the tasks as large choices, one flow step at a time,
+   and every Household folded away at the bottom. Phone: one column. */
+
+.hc-page {
+    gap: var(--space-5);
+}
+
+/* ---------- Header ---------- */
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+}
+
+.head h1 {
+    font-size: var(--font-size-h2);
+}
+
+.lede {
+    flex-basis: 100%;
+}
+
+.section-h {
+    font-size: var(--font-size-h3);
+}
+
+/* ---------- Confirmation with Undo ---------- */
+
+.done-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-card);
+}
+
+.done-text {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.done-text ::deep .icon {
+    flex: none;
+    color: var(--color-primary);
+}
+
+.done-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* ---------- Overview: waiting Households first, then each Caregiver's count ---------- */
+
+.overview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.waiting {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    align-self: flex-start;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+    border-radius: var(--radius-card);
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.waiting ::deep .icon {
+    flex: none;
+}
+
+.loads {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    gap: var(--space-2);
+}
+
+.load {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    min-width: 0;
+}
+
+.load-name {
+    font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+.load-count {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tasks: large choices ---------- */
+
+.tasks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.task-grid,
+.ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.task {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    padding: var(--space-4) var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.task:hover {
+    border-color: var(--color-primary);
+}
+
+.task:hover .task-title {
+    text-decoration: underline;
+}
+
+.task-title {
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-primary);
+}
+
+.task-or {
+    font-size: var(--font-size-body);
+}
+
+.task-line {
+    color: var(--color-muted);
+}
+
+.task-first {
+    background: var(--color-highlight);
+    border-color: var(--color-highlight);
+}
+
+.task-first .task-title,
+.task-first .task-line {
+    color: var(--color-on-highlight);
+}
+
+.task-first:hover {
+    border-color: var(--color-on-highlight);
+}
+
+/* ---------- A flow: one step at a time ---------- */
+
+.flow {
+    max-width: 880px;
+    gap: var(--space-3);
+}
+
+.flow-h {
+    font-size: var(--font-size-body);
+    color: var(--color-muted);
+}
+
+.step-h {
+    font-size: var(--font-size-h3);
+}
+
+.step-h:focus {
+    outline: none;
+}
+
+.hh-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.hh-card p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.ask {
+    font-weight: var(--font-weight-bold);
+    margin-top: var(--space-2);
+}
+
+/* The suggested Caregiver: one big button. */
+.big {
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--font-size-h3);
+    white-space: normal;
+    text-align: left;
+}
+
+.big-why {
+    font-size: var(--font-size-small);
+}
+
+.or {
+    margin-top: var(--space-1);
+}
+
+/* The other Caregivers: smaller buttons with their counts. */
+.picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.pick {
+    padding: var(--space-2) var(--space-4);
+}
+
+.pick-count {
+    font-weight: var(--font-weight-normal);
+    font-variant-numeric: tabular-nums;
+}
+
+.pick:disabled {
+    cursor: default;
+    color: var(--color-muted);
+}
+
+.flow-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+.push {
+    margin-left: auto;
+}
+
+.btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+/* ---------- Plans, previews and lists inside a flow ---------- */
+
+.plan,
+.ticks,
+.results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.plan {
+    max-height: 22rem;
+    overflow-y: auto;
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.plan li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) var(--space-4);
+}
+
+.plan li + li {
+    border-top: var(--border);
+}
+
+.plan-to {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.check {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.preview {
+    width: auto;
+    max-width: 100%;
+}
+
+.preview th,
+.preview td {
+    padding: var(--space-1) var(--space-4) var(--space-1) 0;
+}
+
+.preview thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.preview tbody th {
+    font-weight: var(--font-weight-normal);
+}
+
+.preview .num {
+    text-align: right;
+}
+
+.preview .moved th,
+.preview .moved td {
+    font-weight: var(--font-weight-bold);
+}
+
+.which summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.which-h {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-body);
+}
+
+.which-list {
+    color: var(--color-muted);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.how-many input {
+    width: 8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.find input {
+    width: 100%;
+    max-width: 28rem;
+}
+
+.from {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+}
+
+.from legend {
+    padding: 0;
+    font-weight: var(--font-weight-bold);
+}
+
+.tick-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+}
+
+.tick-row input {
+    flex: none;
+}
+
+.results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.result:hover {
+    border-color: var(--color-primary);
+}
+
+.result-who {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+}
+
+.result-who .small {
+    font-weight: var(--font-weight-normal);
+}
+
+/* ---------- Every Household: folded away ---------- */
+
+.all {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.all-h {
+    font-size: var(--font-size-body);
+}
+
+.all-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+    text-align: left;
+    cursor: pointer;
+}
+
+.all-toggle:hover {
+    border-color: var(--color-primary);
+}
+
+.chev {
+    display: inline-flex;
+    color: var(--color-primary);
+    transition: transform 0.15s;
+}
+
+.all-toggle[aria-expanded=true] .chev {
+    transform: rotate(90deg);
+}
+
+.all-count {
+    font-weight: var(--font-weight-normal);
+}
+
+.all-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.all-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3) var(--space-4);
+}
+
+.all-showing {
+    align-self: center;
+}
+
+.hh-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.hh {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+}
+
+.hh + .hh {
+    border-top: var(--border);
+}
+
+.hh-who {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.hh-who .small {
+    margin-left: var(--space-1);
+}
+
+.hh-move {
+    padding: var(--space-2) var(--space-4);
+}
+
+/* ---------- Phone: one column ---------- */
+
+@media (max-width: 699px) {
+    .task-grid,
+    .ways {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .waiting {
+        align-self: stretch;
+        font-size: var(--font-size-body);
+    }
+
+    .big {
+        align-self: stretch;
+    }
+
+    .picks .pick {
+        flex: 1 1 auto;
+    }
+
+    .push {
+        margin-left: 0;
+    }
+
+    .flow-nav .btn {
+        flex: 1 1 auto;
+    }
+
+    .hh {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "who move"
+            "elder move";
+        padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    }
+
+    .hh-who { grid-area: who; }
+    .hh-elder { grid-area: elder; }
+    .hh-move { grid-area: move; }
+}

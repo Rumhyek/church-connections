@@ -1,0 +1,513 @@
+@* Households variant B, "A column per Elder": the balance made visible. An Unassigned column first, then one column
+   per Elder in Team order, each with its count and a bar against the fullest column. Tap Households to select them
+   (across columns), then press "Move here" on another column. A column's menu handles an Elder stepping down.
+   The app suggests (the lightest load), people decide: nothing moves until someone presses a button. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page hb-page">
+    <header class="head">
+        <div class="title">
+            <h1>Households</h1>
+            <p class="small muted">@Team.Name · @rows.Count Households · about @EvenShare each if shared evenly</p>
+        </div>
+
+        <div class="status" role="status">
+            @if (change is not null)
+            {
+                <p class="toast">
+                    <span>@change.Message</span>
+                    @if (change.Before.Count > 0)
+                    {
+                        <button type="button" class="btn btn-quiet" @onclick="Undo">Undo</button>
+                    }
+                </p>
+            }
+            @if (selected.Count > 0)
+            {
+                <p class="picked">
+                    <strong>@selected.Count selected</strong>
+                    <button type="button" class="btn btn-quiet" @onclick="ClearSelection">Clear</button>
+                </p>
+            }
+            else if (change is null && query.Length == 0)
+            {
+                <p class="small muted">Tap Households to select them, then press Move on another column.</p>
+            }
+            @if (query.Length > 0)
+            {
+                var matches = MatchCount;
+                <p class="picked">
+                    <span>@matches @(matches == 1 ? "match" : "matches")</span>
+                    @if (matches > 0)
+                    {
+                        <button type="button" class="btn btn-quiet" @onclick="SelectMatches">Select @(matches == 1 ? "it" : $"all {matches}")</button>
+                    }
+                </p>
+            }
+        </div>
+
+        <div class="find">
+            <label for="hb-find" class="visually-hidden">Find a Household</label>
+            <span class="find-icon"><Icon Name="search" Size="20" /></span>
+            <input id="hb-find" type="search" placeholder="Find a Household" autocomplete="off" @bind="query" @bind:event="oninput" />
+        </div>
+    </header>
+
+    @* Phone: one column at a time, chosen here. Hidden on wider screens, where every column is in view. *@
+    <div class="picker" role="group" aria-label="Show the Households of">
+        @foreach (var key in Keys)
+        {
+            var k = key;
+            <button type="button" class="pick @(k == 0 ? "pick-unassigned" : "")" aria-pressed="@(k == active ? "true" : "false")" @onclick="() => active = k">
+                <span class="pick-name">@(k == 0 ? "Unassigned" : PrototypeData.PersonById(k).ShortName)</span>
+                <span class="pick-count">@(CountOf(k))@(SuggestedKey == k ? " · Suggested" : "")</span>
+            </button>
+        }
+    </div>
+
+    <div class="board">
+        @foreach (var key in Keys)
+        {
+            var k = key;
+            var name = NameOf(k);
+            var all = byKey[k];
+            var shown = Visible(k);
+            var moveCount = MoveCount(k);
+            var suggested = SuggestedKey == k;
+            var classes = "col" + (k == 0 ? " col-unassigned" : "") + (k == 0 && all.Count > 0 ? " waiting" : "") + (k == active ? " active" : "");
+
+            <section class="@classes" aria-labelledby="col-@k">
+                <div class="col-head">
+                    <div class="col-title">
+                        <h2 id="col-@k" class="col-h">
+                            <button type="button" class="col-name" title="@name" aria-haspopup="true" aria-expanded="@(menuFor == k ? "true" : "false")" @onclick="() => ToggleMenu(k)">
+                                <span class="col-name-text">@name</span>
+                                <span class="chev" aria-hidden="true"><Icon Name="forward" Size="20" /></span>
+                            </button>
+                        </h2>
+
+                        @if (menuFor == k)
+                        {
+                            @ColumnMenu(k)
+                        }
+                    </div>
+
+                    <p class="col-count">
+                        <span class="num">@all.Count</span>
+                        <span class="small">@(k == 0 ? "waiting" : all.Count == 1 ? "Household" : "Households")</span>
+                        @if (k != 0)
+                        {
+                            <span class="bar" aria-hidden="true"><span style="width: @(BarPercent(all.Count))%"></span></span>
+                        }
+                    </p>
+
+                    @if (moveCount > 0)
+                    {
+                        <button type="button" class="btn move @(suggested ? "btn-secondary" : "btn-quiet")" @onclick="() => MoveSelectedTo(k)">
+                            <span>Move @moveCount here<span class="visually-hidden">: @name</span></span>
+                            @if (suggested)
+                            {
+                                <span class="move-why">Suggested: lightest load</span>
+                            }
+                        </button>
+                    }
+                    else if (selected.Count > 0)
+                    {
+                        <p class="move-none small muted">@(SelectedIn(k) > 0 ? $"{SelectedIn(k)} selected here" : "")</p>
+                    }
+                </div>
+
+                <ul class="col-list" aria-label="@(k == 0 ? "Unassigned Households" : $"{name}'s Households")">
+                    @if (all.Count == 0)
+                    {
+                        <li class="empty small muted">@(k == 0 ? "Every Household has an Elder." : "No Households yet.")</li>
+                    }
+                    else if (shown.Count == 0)
+                    {
+                        <li class="empty small muted">No matches</li>
+                    }
+                    @foreach (var row in shown)
+                    {
+                        var id = row.Id;
+                        var on = selected.Contains(id);
+                        <li>
+                            <button type="button" class="hh @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")" title="@Tip(row)" @onclick="e => Toggle(k, id, e)">
+                                <span class="tick" aria-hidden="true">
+                                    @if (on)
+                                    {
+                                        <svg width="18" height="18" viewBox="0 0 18 18"><rect class="tick-box-on" x="1" y="1" width="16" height="16" rx="3" /><path class="tick-mark" d="M4.5 9.5 L7.5 12.5 L13.5 5.5" /></svg>
+                                    }
+                                    else
+                                    {
+                                        <svg width="18" height="18" viewBox="0 0 18 18"><rect class="tick-box" x="1.5" y="1.5" width="15" height="15" rx="3" /></svg>
+                                    }
+                                </span>
+                                <span class="shape @StateChip.TextClass(row.State)">
+                                    @switch (row.State)
+                                    {
+                                        case CareState.Current:
+                                            <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+                                            break;
+                                        case CareState.DueSoon:
+                                            <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+                                            break;
+                                        default:
+                                            <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                                            break;
+                                    }
+                                    <span class="visually-hidden">@row.StateWord</span>
+                                </span>
+                                <span class="hh-name">@row.Household.Name <span class="hh-first">@row.Person.FirstName</span></span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+
+    @if (menuFor is not null)
+    {
+        <button type="button" class="backdrop" tabindex="-1" aria-label="Close the menu" @onclick="CloseMenu"></button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private sealed record Change(string Message, List<(int Id, int? Was)> Before);
+
+    private List<CareListRow> rows = [];
+    // Column key: 0 is Unassigned, otherwise the Elder's Person id. Each column's rows A to Z.
+    private Dictionary<int, List<CareListRow>> byKey = new() { [0] = new List<CareListRow>() };
+    private readonly Dictionary<int, int> keyOfRow = [];
+    private readonly HashSet<int> selected = [];
+    private (int Key, int Id)? anchor;
+    private string query = "";
+    private Change? change;
+    private int? menuFor;
+    private bool moveAllOpen;
+    private int active;
+    private string? teamKey;
+
+    private IEnumerable<int> Keys => new[] { 0 }.Concat(Team.CaregiverIds);
+
+    private int EvenShare => Team.CaregiverIds.Length == 0 ? 0 : (int)Math.Round(rows.Count / (double)Team.CaregiverIds.Length);
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet()
+    {
+        Load();
+        if (teamKey != Team.Key)
+        {
+            teamKey = Team.Key;
+            selected.Clear();
+            anchor = null;
+            change = null;
+            query = "";
+            CloseMenu();
+            active = byKey[0].Count > 0 || Team.CaregiverIds.Length == 0 ? 0 : Team.CaregiverIds[0];
+        }
+    }
+
+    private void Load()
+    {
+        rows = Session.Rows(Team).ToList();
+        byKey = new Dictionary<int, List<CareListRow>> { [0] = new List<CareListRow>() };
+        foreach (var id in Team.CaregiverIds) byKey[id] = new List<CareListRow>();
+        keyOfRow.Clear();
+        var sorted = rows
+            .OrderBy(r => r.Household.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(r => r.Person.FirstName, StringComparer.CurrentCultureIgnoreCase);
+        foreach (var r in sorted)
+        {
+            var k = r.StandingCaregiverId is { } s && byKey.ContainsKey(s) ? s : 0;
+            byKey[k].Add(r);
+            keyOfRow[r.Id] = k;
+        }
+        selected.RemoveWhere(id => !keyOfRow.ContainsKey(id));
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+
+    // ---------- Reading the board ----------
+
+    private static string NameOf(int key) => key == 0 ? "Unassigned" : PrototypeData.PersonById(key).FullName;
+
+    private int CountOf(int key) => byKey.TryGetValue(key, out var list) ? list.Count : 0;
+
+    private int TeamIndex(int id) => Array.IndexOf(Team.CaregiverIds, id);
+
+    private int BarPercent(int count)
+    {
+        var max = Math.Max(1, byKey.Values.Max(l => l.Count));
+        return count * 100 / max;
+    }
+
+    private bool Matches(CareListRow r) =>
+        r.Who.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || r.Person.FullName.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+
+    private List<CareListRow> Visible(int key) =>
+        query.Length == 0 ? byKey[key] : byKey[key].Where(Matches).ToList();
+
+    private int MatchCount => rows.Count(Matches);
+
+    private int SelectedIn(int key) => selected.Count(id => keyOfRow.TryGetValue(id, out var k) && k == key);
+
+    // How many selected Households a "Move here" on this column would move.
+    private int MoveCount(int key) => selected.Count(id => keyOfRow.TryGetValue(id, out var k) && k != key);
+
+    // An Unassigned Household is selected: the Elder with the fewest Households, first in Team order on a tie.
+    private int? SuggestedKey =>
+        Team.CaregiverIds.Length > 0 && byKey[0].Any(r => selected.Contains(r.Id))
+            ? Team.CaregiverIds.OrderBy(CountOf).ThenBy(TeamIndex).First()
+            : null;
+
+    private static string Tip(CareListRow r) =>
+        $"{r.Who} ({r.Person.FullName}). {r.StateWord}: {r.LatenessText}.";
+
+    private static string Plural(int n) => n == 1 ? "1 Household" : $"{n} Households";
+
+    // ---------- Selecting ----------
+
+    // A tap toggles one Household; Shift and a tap selects the run from the last one tapped in the same column.
+    private void Toggle(int key, int id, MouseEventArgs e)
+    {
+        if (e.ShiftKey && anchor is { } a && a.Key == key)
+        {
+            var list = Visible(key);
+            var from = list.FindIndex(r => r.Id == a.Id);
+            var to = list.FindIndex(r => r.Id == id);
+            if (from >= 0 && to >= 0)
+            {
+                for (var i = Math.Min(from, to); i <= Math.Max(from, to); i++) selected.Add(list[i].Id);
+                return;
+            }
+        }
+        if (!selected.Remove(id)) selected.Add(id);
+        anchor = (key, id);
+    }
+
+    private void ClearSelection()
+    {
+        selected.Clear();
+        anchor = null;
+    }
+
+    private void SelectMatches()
+    {
+        foreach (var r in rows.Where(Matches)) selected.Add(r.Id);
+    }
+
+    private void SelectAll(int key)
+    {
+        foreach (var r in byKey[key]) selected.Add(r.Id);
+        CloseMenu();
+    }
+
+    // Selects, never moves: Unassigned Households first, then from the Elders holding the most, preferring Households
+    // not due soon so a visit about to happen keeps its Elder. The Coordinator then presses "Move here".
+    private void PickEvenShare(int elderId)
+    {
+        var need = EvenShare - CountOf(elderId);
+        var picks = byKey[0].Take(Math.Max(0, need)).ToList();
+        var taken = new Dictionary<int, int>();
+        while (picks.Count < need)
+        {
+            var from = Team.CaregiverIds
+                .Where(id => id != elderId && CountOf(id) - taken.GetValueOrDefault(id) > EvenShare)
+                .OrderByDescending(id => CountOf(id) - taken.GetValueOrDefault(id))
+                .ThenBy(TeamIndex)
+                .FirstOrDefault();
+            if (from == 0) break;
+            var pick = byKey[from].Where(r => !picks.Contains(r)).OrderByDescending(r => r.Rank).FirstOrDefault();
+            if (pick is null) break;
+            picks.Add(pick);
+            taken[from] = taken.GetValueOrDefault(from) + 1;
+        }
+
+        CloseMenu();
+        selected.Clear();
+        foreach (var r in picks) selected.Add(r.Id);
+        anchor = null;
+        active = elderId;
+        var who = NameOf(elderId);
+        change = picks.Count == 0
+            ? new Change($"No column holds more than its share, so there is nothing to pick for {who}.", [])
+            : new Change($"Selected {Plural(picks.Count)} for {who} from the fullest columns. Nothing has moved: check them, then press Move on {who}'s column.", []);
+    }
+
+    // ---------- Moving ----------
+
+    private void Apply(List<(CareListRow Row, int? To)> plan, string message)
+    {
+        if (plan.Count == 0) return;
+        var before = plan.Select(p => (Id: p.Row.Id, Was: p.Row.StandingCaregiverId)).ToList();
+        selected.Clear();
+        anchor = null;
+        CloseMenu();
+        change = new Change(message, before);
+        foreach (var g in plan.GroupBy(p => p.To)) Session.SetStanding(g.Select(p => p.Row).ToList(), g.Key);
+    }
+
+    private void MoveSelectedTo(int key)
+    {
+        int? to = key == 0 ? null : key;
+        var moving = rows.Where(r => selected.Contains(r.Id) && keyOfRow[r.Id] != key).ToList();
+        var what = moving.Count == 1 ? $"{moving[0].Who} ({moving[0].Person.FirstName})" : Plural(moving.Count);
+        var message = key == 0
+            ? $"Moved {what} to Unassigned."
+            : $"Moved {what} to {NameOf(key)}. Visit history and due dates stay as they were.";
+        Apply(moving.Select(r => (Row: r, To: to)).ToList(), message);
+    }
+
+    private void MoveAll(int fromKey, int toKey)
+    {
+        int? to = toKey == 0 ? null : toKey;
+        var moving = byKey[fromKey].ToList();
+        Apply(moving.Select(r => (Row: r, To: to)).ToList(), $"Moved all {Plural(moving.Count)} from {NameOf(fromKey)} to {NameOf(toKey)}.");
+    }
+
+    // Each Household in turn, A to Z, to whichever Elder then holds the fewest (Team order on a tie), so loads stay even.
+    private void Spread(int fromKey)
+    {
+        var targets = Team.CaregiverIds.Where(id => id != fromKey).ToList();
+        var source = byKey[fromKey].ToList();
+        if (targets.Count == 0 || source.Count == 0) return;
+        var load = targets.ToDictionary(id => id, id => CountOf(id));
+        var plan = new List<(CareListRow Row, int? To)>();
+        foreach (var r in source)
+        {
+            var to = targets.OrderBy(id => load[id]).ThenBy(TeamIndex).First();
+            plan.Add((r, to));
+            load[to]++;
+        }
+
+        var given = targets
+            .Select(id => (Id: id, N: plan.Count(p => p.To == id)))
+            .Where(x => x.N > 0)
+            .ToList();
+        string message;
+        if (fromKey == 0 || given.Count <= 3)
+        {
+            message = $"Gave {Plural(source.Count)}: " + string.Join(", ", given.Select(x => $"{x.N} to {NameOf(x.Id)}")) + ".";
+        }
+        else
+        {
+            var min = given.Min(x => x.N);
+            var max = given.Max(x => x.N);
+            message = $"Spread {NameOf(fromKey)}'s {Plural(source.Count)} among {given.Count} Elders, {(min == max ? $"{min}" : $"{min} or {max}")} each.";
+        }
+        Apply(plan, message);
+    }
+
+    private void Undo()
+    {
+        if (change is null || change.Before.Count == 0) return;
+        var byId = new Dictionary<int, CareListRow>();
+        foreach (var r in rows) byId[r.Id] = r;
+        var before = change.Before;
+        change = new Change("Put back as it was.", []);
+        foreach (var g in before.Where(b => byId.ContainsKey(b.Id)).GroupBy(b => b.Was))
+            Session.SetStanding(g.Select(b => byId[b.Id]).ToList(), g.Key);
+    }
+
+    // ---------- The column menu ----------
+
+    private void ToggleMenu(int key)
+    {
+        moveAllOpen = false;
+        menuFor = menuFor == key ? null : key;
+        active = key;
+    }
+
+    private void CloseMenu()
+    {
+        menuFor = null;
+        moveAllOpen = false;
+    }
+
+    private void MenuKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") CloseMenu();
+    }
+
+    private List<int> OthersOf(int key) => Team.CaregiverIds.Where(id => id != key).ToList();
+
+    // How many an Elder is short of an even share (0 for Unassigned).
+    private int ShortBy(int key) => key == 0 ? 0 : EvenShare - CountOf(key);
+
+    private int EachOfOthers(int key)
+    {
+        var others = OthersOf(key).Count;
+        return others == 0 ? 0 : (int)Math.Ceiling(CountOf(key) / (double)others);
+    }
+
+    private RenderFragment ColumnMenu(int key) =>
+        @<div class="menu" @onkeydown="MenuKey">
+            @if (CountOf(key) > 0)
+            {
+                <button type="button" class="menu-item" @onclick="() => SelectAll(key)">Select all @CountOf(key)</button>
+            }
+
+            @if (key == 0 && CountOf(key) > 0 && Team.CaregiverIds.Length > 0)
+            {
+                <button type="button" class="menu-item" @onclick="() => Spread(0)">
+                    <span>Give each to the lightest load</span>
+                    <span class="menu-why">Spreads the @CountOf(key) among the Elders holding the fewest.</span>
+                </button>
+            }
+
+            @if (key != 0 && CountOf(key) > 0)
+            {
+                <button type="button" class="menu-item" aria-expanded="@(moveAllOpen ? "true" : "false")" @onclick="() => moveAllOpen = !moveAllOpen">
+                    <span>Move all @CountOf(key) to…</span>
+                    <span class="menu-why">When an Elder steps down: all to one Elder.</span>
+                </button>
+                @if (moveAllOpen)
+                {
+                    <div class="menu-sub" role="group" aria-label="Move all to">
+                        @foreach (var other in OthersOf(key))
+                        {
+                            var o = other;
+                            <button type="button" class="menu-item" @onclick="() => MoveAll(key, o)">
+                                <span class="menu-target">@NameOf(o)</span>
+                                <span class="menu-why">holds @CountOf(o)</span>
+                            </button>
+                        }
+                        <button type="button" class="menu-item" @onclick="() => MoveAll(key, 0)">Unassigned</button>
+                    </div>
+                }
+
+                @if (OthersOf(key).Count > 0)
+                {
+                    <button type="button" class="menu-item" @onclick="() => Spread(key)">
+                        <span>Spread among the others</span>
+                        <span class="menu-why">About @EachOfOthers(key) to each of the other @OthersOf(key).Count, fewest first.</span>
+                    </button>
+                }
+            }
+
+            @if (ShortBy(key) >= 2)
+            {
+                <button type="button" class="menu-item" @onclick="() => PickEvenShare(key)">
+                    <span>Pick an even share</span>
+                    <span class="menu-why">Selects about @ShortBy(key) from the fullest columns. Nothing moves until you press Move.</span>
+                </button>
+            }
+
+            @if (CountOf(key) == 0 && ShortBy(key) < 2)
+            {
+                <p class="menu-none small muted">Nothing to do here.</p>
+            }
+        </div>;
+}

@@ -390,3 +390,62 @@
     font-size: var(--font-size-h3);
     font-weight: var(--font-weight-bold);
 }
+
+/* One sheet per page when a Team prints several (a sheet per Caregiver, then the summary). */
+.sheet + .sheet {
+    break-before: page;
+    page-break-before: always;
+}
+
+@media screen {
+    .sheet + .sheet {
+        margin-top: 0.5in;
+        padding-top: 0.4in;
+        border-top: 2px dashed var(--color-line);
+    }
+}
+
+/* Without the Going column, Who and Why take the room. */
+.no-going .c-who { width: 2.6in; }
+.no-going .c-why { width: 2.6in; }
+
+.summary {
+    width: 100%;
+    margin-top: 10pt;
+    border-collapse: collapse;
+    font-size: 12pt;
+}
+
+.summary th {
+    padding: 4pt 6pt;
+    border-bottom: 1pt solid var(--ink);
+    font-size: 9.5pt;
+    text-align: left;
+}
+
+.summary td {
+    padding: 7pt 6pt;
+    border-bottom: 0.5pt solid var(--hair);
+}
+
+.sum-name {
+    font-weight: var(--font-weight-bold);
+}
+
+/* A Caregiver's own sheet runs longer than a committee's: slightly tighter rows so a dozen fit on one page. */
+.no-going .facts td {
+    padding-top: 2pt;
+    padding-bottom: 0;
+}
+
+.no-going .past td {
+    padding-bottom: 1pt;
+}
+
+.no-going .group {
+    margin-top: 6pt;
+}
+
+.no-going .sheet-foot {
+    margin-top: 5pt;
+}

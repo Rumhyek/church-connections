@@ -1,0 +1,450 @@
+/* Households variant A, "One table": the load strip, the toolbar, one plain table, and a dock that sticks to the bottom.
+   Phone: each table row becomes a small block; the dock sits above the app's bottom bar. No print styling. */
+
+.hh-page {
+    gap: var(--space-5);
+}
+
+/* ---------- Header ---------- */
+
+.head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+}
+
+.title h1 {
+    font-size: var(--font-size-h2);
+}
+
+.explain {
+    max-width: 60em;
+}
+
+.section-h {
+    font-size: var(--font-size-h3);
+}
+
+/* ---------- Households held: one button per Caregiver, in Team order ---------- */
+
+.holders {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.holders-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+}
+
+.loads {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.load {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: var(--target-min);
+    min-width: calc(var(--target-min) * 3);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    text-align: left;
+    line-height: var(--line-height-heading);
+    cursor: pointer;
+}
+
+.load:hover {
+    border-color: var(--color-primary);
+}
+
+.load-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.load-count {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.load-count strong {
+    color: var(--color-ink);
+}
+
+/* Unassigned with Households waiting: gold, an icon and the word "waiting", never color alone. */
+.load-none.waiting {
+    background: var(--color-highlight);
+    border-color: var(--color-highlight);
+    color: var(--color-on-highlight);
+}
+
+.load-none.waiting .load-count,
+.load-none.waiting .load-count strong {
+    color: var(--color-on-highlight);
+}
+
+/* The chosen filter: indigo, white text, and a heavier ring. */
+.load[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: 0 0 0 calc(var(--space-1) / 2) var(--color-primary);
+}
+
+.load[aria-pressed=true] .load-count,
+.load[aria-pressed=true] .load-count strong {
+    color: var(--color-on-primary);
+}
+
+/* ---------- The list: toolbar, then the table ---------- */
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.find {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 calc(var(--target-min) * 5);
+    max-width: calc(var(--target-min) * 8);
+}
+
+.find ::deep .icon {
+    position: absolute;
+    left: var(--space-3);
+    color: var(--color-muted);
+    pointer-events: none;
+}
+
+.find input {
+    width: 100%;
+    padding-left: calc(var(--space-3) + var(--space-5));
+}
+
+.order {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.order label {
+    font-weight: var(--font-weight-bold);
+}
+
+.shown-count {
+    margin-right: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* A safety net between phone and laptop widths; at 1366 the table fits without it. */
+.table-wrap {
+    overflow-x: auto;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.hh th,
+.hh td {
+    vertical-align: middle;
+    padding: var(--space-1) var(--space-3);
+}
+
+.hh thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    white-space: nowrap;
+    background: var(--color-ground);
+}
+
+.hh tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.hh tbody tr:hover {
+    background: var(--color-ground);
+}
+
+/* A ticked row: a primary tint as well as the ticked box. */
+.hh tbody tr.picked {
+    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+}
+
+.hh td > span,
+.c-name a {
+    display: block;
+}
+
+.c-pick {
+    width: var(--target-min);
+    padding: 0 var(--space-1);
+}
+
+.pick {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--target-min);
+    height: var(--target-min);
+}
+
+.c-name a {
+    color: var(--color-ink);
+}
+
+.c-elder,
+.c-state,
+.c-last,
+.c-due {
+    white-space: nowrap;
+}
+
+.hh .c-elder > .unassigned {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+/* Labels the header gives on a wide screen; shown only on a phone. */
+.hh td > .m-label {
+    display: none;
+}
+
+.c-act {
+    width: 1%;
+}
+
+.acts,
+.change {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.acts .btn,
+.change .btn {
+    padding: var(--space-1) var(--space-3);
+}
+
+.give {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+}
+
+.give-why {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+.change select {
+    max-width: calc(var(--target-min) * 7);
+}
+
+/* ---------- The dock: confirmation and the bar for ticked rows. It clears the prototype switcher pill. ---------- */
+
+.dock {
+    position: sticky;
+    bottom: calc(var(--target-min) + var(--space-5) + var(--space-3));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.confirm,
+.bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-card);
+}
+
+.confirm {
+    background: var(--color-surface);
+    border: var(--border);
+    border-color: var(--color-ink);
+}
+
+.confirm-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.bulk {
+    justify-content: space-between;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.bulk :focus-visible {
+    outline-color: var(--color-on-primary);
+}
+
+.bulk .muted {
+    color: var(--color-on-primary);
+}
+
+.bulk-move,
+.bulk-other {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.bulk select {
+    max-width: calc(var(--target-min) * 7);
+}
+
+.bulk .btn-primary {
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+}
+
+.bulk .btn:disabled {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    border: var(--border);
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+/* ---------- Phone: each row a small block ---------- */
+
+@media (max-width: 699px) {
+    .find {
+        max-width: none;
+        flex-basis: 100%;
+    }
+
+    .load {
+        min-width: 0;
+        flex: 1 1 calc(var(--target-min) * 3);
+    }
+
+    .table-wrap {
+        overflow-x: visible;
+        background: transparent;
+        border: none;
+    }
+
+    .hh thead {
+        display: none;
+    }
+
+    .hh,
+    .hh tbody {
+        display: block;
+    }
+
+    .hh tbody {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+
+    .hh tbody tr {
+        display: grid;
+        grid-template-columns: var(--target-min) minmax(0, 1fr) auto;
+        grid-template-areas:
+            "pick name state"
+            ". elder elder"
+            ". last due"
+            ". act act";
+        gap: var(--space-1) var(--space-3);
+        padding: var(--space-2) var(--space-3) var(--space-3) var(--space-1);
+        background: var(--color-surface);
+        border: var(--border);
+        border-radius: var(--radius-card);
+    }
+
+    .hh td {
+        display: block;
+        padding: 0;
+        border: none;
+        white-space: normal;
+    }
+
+    .c-pick { grid-area: pick; }
+    .c-name { grid-area: name; align-self: center; }
+    .c-state { grid-area: state; align-self: center; }
+    .c-elder { grid-area: elder; }
+    .c-last { grid-area: last; }
+    .c-due { grid-area: due; }
+    .c-act { grid-area: act; width: auto; }
+
+    .hh .c-last > span,
+    .hh .c-due > span,
+    .hh td > .m-label {
+        display: inline;
+    }
+
+    .acts,
+    .change {
+        justify-content: flex-start;
+    }
+
+    .change select {
+        max-width: 100%;
+        flex: 1 1 100%;
+    }
+
+    /* Above the app's fixed bottom bar. */
+    .dock {
+        bottom: calc(var(--target-min) + var(--space-6) + var(--space-5) + env(safe-area-inset-bottom));
+    }
+
+    .bulk-move select {
+        flex: 1 1 100%;
+        max-width: 100%;
+    }
+}

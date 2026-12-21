@@ -10,6 +10,9 @@
     <header class="head">
         <h1>My visits</h1>
         <p class="muted">@Team.Name · @PrototypeData.Period</p>
+        @* Prototype: shown to everyone; in the product only the Team's Coordinator and Admins see it. *@
+        <a class="btn btn-quiet head-link" href="/care-list/households?team=@Team.Key"><Icon Name="people" /> Assign Households</a>
+        <a class="btn btn-quiet" href="/care-sheet?team=@Team.Key"><Icon Name="print" /> Print Care sheets</a>
     </header>
 
     @if (IsMine)

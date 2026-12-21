@@ -1,0 +1,23 @@
+@page "/care-list/households"
+@* PROTOTYPE host: where a Team's Coordinator gives each Household its Caregiver (Standing assignments).
+   Renders the current variant from Pages/HouseholdsVariants. *@
+@inject NavigationManager Nav
+@inject PrototypeVariantState VariantState
+
+<PageTitle>Households · @team.Name</PageTitle>
+
+<DynamicComponent Type="@variant.Component" Parameters="@(new Dictionary<string, object?> { ["Team"] = team })" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "team")] public string? TeamKey { get; set; }
+    [SupplyParameterFromQuery(Name = "variant")] public string? VariantKey { get; set; }
+
+    private Team team = PrototypeData.TeamByKey("elders");
+    private PageVariant variant = PageVariants.Default("/care-list/households")!;
+
+    protected override void OnParametersSet()
+    {
+        team = PrototypeData.TeamByKey(string.IsNullOrWhiteSpace(TeamKey) ? "elders" : TeamKey);
+        variant = VariantState.Current(Nav.Uri) ?? variant;
+    }
+}

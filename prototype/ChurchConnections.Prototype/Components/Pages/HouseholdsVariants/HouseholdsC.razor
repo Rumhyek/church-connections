@@ -1,0 +1,878 @@
+@* Households variant C, "Guided tasks": the Coordinator (for the Elders, the head Elder) comes here rarely and for a reason.
+   The page leads with the reasons: a calm row of who holds how many, then four tasks, each a short guided flow shown
+   in place one step at a time. Every flow ends with a confirmation and Undo. The full list is folded away at the bottom. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page hc-page">
+    <header class="head">
+        <h1>Households</h1>
+        <p class="muted">@Team.Name · given out by @PrototypeData.PersonById(Team.CoordinatorId).FullName, Coordinator</p>
+        <p class="lede">Which @One visits each Household. The Rule sets how often.</p>
+    </header>
+
+    @if (done is not null)
+    {
+        <div class="done-note" role="status">
+            <span class="done-text"><Icon Name="check" /> <span>@done.Text</span></span>
+            <span class="done-actions">
+                @if (done.Undo.Count > 0)
+                {
+                    <button type="button" class="btn btn-quiet" @onclick="Undo">Undo</button>
+                }
+                <button type="button" class="btn btn-quiet" @onclick="() => done = null"><Icon Name="close" /> Close</button>
+            </span>
+        </div>
+    }
+
+    @* Overview: the waiting Households first, then every Caregiver's count in Team order. Counts only; never a ranking. *@
+    <section class="overview" aria-labelledby="ov-h">
+        <h2 id="ov-h" class="visually-hidden">Households held</h2>
+        @if (UnassignedCount > 0)
+        {
+            <p class="waiting"><Icon Name="warning" /> <span>@Hh(UnassignedCount) @(UnassignedCount == 1 ? "has" : "have") no @One yet</span></p>
+        }
+        <ul class="loads">
+            @foreach (var id in Team.CaregiverIds)
+            {
+                <li class="load">
+                    <span class="load-name">@PrototypeData.PersonById(id).FullName</span>
+                    <span class="load-count"><strong>@Count(id)</strong> <span class="muted">@(Count(id) == 1 ? "Household" : "Households")</span></span>
+                </li>
+            }
+        </ul>
+    </section>
+
+    @if (flow == Flow.None)
+    {
+        <section class="tasks" aria-labelledby="tasks-h">
+            <h2 id="tasks-h" class="section-h">What needs doing?</h2>
+            <div class="task-grid">
+                @if (UnassignedCount > 0)
+                {
+                    <button type="button" class="task task-first" @onclick="StartGive">
+                        <span class="task-title">Give new Households @AnOne</span>
+                        <span class="task-line">@UnassignedCount waiting. One at a time, with a suggestion for each.</span>
+                    </button>
+                }
+                <button type="button" class="task" @onclick="StartLeaving">
+                    <span class="task-title">@(IsElders ? "An Elder is stepping down" : "A Caregiver is stepping down")</span>
+                    <span class="task-line">Pass all their Households to one @One, or spread them among the others.</span>
+                </button>
+                <button type="button" class="task" @onclick="StartJoining">
+                    <span class="task-title">@(IsElders ? "A new Elder is joining" : "A new Caregiver is joining") <span class="task-or">or even out the load</span></span>
+                    <span class="task-line">Move some Households to one @One, taken from the largest loads.</span>
+                </button>
+                <button type="button" class="task" @onclick="StartMove">
+                    <span class="task-title">Move one Household</span>
+                    <span class="task-line">When a Household asks for a different @One.</span>
+                </button>
+            </div>
+        </section>
+
+        @* Reference: every Household, folded away. *@
+        <section class="all" aria-labelledby="all-h">
+            <h2 id="all-h" class="all-h">
+                <button type="button" class="all-toggle" aria-expanded="@(allOpen ? "true" : "false")" aria-controls="all-body" @onclick="() => allOpen = !allOpen">
+                    <span class="chev"><Icon Name="forward" Size="20" /></span>
+                    <span>See every Household</span>
+                    <span class="small muted all-count">@rows.Count</span>
+                </button>
+            </h2>
+            @if (allOpen)
+            {
+                var shown = AllShown();
+                <div id="all-body" class="all-body">
+                    <div class="all-filters">
+                        <label class="field">
+                            <span class="small">@One</span>
+                            <select @bind="allFilter">
+                                <option value="all">Every @One</option>
+                                @foreach (var id in Team.CaregiverIds)
+                                {
+                                    <option value="@id">@PrototypeData.PersonById(id).FullName (@Count(id))</option>
+                                }
+                                <option value="none">No @One yet (@UnassignedCount)</option>
+                            </select>
+                        </label>
+                        <label class="field">
+                            <span class="small">Name</span>
+                            <input type="search" autocomplete="off" placeholder="Part of a name" @bind="allQuery" @bind:event="oninput" />
+                        </label>
+                        <p class="small muted all-showing">Showing @shown.Count of @rows.Count</p>
+                    </div>
+                    @if (shown.Count == 0)
+                    {
+                        <p class="muted">No Household matches.</p>
+                    }
+                    else
+                    {
+                        <ul class="hh-list">
+                            @foreach (var r in shown)
+                            {
+                                var row = r;
+                                <li class="hh">
+                                    <span class="hh-who"><a href="@r.Href">@r.Who</a> <span class="small muted">@r.Person.FullName</span></span>
+                                    <span class="hh-elder">@ElderName(r)</span>
+                                    <button type="button" class="btn btn-quiet hh-move" @onclick="() => StartMoveFor(row)">Move</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="flow card" aria-labelledby="flow-h">
+            <h2 id="flow-h" class="flow-h">@FlowTitle</h2>
+
+            @if (flow == Flow.Give)
+            {
+                @GiveStep()
+            }
+            else if (flow == Flow.Leaving)
+            {
+                @LeavingStep()
+            }
+            else if (flow == Flow.Joining)
+            {
+                @JoiningStep()
+            }
+            else
+            {
+                @MoveStep()
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private enum Flow { None, Give, Leaving, Joining, MoveOne }
+
+    // What the last flow changed: each row's Standing assignment before it, for Undo.
+    private sealed record Done(string Text, List<(int RowId, int? Previous)> Undo);
+
+    private List<CareListRow> rows = [];
+    private Dictionary<int, int> counts = [];
+    private Flow flow;
+    private int step;
+    private readonly Dictionary<int, int?> changed = [];
+    private Done? done;
+    private ElementReference stepHeading;
+    private bool focusStep;
+
+    // Every Household (reference list).
+    private bool allOpen;
+    private string allFilter = "all";
+    private string allQuery = "";
+
+    // Give new Households: the waiting rows when the flow began, and where we are in them.
+    private List<int> giveIds = [];
+    private int giveIndex;
+
+    // Stepping down.
+    private int? leavingId;
+    private bool spread;
+    private int? toId;
+
+    // Joining or evening out.
+    private int? receiverId;
+    private int takeCount;
+    private List<(int RowId, int From)> proposal = [];
+    private readonly HashSet<int> unticked = [];
+
+    // Move one.
+    private string moveQuery = "";
+    private int? moveRowId;
+
+    private bool IsElders => Team.Key == "elders";
+    private string One => IsElders ? "Elder" : "Caregiver";
+    private string AnOne => IsElders ? "an Elder" : "a Caregiver";
+    private int UnassignedCount => rows.Count(r => r.StandingCaregiverId is null);
+    private int Count(int caregiverId) => counts.GetValueOrDefault(caregiverId);
+    private static string Hh(int n) => n == 1 ? "1 Household" : $"{n} Households";
+    private static string Name(int id) => PrototypeData.PersonById(id).FullName;
+    private string ElderName(CareListRow r) => r.StandingCaregiverId is { } id ? Name(id) : $"No {One} yet";
+    private CareListRow? RowById(int id) => rows.FirstOrDefault(r => r.Id == id);
+
+    // Households by surname, then the head's first name: the invented surnames repeat.
+    private static IEnumerable<CareListRow> ByName(IEnumerable<CareListRow> list) =>
+        list.OrderBy(r => r.Household.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Person.FirstName, StringComparer.OrdinalIgnoreCase);
+
+    private string FlowTitle => flow switch
+    {
+        Flow.Give => $"Give new Households {AnOne}",
+        Flow.Leaving => IsElders ? "An Elder is stepping down" : "A Caregiver is stepping down",
+        Flow.Joining => IsElders ? "A new Elder is joining, or even out the load" : "A new Caregiver is joining, or even out the load",
+        _ => "Move one Household",
+    };
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet() => Load();
+
+    private void Load()
+    {
+        rows = Session.Rows(Team).ToList();
+        counts = rows.Where(r => r.StandingCaregiverId is not null)
+            .GroupBy(r => r.StandingCaregiverId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusStep) return;
+        focusStep = false;
+        try
+        {
+            await stepHeading.FocusAsync();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    // ---------- Flow plumbing ----------
+
+    private void Begin(Flow f)
+    {
+        flow = f;
+        step = 1;
+        changed.Clear();
+        done = null;
+        focusStep = true;
+    }
+
+    private void Go(int s)
+    {
+        step = s;
+        focusStep = true;
+    }
+
+    private void Apply(IEnumerable<CareListRow> toMove, int? to)
+    {
+        var list = toMove.ToList();
+        if (list.Count == 0) return;
+        foreach (var r in list) changed.TryAdd(r.Id, r.StandingCaregiverId);
+        Session.SetStanding(list, to);
+    }
+
+    // Back to the overview. A note with Undo when something changed; nothing otherwise.
+    private void Finish(string text)
+    {
+        var undo = changed
+            .Where(kv => RowById(kv.Key) is { } r && r.StandingCaregiverId != kv.Value)
+            .Select(kv => (RowId: kv.Key, Previous: kv.Value))
+            .ToList();
+        done = undo.Count == 0 ? null : new Done(text, undo);
+        changed.Clear();
+        flow = Flow.None;
+    }
+
+    private void Undo()
+    {
+        if (done is null) return;
+        var byId = rows.ToDictionary(r => r.Id);
+        foreach (var g in done.Undo.Where(u => byId.ContainsKey(u.RowId)).GroupBy(u => u.Previous))
+        {
+            Session.SetStanding(g.Select(u => byId[u.RowId]).ToList(), g.Key);
+        }
+        done = new Done($"Undone. {Hh(done.Undo.Count)} {(done.Undo.Count == 1 ? "is" : "are")} back as {(done.Undo.Count == 1 ? "it was" : "they were")}.", []);
+    }
+
+    // The Caregiver with the fewest Households by `load`, Team order breaking ties (OrderBy is stable).
+    private static int Lightest(IEnumerable<int> among, Func<int, int> load) => among.OrderBy(load).First();
+
+    // Before-and-after counts for every Caregiver, and for "no one yet" when it is involved. `delta` is keyed by
+    // Caregiver id; 0 means Unassigned.
+    private RenderFragment Preview(Dictionary<int, int> delta) => __builder =>
+    {
+        <table class="preview">
+            <caption class="visually-hidden">Households each @One holds, now and after</caption>
+            <thead>
+                <tr><th scope="col">@One</th><th scope="col" class="num">Now</th><th scope="col" class="num">After</th><th scope="col">Change</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var id in Team.CaregiverIds)
+                {
+                    var d = delta.GetValueOrDefault(id);
+                    <tr class="@(d != 0 ? "moved" : "")">
+                        <th scope="row">@Name(id)</th>
+                        <td class="num">@Count(id)</td>
+                        <td class="num"><strong>@(Count(id) + d)</strong></td>
+                        <td>@ChangeText(d)</td>
+                    </tr>
+                }
+                @if (delta.GetValueOrDefault(0) != 0 || UnassignedCount > 0)
+                {
+                    var d = delta.GetValueOrDefault(0);
+                    <tr class="@(d != 0 ? "moved" : "")">
+                        <th scope="row">No @One yet</th>
+                        <td class="num">@UnassignedCount</td>
+                        <td class="num"><strong>@(UnassignedCount + d)</strong></td>
+                        <td>@ChangeText(d)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="small muted">Each Household keeps its visit history and its due date.</p>
+    };
+
+    private static string ChangeText(int d) => d > 0 ? $"{d} more" : d < 0 ? $"{-d} fewer" : "no change";
+
+    // ---------- 1. Give new Households a Caregiver ----------
+
+    private void StartGive()
+    {
+        Begin(Flow.Give);
+        giveIds = ByName(rows.Where(r => r.StandingCaregiverId is null)).Select(r => r.Id).ToList();
+        giveIndex = 0;
+    }
+
+    private CareListRow? GiveRow => giveIndex < giveIds.Count ? RowById(giveIds[giveIndex]) : null;
+
+    // Lightest load, not counting this Household itself if it was given out earlier in the flow.
+    private int SuggestFor(CareListRow row) =>
+        Lightest(Team.CaregiverIds, id => Count(id) - (row.StandingCaregiverId == id ? 1 : 0));
+
+    private void Give(CareListRow row, int caregiverId)
+    {
+        Apply([row], caregiverId);
+        NextGive();
+    }
+
+    private void NextGive()
+    {
+        if (giveIndex + 1 < giveIds.Count)
+        {
+            giveIndex++;
+            focusStep = true;
+        }
+        else
+        {
+            FinishGive();
+        }
+    }
+
+    private void BackGive()
+    {
+        if (giveIndex > 0)
+        {
+            giveIndex--;
+            focusStep = true;
+        }
+        else
+        {
+            FinishGive();
+        }
+    }
+
+    private void FinishGive()
+    {
+        var given = giveIds.Select(RowById).Count(r => r is not null && r.StandingCaregiverId is not null && changed.ContainsKey(r.Id));
+        var left = UnassignedCount;
+        Finish($"{Hh(given)} given {AnOne}." + (left > 0 ? $" {left} still {(left == 1 ? "has" : "have")} none." : ""));
+    }
+
+    // Accept all: the waiting rows in name order, each to whoever is lightest at that moment.
+    private List<(CareListRow Row, int To)> AllSuggestions()
+    {
+        var projected = Team.CaregiverIds.ToDictionary(id => id, id => Count(id));
+        var plan = new List<(CareListRow, int)>();
+        foreach (var r in giveIds.Select(RowById).Where(x => x is not null && x.StandingCaregiverId is null))
+        {
+            var to = Lightest(Team.CaregiverIds, id => projected[id]);
+            projected[to]++;
+            plan.Add((r!, to));
+        }
+        return plan;
+    }
+
+    private void AcceptAll()
+    {
+        foreach (var g in AllSuggestions().GroupBy(p => p.To))
+        {
+            Apply(g.Select(p => p.Row), g.Key);
+        }
+        FinishGive();
+    }
+
+    private RenderFragment GiveStep() => __builder =>
+    {
+        if (step == 2)
+        {
+            var plan = AllSuggestions();
+            var delta = plan.GroupBy(p => p.To).ToDictionary(g => g.Key, g => g.Count());
+            delta[0] = -plan.Count;
+            <h3 class="step-h" tabindex="-1" @ref="stepHeading">Accept all @plan.Count suggestions?</h3>
+            <p>Each waiting Household goes to whoever holds the fewest at that moment, so the loads stay even.</p>
+            <ul class="plan">
+                @foreach (var p in plan)
+                {
+                    <li><span>@p.Row.Who <span class="small muted">@p.Row.Person.FullName</span></span> <span class="plan-to"><Icon Name="forward" Size="20" /> @Name(p.To)</span></li>
+                }
+            </ul>
+            <div class="check">@Preview(delta)</div>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => Go(1)"><Icon Name="back" /> Back</button>
+                <button type="button" class="btn btn-primary push" disabled="@(plan.Count == 0)" @onclick="AcceptAll"><Icon Name="check" /> Give all @plan.Count</button>
+            </nav>
+            return;
+        }
+
+        if (GiveRow is not { } row)
+        {
+            <p>Every Household has @AnOne.</p>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-primary" @onclick="FinishGive">Done</button>
+            </nav>
+            return;
+        }
+
+        var suggested = SuggestFor(row);
+        var waiting = giveIds.Select(RowById).Count(r => r is not null && r.StandingCaregiverId is null);
+        <p class="small muted">Household @(giveIndex + 1) of @giveIds.Count</p>
+        <div class="hh-card">
+            <h3 class="step-h hh-name" tabindex="-1" @ref="stepHeading">@row.Who</h3>
+            <p class="muted">@row.Person.FullName · @row.Household.Address</p>
+            @if (row.StandingCaregiverId is { } now)
+            {
+                <p><Icon Name="check" Size="20" /> Given to <strong>@Name(now)</strong> just now. Choose again to change it.</p>
+            }
+        </div>
+
+        <p class="ask">Who should visit them?</p>
+        <button type="button" class="btn btn-secondary big" aria-pressed="@(row.StandingCaregiverId == suggested ? "true" : "false")" @onclick="() => Give(row, suggested)">
+            <span>@Name(suggested)</span>
+            <span class="big-why">Suggested: fewest Households · holds @Count(suggested)</span>
+        </button>
+        <p class="small muted or">Or another @One:</p>
+        <div class="picks">
+            @foreach (var id in Team.CaregiverIds.Where(id => id != suggested))
+            {
+                var cid = id;
+                <button type="button" class="btn btn-quiet pick" aria-pressed="@(row.StandingCaregiverId == cid ? "true" : "false")" @onclick="() => Give(row, cid)">
+                    <span>@Name(cid)</span> <span class="pick-count">@Count(cid)</span>
+                </button>
+            }
+        </div>
+
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-quiet" @onclick="BackGive"><Icon Name="back" /> @(giveIndex == 0 ? "Back to tasks" : "Back")</button>
+            <button type="button" class="btn btn-quiet" @onclick="NextGive">@(giveIndex + 1 < giveIds.Count ? "Skip this one" : "Skip and finish")</button>
+            @if (waiting > 0)
+            {
+                <button type="button" class="btn btn-quiet push" @onclick="() => Go(2)">Accept all @waiting suggestions…</button>
+            }
+        </nav>
+    };
+
+    // ---------- 2. Stepping down ----------
+
+    private void StartLeaving()
+    {
+        Begin(Flow.Leaving);
+        leavingId = null;
+        spread = false;
+        toId = null;
+    }
+
+    private IEnumerable<int> Others => Team.CaregiverIds.Where(id => id != leavingId);
+
+    // Rows of the leaving Caregiver, each with where it goes.
+    private List<(CareListRow Row, int To)> LeavingPlan()
+    {
+        if (leavingId is not { } from) return [];
+        var theirs = ByName(rows.Where(r => r.StandingCaregiverId == from)).ToList();
+        if (!spread) return toId is { } to ? theirs.Select(r => (r, to)).ToList() : [];
+        var projected = Others.ToDictionary(id => id, id => Count(id));
+        var plan = new List<(CareListRow, int)>();
+        foreach (var r in theirs)
+        {
+            var target = Lightest(Others, id => projected[id]);
+            projected[target]++;
+            plan.Add((r, target));
+        }
+        return plan;
+    }
+
+    private void ConfirmLeaving()
+    {
+        if (leavingId is not { } from) return;
+        var plan = LeavingPlan();
+        foreach (var g in plan.GroupBy(p => p.To))
+        {
+            Apply(g.Select(p => p.Row), g.Key);
+        }
+        Finish(spread
+            ? $"{Name(from)}'s {Hh(plan.Count)} are spread among the other {One}s."
+            : $"{Name(from)}'s {Hh(plan.Count)} now go to {Name(toId!.Value)}.");
+    }
+
+    private RenderFragment LeavingStep() => __builder =>
+    {
+        switch (step)
+        {
+            case 1:
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">Who is stepping down?</h3>
+                <div class="picks">
+                    @foreach (var id in Team.CaregiverIds)
+                    {
+                        var cid = id;
+                        <button type="button" class="btn btn-quiet pick" disabled="@(Count(cid) == 0)" @onclick="() => { leavingId = cid; Go(2); }">
+                            <span>@Name(cid)</span> <span class="pick-count">@Count(cid)</span>
+                        </button>
+                    }
+                </div>
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Finish(string.Empty)"><Icon Name="back" /> Back to tasks</button>
+                </nav>
+                break;
+
+            case 2:
+                var leaving = leavingId!.Value;
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">Where should @(Name(leaving))'s @Hh(Count(leaving)) go?</h3>
+                <div class="ways">
+                    <button type="button" class="task" @onclick="() => { spread = false; Go(3); }">
+                        <span class="task-title">All to one @One</span>
+                        <span class="task-line">One person takes them all.</span>
+                    </button>
+                    <button type="button" class="task" @onclick="() => { spread = true; Go(4); }">
+                        <span class="task-title">Spread among the others</span>
+                        <span class="task-line">Each goes to whoever holds the fewest, so the loads stay even.</span>
+                    </button>
+                </div>
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Go(1)"><Icon Name="back" /> Back</button>
+                </nav>
+                break;
+
+            case 3:
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">Who takes them all?</h3>
+                <div class="picks">
+                    @foreach (var id in Others)
+                    {
+                        var cid = id;
+                        <button type="button" class="btn btn-quiet pick" @onclick="() => { toId = cid; Go(4); }">
+                            <span>@Name(cid)</span> <span class="pick-count">@Count(cid)</span>
+                        </button>
+                    }
+                </div>
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Go(2)"><Icon Name="back" /> Back</button>
+                </nav>
+                break;
+
+            default:
+                var plan = LeavingPlan();
+                var delta = plan.GroupBy(p => p.To).ToDictionary(g => g.Key, g => g.Count());
+                delta[leavingId!.Value] = -plan.Count;
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">Check and confirm</h3>
+                <p>@(spread ? $"{Name(leavingId.Value)}'s {Hh(plan.Count)} are spread among the other {One}s." : $"All {Hh(plan.Count)} go to {Name(toId!.Value)}.")</p>
+                <div class="check">@Preview(delta)</div>
+                @if (spread)
+                {
+                    <details class="which">
+                        <summary>See which Household goes to whom</summary>
+                        @foreach (var grp in plan.GroupBy(p => p.To).OrderBy(x => Array.IndexOf(Team.CaregiverIds, x.Key)))
+                        {
+                            <h4 class="which-h">To @Name(grp.Key) <span class="small muted">@grp.Count()</span></h4>
+                            <p class="which-list">@string.Join(", ", grp.Select(p => p.Row.Household.Name))</p>
+                        }
+                    </details>
+                }
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Go(spread ? 2 : 3)"><Icon Name="back" /> Back</button>
+                    <button type="button" class="btn btn-primary push" disabled="@(plan.Count == 0)" @onclick="ConfirmLeaving"><Icon Name="check" /> Confirm</button>
+                </nav>
+                break;
+        }
+    };
+
+    // ---------- 3. Joining or evening out ----------
+
+    private void StartJoining()
+    {
+        Begin(Flow.Joining);
+        receiverId = null;
+        takeCount = 0;
+        proposal = [];
+        unticked.Clear();
+    }
+
+    private int Assigned => counts.Values.Sum();
+
+    // Enough to bring the receiver up to about the average.
+    private int EvenShare(int receiver) =>
+        Math.Max(0, (int)Math.Round(Assigned / (double)Team.CaregiverIds.Length) - Count(receiver));
+
+    private int MaxTake(int receiver) => Assigned - Count(receiver);
+
+    private void ChooseReceiver(int id)
+    {
+        receiverId = id;
+        takeCount = EvenShare(id);
+        Go(2);
+    }
+
+    // Take one at a time from whoever then holds the most, Team order breaking ties; from each, in name order.
+    private void Propose()
+    {
+        if (receiverId is not { } to) return;
+        var donors = Team.CaregiverIds.Where(id => id != to).ToList();
+        var projected = donors.ToDictionary(id => id, id => Count(id));
+        var pools = donors.ToDictionary(id => id, id => new Queue<CareListRow>(ByName(rows.Where(r => r.StandingCaregiverId == id))));
+        proposal = [];
+        unticked.Clear();
+        for (var k = 0; k < takeCount; k++)
+        {
+            var open = donors.Where(id => pools[id].Count > 0).ToList();
+            if (open.Count == 0) break;
+            var from = open.OrderByDescending(id => projected[id]).First();
+            proposal.Add((pools[from].Dequeue().Id, from));
+            projected[from]--;
+        }
+        Go(3);
+    }
+
+    private List<(CareListRow Row, int From)> Ticked() => proposal
+        .Where(p => !unticked.Contains(p.RowId))
+        .Select(p => (Row: RowById(p.RowId), p.From))
+        .Where(p => p.Row is not null)
+        .Select(p => (p.Row!, p.From))
+        .ToList();
+
+    private void Toggle(int rowId)
+    {
+        if (!unticked.Remove(rowId)) unticked.Add(rowId);
+    }
+
+    private void ConfirmJoining()
+    {
+        if (receiverId is not { } to) return;
+        var moving = Ticked();
+        Apply(moving.Select(p => p.Row), to);
+        Finish($"{Hh(moving.Count)} moved to {Name(to)}.");
+    }
+
+    private RenderFragment JoiningStep() => __builder =>
+    {
+        switch (step)
+        {
+            case 1:
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">Who should receive Households?</h3>
+                <p class="small muted">Anyone in the @Team.Name Team, including someone who holds none yet. A new @One is added to the Team first.</p>
+                <div class="picks">
+                    @foreach (var id in Team.CaregiverIds)
+                    {
+                        var cid = id;
+                        <button type="button" class="btn btn-quiet pick" @onclick="() => ChooseReceiver(cid)">
+                            <span>@Name(cid)</span> <span class="pick-count">@(Count(cid) == 0 ? "none yet" : Count(cid).ToString())</span>
+                        </button>
+                    }
+                </div>
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Finish(string.Empty)"><Icon Name="back" /> Back to tasks</button>
+                </nav>
+                break;
+
+            case 2:
+                var to = receiverId!.Value;
+                var even = EvenShare(to);
+                var max = MaxTake(to);
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">How many Households should @Name(to) take?</h3>
+                <p>
+                    @Name(to) holds @Count(to) now.
+                    @if (even > 0)
+                    {
+                        <span>Taking <strong>@even</strong> brings everyone to about the same.</span>
+                    }
+                    else
+                    {
+                        <span>Everyone already holds about the same; type a number to move some anyway.</span>
+                    }
+                </p>
+                <label class="field how-many">
+                    <span>Households to move</span>
+                    <input type="number" min="0" max="@max" inputmode="numeric" @bind="takeCount" @bind:event="oninput" />
+                </label>
+                @if (takeCount > max)
+                {
+                    <p class="small">The others hold @max between them; at most @max can move.</p>
+                }
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Go(1)"><Icon Name="back" /> Back</button>
+                    <button type="button" class="btn btn-primary push" disabled="@(takeCount <= 0 || takeCount > max)" @onclick="Propose">Next <Icon Name="forward" /></button>
+                </nav>
+                break;
+
+            case 3:
+                var ticked = Ticked().Count;
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">These @Hh(proposal.Count) would move to @Name(receiverId!.Value)</h3>
+                <p class="small muted">Taken from the largest loads first. Untick any that should stay where they are.</p>
+                @foreach (var grp in proposal.GroupBy(p => p.From).OrderBy(x => Array.IndexOf(Team.CaregiverIds, x.Key)))
+                {
+                    <fieldset class="from">
+                        <legend>From @Name(grp.Key) <span class="small muted">@grp.Count()</span></legend>
+                        <ul class="ticks">
+                            @foreach (var item in grp)
+                            {
+                                var rowId = item.RowId;
+                                var r = RowById(rowId);
+                                if (r is null) continue;
+                                <li>
+                                    <label class="tick-row">
+                                        <input type="checkbox" checked="@(!unticked.Contains(rowId))" @onchange="() => Toggle(rowId)" />
+                                        <span>@r.Who <span class="small muted">@r.Person.FullName</span></span>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </fieldset>
+                }
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Go(2)"><Icon Name="back" /> Back</button>
+                    <button type="button" class="btn btn-primary push" disabled="@(ticked == 0)" @onclick="() => Go(4)">Next: check @ticked <Icon Name="forward" /></button>
+                </nav>
+                break;
+
+            default:
+                var moving = Ticked();
+                var delta = moving.GroupBy(p => p.From).ToDictionary(g => g.Key, g => -g.Count());
+                delta[receiverId!.Value] = moving.Count;
+                <h3 class="step-h" tabindex="-1" @ref="stepHeading">Check and confirm</h3>
+                <p>@Hh(moving.Count) move to @Name(receiverId.Value).</p>
+                <div class="check">@Preview(delta)</div>
+                <nav class="flow-nav" aria-label="Steps">
+                    <button type="button" class="btn btn-quiet" @onclick="() => Go(3)"><Icon Name="back" /> Back</button>
+                    <button type="button" class="btn btn-primary push" disabled="@(moving.Count == 0)" @onclick="ConfirmJoining"><Icon Name="check" /> Confirm</button>
+                </nav>
+                break;
+        }
+    };
+
+    // ---------- 4. Move one ----------
+
+    private void StartMove()
+    {
+        Begin(Flow.MoveOne);
+        moveQuery = "";
+        moveRowId = null;
+    }
+
+    private void StartMoveFor(CareListRow row)
+    {
+        Begin(Flow.MoveOne);
+        moveQuery = "";
+        moveRowId = row.Id;
+        step = 2;
+    }
+
+    private List<CareListRow> Matches() => string.IsNullOrWhiteSpace(moveQuery)
+        ? []
+        : ByName(rows.Where(r => r.Who.Contains(moveQuery.Trim(), StringComparison.OrdinalIgnoreCase)
+            || r.Person.FullName.Contains(moveQuery.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+
+    private void MoveTo(CareListRow row, int caregiverId)
+    {
+        var from = row.StandingCaregiverId is { } f ? $"from {Name(f)} " : "";
+        Apply([row], caregiverId);
+        Finish($"{row.Who} moved {from}to {Name(caregiverId)}.");
+    }
+
+    private RenderFragment MoveStep() => __builder =>
+    {
+        if (step == 1)
+        {
+            var found = Matches();
+            <h3 class="step-h" tabindex="-1" @ref="stepHeading">Which Household?</h3>
+            <label class="field find">
+                <span>Name</span>
+                <input type="search" autocomplete="off" placeholder="Type part of the surname" @bind="moveQuery" @bind:event="oninput" />
+            </label>
+            @if (found.Count > 0)
+            {
+                <ul class="results">
+                    @foreach (var r in found.Take(8))
+                    {
+                        var id = r.Id;
+                        <li>
+                            <button type="button" class="result" @onclick="() => { moveRowId = id; Go(2); }">
+                                <span class="result-who">@r.Who <span class="small muted">@r.Person.FullName · @r.Household.Address</span></span>
+                                <span class="result-elder">@ElderName(r)</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+                @if (found.Count > 8)
+                {
+                    <p class="small muted">Showing 8 of @found.Count. Type more of the name to narrow it.</p>
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(moveQuery))
+            {
+                <p class="muted">No Household matches “@moveQuery”.</p>
+            }
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => Finish(string.Empty)"><Icon Name="back" /> Back to tasks</button>
+            </nav>
+            return;
+        }
+
+        if (moveRowId is not { } rid || RowById(rid) is not { } row)
+        {
+            <p class="muted">That Household is no longer on the list.</p>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => Go(1)"><Icon Name="back" /> Back</button>
+            </nav>
+            return;
+        }
+
+        var current = row.StandingCaregiverId;
+        <div class="hh-card">
+            <h3 class="step-h hh-name" tabindex="-1" @ref="stepHeading">@row.Who</h3>
+            <p class="muted">@row.Person.FullName · @row.Household.Address</p>
+            <p>Now with <strong>@ElderName(row)</strong>. @(row.LastDate is { } last ? $"Last Connection {PrototypeData.Date(last)}; it keeps its history and due date." : "")</p>
+        </div>
+        <p class="ask">Who should visit them instead?</p>
+        <div class="picks">
+            @foreach (var id in Team.CaregiverIds.Where(id => id != current))
+            {
+                var cid = id;
+                <button type="button" class="btn btn-quiet pick" @onclick="() => MoveTo(row, cid)">
+                    <span>@Name(cid)</span> <span class="pick-count">@Count(cid)</span>
+                </button>
+            }
+        </div>
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-quiet" @onclick="() => Go(1)"><Icon Name="back" /> Back</button>
+        </nav>
+    };
+
+    // ---------- Every Household ----------
+
+    private List<CareListRow> AllShown()
+    {
+        IEnumerable<CareListRow> list = rows;
+        if (allFilter == "none") list = list.Where(r => r.StandingCaregiverId is null);
+        else if (int.TryParse(allFilter, out var id)) list = list.Where(r => r.StandingCaregiverId == id);
+        if (!string.IsNullOrWhiteSpace(allQuery))
+        {
+            var q = allQuery.Trim();
+            list = list.Where(r => r.Who.Contains(q, StringComparison.OrdinalIgnoreCase) || r.Person.FullName.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+        return ByName(list).ToList();
+    }
+}
