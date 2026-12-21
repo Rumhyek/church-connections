@@ -67,6 +67,16 @@ Conventions, in full in [ADR 0009](adr/0009-normalized-data-conventions.md):
 - Nothing referenced by history is erased. It carries `IsDeleted`.
 - A single generic audit table records changes to Connections, Circumstances, Assignments and Rules, written when EF Core saves.
 
+### Working with the database
+
+- **Where things live.** Entities, `ChurchConnectionsContext`, its configuration (the `ChurchConnectionsContext.*.cs` partial files) and the migrations are in `Domain`, in the feature folders (`People`, `Settings`, `LogConnection`, `CareList`, `Insights`, `Import`) and `Data` for what is shared. Entities never leave `Domain`. The enums are in `Abstractions`.
+- **Church scoping and `IsDeleted` are automatic.** An entity that implements `IChurchScoped` is filtered to the current church and has its church ID set on insert; saving a row for another church throws `ChurchScopeException`. An entity that implements `ISoftDeletable` hides deleted rows. Lift the deleted filter for a read that shows history with `IncludingDeleted()`: it lifts it for the whole query, so also test `!IsDeleted` on the root. Lift the church filter only with `AcrossChurches("why")`, and add a test.
+- **The context.** A Service creates one per operation from `IDbContextFactory<ChurchConnectionsContext>`. It reads the church and Login from `IGetCurrentChurchAndLoginProcessor`, which the host implements. Code that must act for another church, such as creating one, uses `ChurchConnectionsContext.ForChurch`.
+- **Audit.** An entity that implements `IAuditedRecord` is audited when the context saves, and its join rows, which implement `IAuditedJoinRow`, are audited as changes to it. Nothing calls the audit table directly.
+- **Adding an enum that is stored.** Declare it in `Abstractions`, register it in `LookupEnums`, give the column a foreign key with `StoresEnum`, and add a migration. A test fails for an enum that is in neither `LookupEnums` nor the test's list of enums that are never stored.
+- **Adding a migration.** `dotnet ef migrations add <Name> --project src/ChurchConnections.Domain --output-dir Migrations` (the tool is in `.config/dotnet-tools.json`; run `dotnet tool restore` once). The `Initial` migration also runs `DatabaseConstraints.Up` for the constraints the model cannot express; keep that call if it is ever re-scaffolded. A test fails while the model has changes no migration covers.
+- **Creating the database.** `dotnet run --project src/ChurchConnections.Web -- migrate` applies migrations (set `ConnectionStrings:ChurchConnections`; development uses a local PostgreSQL, see `appsettings.Development.json`). `-- load-invented-church` then loads the invented dataset, in development only. Migrations are never applied when the application starts.
+
 ### Church scoping
 
 Every table holding a church's data has a church ID. The EF Core context applies a global query filter on it, so no query can return another church's rows. All churches share one database.
@@ -88,7 +98,7 @@ The computation is the **rules module** in `Domain`: pure functions over data al
 - Most tests are against the rules module and the Processors.
 - A smaller set runs against a real PostgreSQL: the church filter, the audit table, and Import matching.
 - Import tests use invented CSV files.
-- Tests are written with xUnit. Tests that need a database start PostgreSQL in a container for the test run.
+- Tests are written with xUnit. Tests that need a database start PostgreSQL in a container for the test run. A test class derives from `DatabaseTest` (in `tests/ChurchConnections.Tests/Data`): the container starts once per run, each test gets its own database copied from a template in a fraction of a second, `NewChurchAsync()` makes a small invented church with its default configuration and an Admin Login, and a test that needs a realistic directory overrides `Template` with `DatabaseTemplate.InventedChurch`. A Service test creates the real Service over `Database.Options` and checks what it returns.
 - Tests go through two seams: the `I...Service` interfaces with the real `Domain` implementation, and the rules module. There are no automated component, page or browser tests; pages are checked by eye.
 
 ## Delivery
