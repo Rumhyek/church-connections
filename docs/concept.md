@@ -143,7 +143,7 @@ Mood exists to tune the Rules over time. The motivating question: is a Person be
 - The app reminds an Admin when the last Import is older than a set age (monthly by default). Import is the Admin's job, so Coordinators are not shown it.
 - Other Source systems are added as further mappings of the same Import.
 
-**Automatic sync** on a schedule is wanted. It is blocked on an open question; see below.
+**No automatic sync.** There will be no API import from ShelbyNext Membership. Import is a manual upload of an exported file.
 
 ### 9. Access and privacy
 
@@ -177,6 +177,5 @@ Every page is readable on both.
 
 ## Open questions
 
-1. **Automatic sync with ShelbyNext Membership.** No public API or scheduled export was found. Ask Shelby support whether a people API, a partner API, or a scheduled or emailed export exists. Until answered, Import is a manual upload.
-2. **Does the ShelbyNext people export include a stable person ID?** Import depends on it. Verify against a real export (kept out of this repository).
-3. **Transactional email provider and Azure service tiers.** See [architecture.md](architecture.md).
+1. **Does the ShelbyNext people export include a stable person ID?** Import depends on it. Verify against a real export (kept out of this repository).
+2. **Transactional email provider and Azure service tiers.** See [architecture.md](architecture.md).

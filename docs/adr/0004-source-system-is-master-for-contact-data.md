@@ -21,4 +21,4 @@ The first congregation keeps its directory in ShelbyNext Membership, and the chu
 - Contact details here can be out of date by up to the time since the last Import.
 - A second church with a different system needs only a new column mapping.
 - Import depends on the export containing a stable person ID. This must be verified against a real export.
-- Automatic scheduled sync is wanted and not ruled out. It waits on an answer from Shelby support about a people API or scheduled export. If one exists, it feeds the same matching and preview logic.
+- There is no automatic sync. Decided in December 2026: there will be no API import from ShelbyNext Membership, so Import stays a manual upload. This replaces the earlier position that a scheduled sync was wanted and waiting on Shelby support.

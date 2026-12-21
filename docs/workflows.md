@@ -234,7 +234,7 @@ The list is the Households. There is no separate search-results mode: one list, 
 
 This was chosen from three prototyped designs. An A to Z directory by surname with a letter rail, and a page that opens on ready-made questions instead of a list, were not chosen. The prototypes are on the `prototype` branch.
 
-**Open:** whether the chip row wraps onto a second line on a phone, so the state chips are not off-screen.
+On a phone the chip row stays on one line and scrolls sideways; it does not wrap.
 
 ---
 
