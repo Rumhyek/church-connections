@@ -365,6 +365,23 @@ This was chosen from three prototyped designs. A continuous chart sorted by sile
 
 **Large screen only in design;** readable on a phone.
 
+### The page: the whole picture on one screen
+
+Insights shows one Rule at a time, with its Continuity and Interval comparisons next to each other, because tuning a Rule means weighing who goes against how often.
+
+- **Rule:** chosen from a list at the top, beside the Rule's sentence.
+- **Four charts in a grid:** Continuity above Interval; Lift on the left, Arrival trend on the right. Both Lift charts share one scale and both Arrival trend charts share another, so the two rows compare directly.
+- **Lift** is a bar per pattern, starting at zero, in faces ("+0.7"). Each bar's label carries the count of Connections it rests on, and the pattern the Rule asks for is marked "This Rule".
+- **Arrival trend** is a line per pattern over the Timeline length, against the five faces. Each line is named at its right end and differs by dash as well as color.
+- **Not enough yet:** a pattern with fewer than 20 Connections with Mood shows a hatched placeholder and its count, never a bar or a line.
+- **A sentence under every chart** states the finding in plain words, so the page can be read without reading the charts.
+- **Coverage** runs along the bottom: the percent of covered Persons who were Current each month, and the count Uncovered each month, each with its sentence.
+- **How to read this** is a card beside the charts: what Lift, Arrival trend, Continuity and Interval mean, the minimum count, and a reminder that one congregation produces small numbers and that a stated Preference outranks an inferred pattern.
+- Insights never changes a Rule. The only action is a link to that Rule in Settings.
+- Each chart has room to breathe; the page scrolls on a laptop instead of squeezing the charts to fit one screen.
+
+This was chosen from three prototyped designs. A written report that could be read aloud gave this page its sentences. A table of every Rule at once was not chosen, and may return as a front page when there are more Rules than fit a list. The prototypes are on the `prototype` branch.
+
 ---
 
 ## 8. Settings
