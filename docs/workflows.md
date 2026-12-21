@@ -326,9 +326,26 @@ This was chosen from three prototyped designs. The Connection written as one sen
 
 **Scope:** a Timeline shows every Connection with the Person or Household, from any Team, wherever it appears.
 
-**Open:** how a yearly Rule's last visit stays visible when it is older than the Timeline length.
-
 **Large screen:** many rows, a year or more wide. **Phone:** a few rows, scrolling sideways; mainly reached per Person from page 4.
+
+### The page: a square for each month
+
+The Timelines page is a table, like a wall planner: one row per Person, one column per month. A blank stretch along a row is a quiet time, and a quiet season across several Households shows as an empty block.
+
+- **Who:** chips for each Team, My Households (the user's Standing assignments) and Everyone, each with its count; other sets (another Caregiver's Standing assignments, a Household, a Circumstance) from a list beside them.
+- **Order:** Quietest first (the default), A to Z, Most recent first. Quietest first puts the Person whose last completed Connection is oldest at the top, and anyone with none above them.
+- **Span:** 6, 12, 18 or 24 months, starting at the Timeline length from Settings.
+- **Quiet 3 months or more:** one chip that keeps only the rows whose last three months are empty.
+- **A line always states the result:** "38 Persons, 6 with nothing in 12 months".
+- **A cell** holds that month's marks side by side on one line. Up to three show; more than three show three and "+2", which opens the whole month. An empty month is a faint dot.
+- **A Circumstance** is a thin band along the bottom of the months it spans, named once at its start.
+- **Last:** a final column gives the last completed Connection in words ("3 weeks ago"). It is the same thing Quietest first sorts on, and it may be older than the span shown, so a yearly visit stays visible as "14 months ago" after its mark has left the table.
+- **The key** is a card beside the table, one mark per line. Selecting a mark shows that Connection in the same card, so the rows never move.
+- The month header and the name column stay in place while scrolling. All twelve months fit a laptop screen without scrolling sideways.
+
+This page does not use the continuous Timeline drawn on the Person page, the Care list and the Care sheet; those keep it. The marks are the same everywhere.
+
+This was chosen from three prototyped designs. A continuous chart sorted by silence, with the silence drawn and measured, gave this page its orderings and its key card. A summary of figures over groups by state was not chosen. The prototypes are on the `prototype` branch.
 
 ---
 
