@@ -56,7 +56,7 @@ Why a Connection was made: elder visit, We Care, hospital, bereavement, new memb
 What happened: **completed**, **attempted** (the Caregiver tried and did not reach the Visitee), or **declined**. Only a completed Connection counts toward a Rule.
 
 **Need**
-A one-off request for a Connection with a Person, raised by a Coordinator, for something not worth a Circumstance. It closes when a matching Connection is completed.
+A one-off request for a Connection with a Person, raised by a Coordinator, for something not worth a Circumstance. A Need belongs to one Team, whose Care list or My visits it appears on, and carries a Reason, which may be Sensitive. It closes when a matching Connection is completed.
 
 ## Rules
 

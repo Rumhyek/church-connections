@@ -14,7 +14,7 @@ The first congregation keeps its directory in ShelbyNext Membership, and the chu
 - Import is a CSV upload with a remembered column mapping. Persons are matched on the Source system's own person ID. Unmapped columns may become Custom fields.
 - Every Import shows a preview of changes before applying.
 - A Person absent from a new export is flagged for review and kept with their history. Nothing is deleted automatically.
-- The app reminds a Coordinator when the last Import is stale.
+- The app reminds an Admin when the last Import is stale.
 
 ## Consequences
 

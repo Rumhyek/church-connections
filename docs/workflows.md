@@ -94,7 +94,7 @@ This was chosen from six prototyped designs. The page began as "two hats", what 
 
 **Purpose:** a Team sees who needs a Connection and acts on it. The center of the product.
 
-Teams plan their work in one of two ways, and each way has its own screen. The Team's Rules decide which; nobody configures it.
+Teams plan their work in one of two ways, and each way has its own screen. The Team's Team type decides which: an Admin sets it on the Team in Settings.
 
 | The Team's Rules say | Example | The question | Screen |
 | --- | --- | --- | --- |

@@ -135,9 +135,9 @@ Mood exists to tune the Rules over time. The motivating question: is a Person be
 ### 8. Import
 
 - The Source system for the first congregation is ShelbyNext Membership.
-- A Coordinator or Admin exports the people list from the Source system as CSV and uploads it.
+- An Admin exports the people list from the Source system as CSV and uploads it.
 - Column mapping is set once and remembered. Unmapped columns can become Custom fields.
-- Persons are matched on the Source system's own person ID, so a repeat Import updates and never duplicates.
+- Persons are matched on the Source system's own person ID, so a repeat Import updates and never duplicates. The ShelbyNext Membership export is taken to carry a stable person ID.
 - Before anything is applied, the app shows what will change: new, changed, and no longer present.
 - A Person missing from a new export is kept with their full history and flagged for a leader to set the right Membership status. Nothing is deleted automatically.
 - The app reminds an Admin when the last Import is older than a set age (monthly by default). Import is the Admin's job, so Coordinators are not shown it.
@@ -177,5 +177,4 @@ Every page is readable on both.
 
 ## Open questions
 
-1. **Does the ShelbyNext people export include a stable person ID?** Import depends on it. Verify against a real export (kept out of this repository).
-2. **Transactional email provider and Azure service tiers.** See [architecture.md](architecture.md).
+1. **Transactional email provider and Azure service tiers.** See [architecture.md](architecture.md).
