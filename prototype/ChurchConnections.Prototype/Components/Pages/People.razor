@@ -1,171 +1,18 @@
 @page "/people"
+@* PROTOTYPE host: renders the People page in the current variant (Pages/PeopleVariants). *@
+@inject NavigationManager Nav
+@inject PrototypeVariantState VariantState
 
 <PageTitle>People</PageTitle>
 
-<div class="page">
-    <div class="page-title">
-        <h1>People</h1>
-        <p>@PrototypeData.People.Count Persons in @PrototypeData.Households.Count Households, from the Source system.</p>
-    </div>
-
-    <div class="search">
-        <label for="people-q" class="visually-hidden">Search by name</label>
-        <span class="search-icon"><Icon Name="search" /></span>
-        <input id="people-q" type="search" placeholder="Search by name" autocomplete="off"
-               @bind="query" @bind:event="oninput" />
-    </div>
-
-    <div class="layout">
-        <aside class="filters" aria-label="Filters">
-            <section class="card">
-                <h2 class="filter-h">Needs attention</h2>
-                <div class="attention">
-                    <button type="button" class="btn btn-quiet" aria-pressed="@(attention == "uncovered" ? "true" : "false")" @onclick='() => Toggle("uncovered")'>
-                        Uncovered <span class="chip chip-line">@PrototypeData.Uncovered.Count()</span>
-                    </button>
-                    <button type="button" class="btn btn-quiet" aria-pressed="@(attention == "import" ? "true" : "false")" @onclick='() => Toggle("import")'>
-                        Flagged by Import <span class="chip chip-line">@PrototypeData.ImportFlags.Count</span>
-                    </button>
-                    <button type="button" class="btn btn-quiet" aria-pressed="@(attention == "review" ? "true" : "false")" @onclick='() => Toggle("review")'>
-                        Up for review <span class="chip chip-line">@PrototypeData.UpForReview.Count()</span>
-                    </button>
-                </div>
-            </section>
-
-            <section class="card">
-                <h2 class="filter-h">Browse</h2>
-                <label class="field">
-                    <span>Membership status</span>
-                    <select @bind="membership">
-                        <option value="">Any</option>
-                        @foreach (var m in PrototypeData.MembershipStatuses)
-                        {
-                            <option value="@m">@m</option>
-                        }
-                    </select>
-                </label>
-                <label class="field">
-                    <span>Circumstance</span>
-                    <select @bind="circumstance">
-                        <option value="">Any</option>
-                        @foreach (var c in PrototypeData.CircumstanceTypes)
-                        {
-                            <option value="@c.Name">@c.Name</option>
-                        }
-                    </select>
-                </label>
-                <label class="field">
-                    <span>Team (as Caregiver)</span>
-                    <select @bind="teamKey">
-                        <option value="">Any</option>
-                        @foreach (var t in PrototypeData.Teams)
-                        {
-                            <option value="@t.Key">@t.Name</option>
-                        }
-                    </select>
-                </label>
-                <label class="field">
-                    <span>State</span>
-                    <select @bind="state">
-                        <option value="">Any</option>
-                        <option value="Overdue">Overdue</option>
-                        <option value="DueSoon">Due soon</option>
-                        <option value="Current">Current</option>
-                    </select>
-                </label>
-                <button type="button" class="btn btn-quiet" @onclick="Clear">Clear filters</button>
-            </section>
-        </aside>
-
-        <section class="results" aria-labelledby="results-h">
-            <h2 id="results-h" class="results-h">@matches.Count @(matches.Count == 1 ? "Person" : "Persons") <span class="small muted">in @groups.Count Households</span></h2>
-            @foreach (var g in groups)
-            {
-                var household = PrototypeData.HouseholdById(g.Key);
-                <article class="card household">
-                    <div class="household-head">
-                        <h3>The @household.Name household</h3>
-                        <span class="small muted">@household.Address</span>
-                    </div>
-                    <ul class="members">
-                        @foreach (var p in g)
-                        {
-                            var worst = PrototypeData.WorstState(p.Id);
-                            <li class="member">
-                                <span class="avatar" aria-hidden="true">@p.Initials</span>
-                                <span class="member-main">
-                                    <a href="/people/@p.Id">@p.FullName</a>
-                                    <span class="small muted">
-                                        @p.Membership
-                                        @foreach (var c in PrototypeData.Circumstances.Where(c => c.PersonId == p.Id))
-                                        {
-                                            <span> · @c.Name</span>
-                                        }
-                                        @foreach (var t in PrototypeData.TeamsOf(p.Id))
-                                        {
-                                            <span> · Caregiver, @t.Name</span>
-                                        }
-                                    </span>
-                                </span>
-                                @if (worst is { } s)
-                                {
-                                    <StateChip State="s" />
-                                }
-                                else if (PrototypeData.Uncovered.Any(u => u.Id == p.Id))
-                                {
-                                    <span class="chip chip-line"><Icon Name="warning" Size="18" /> Uncovered</span>
-                                }
-                            </li>
-                        }
-                    </ul>
-                </article>
-            }
-            @if (matches.Count == 0)
-            {
-                <p class="card">No one matches. Try fewer filters.</p>
-            }
-        </section>
-    </div>
-</div>
+<DynamicComponent Type="@variant.Component" Parameters="@(new Dictionary<string, object?> { ["Q"] = Q, ["Filter"] = Filter })" />
 
 @code {
     [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
     [SupplyParameterFromQuery(Name = "filter")] public string? Filter { get; set; }
+    [SupplyParameterFromQuery(Name = "variant")] public string? VariantKey { get; set; }
 
-    private string query = "";
-    private string attention = "";
-    private string membership = "";
-    private string circumstance = "";
-    private string teamKey = "";
-    private string state = "";
+    private PageVariant variant = PageVariants.Default("/people")!;
 
-    protected override void OnParametersSet()
-    {
-        query = Q ?? query;
-        attention = Filter ?? attention;
-    }
-
-    private void Toggle(string key) => attention = attention == key ? "" : key;
-
-    private void Clear()
-    {
-        query = attention = membership = circumstance = teamKey = state = "";
-    }
-
-    private List<Person> matches => PrototypeData.People.Where(p =>
-        (query.Length == 0 || p.FullName.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase))
-        && (membership.Length == 0 || p.Membership == membership)
-        && (circumstance.Length == 0 || PrototypeData.Circumstances.Any(c => c.PersonId == p.Id && c.Name == circumstance))
-        && (teamKey.Length == 0 || PrototypeData.TeamByKey(teamKey).CaregiverIds.Contains(p.Id))
-        && (state.Length == 0 || PrototypeData.WorstState(p.Id)?.ToString() == state)
-        && attention switch
-        {
-            "uncovered" => PrototypeData.Uncovered.Any(u => u.Id == p.Id),
-            "import" => PrototypeData.ImportFlags.Any(f => f.PersonId == p.Id),
-            "review" => PrototypeData.UpForReview.Any(c => c.PersonId == p.Id),
-            _ => true,
-        }).ToList();
-
-    private List<IGrouping<int, Person>> groups => matches.GroupBy(p => p.HouseholdId)
-        .OrderBy(g => PrototypeData.HouseholdById(g.Key).Name).ToList();
+    protected override void OnParametersSet() => variant = VariantState.Current(Nav.Uri) ?? variant;
 }

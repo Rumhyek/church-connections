@@ -1,0 +1,412 @@
+@* People variant B, "The church directory": modelled on the printed church directory older members already know.
+   Persons in alphabetical order by surname ("Pellworth, Dorothy") under letter headings, one line per Person: the
+   surname in bold, the first name, then quietly the Household and its address, and at the right end the worst state
+   shape (with its word for a screen reader) and a chevron. Members of one Household fall together under the surname
+   and share a quiet background band; the address is said once, on the band's first line.
+   A letter rail jumps to a heading: on a phone a sideways-scrolling row of letter buttons pinned under the search field
+   (beside one "Filter" button), on a laptop a two-column rail beside the list. Letters with no one are quiet and inert.
+   The search field narrows the directory as you type; letters with no matches disappear.
+   Filters sit behind the "Filter" button (with the number on) as a panel of pressable chips in labelled groups: Needs
+   attention (with counts), State, Membership status, Circumstance, Team (as Caregiver). Chips in one group widen the
+   result (any of them); groups narrow it (all of them). On a laptop the panel is always open beside the list.
+   The bet: familiarity. An A to Z directory needs no explanation, and jumping to a letter is faster than typing on a
+   phone for many older users. *@
+@inject NavigationManager Nav
+
+<div class="page pb">
+    <header class="page-title pb-title">
+        <h1 class="pb-h1">People</h1>
+        <p>@PrototypeData.People.Count Persons in @PrototypeData.Households.Count Households, A to Z by surname.</p>
+    </header>
+
+    @* ---------- Search, the Filter button and (phone) the letter rail: pinned at the top on a phone ---------- *@
+    <div class="head">
+        <div class="search">
+            <label for="pb-q" class="visually-hidden">Search by name</label>
+            <span class="search-icon"><Icon Name="search" /></span>
+            <input id="pb-q" type="search" placeholder="Search by name" autocomplete="off"
+                   @bind="query" @bind:event="oninput" @bind:after="Refresh" />
+        </div>
+
+        <div class="bar">
+            <button type="button" class="filter-btn" aria-expanded="@(filtersOpen ? "true" : "false")" aria-controls="pb-filters" @onclick="ToggleFilters">
+                <Icon Name="settings" Size="20" />
+                <span>Filter</span>
+                @if (activeCount > 0)
+                {
+                    <span class="filter-count">@activeCount<span class="visually-hidden"> on</span></span>
+                }
+            </button>
+
+            <nav class="rail rail-h" aria-label="Jump to a letter">
+                <ul class="letters">
+                    @foreach (var ch in Alphabet)
+                    {
+                        <li>
+                            @if (present.Contains(ch))
+                            {
+                                <a class="letter-btn" href="@LetterHref(ch)" @onclick="CloseFilters">@ch</a>
+                            }
+                            else
+                            {
+                                <span class="letter-btn letter-off" aria-hidden="true">@ch</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    </div>
+
+    <div class="layout">
+        @* ---------- Filters: a panel behind the button on a phone, always open beside the list on a laptop ---------- *@
+        <aside id="pb-filters" class="filters @(filtersOpen ? "is-open" : "")" aria-labelledby="pb-filters-h">
+            <h2 id="pb-filters-h" class="filters-h">Filter</h2>
+
+            @foreach (var g in groups)
+            {
+                <div class="fgroup" role="group" aria-labelledby="@g.Id">
+                    <h3 id="@g.Id" class="fgroup-h">@g.Label</h3>
+                    <div class="chips">
+                        @foreach (var o in g.Options)
+                        {
+                            var pressed = g.Selected.Contains(o.Key);
+                            <button type="button" class="chip-btn" aria-pressed="@(pressed ? "true" : "false")" @onclick="() => Toggle(g.Selected, o.Key)">
+                                @if (pressed)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                @if (o.State is { } os)
+                                {
+                                    <span class="shape @StateChip.TextClass(os)">@Shape(os)</span>
+                                }
+                                <span>@o.Label</span>
+                                @if (o.Count is { } n)
+                                {
+                                    <span class="chip-count">@n</span>
+                                }
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="filters-foot">
+                @if (activeCount > 0)
+                {
+                    <button type="button" class="btn btn-quiet foot-btn" @onclick="ClearFilters">Clear filters</button>
+                }
+                <a class="btn btn-primary foot-btn" href="@DirHref" @onclick="CloseFilters">Show @matches.Count @(matches.Count == 1 ? "Person" : "Persons")</a>
+            </div>
+        </aside>
+
+        @* ---------- The directory ---------- *@
+        <div id="pb-dir" class="dir">
+            <div class="result">
+                <p role="status">
+                    <strong>@matches.Count @(matches.Count == 1 ? "Person" : "Persons")</strong>
+                    in @householdCount @(householdCount == 1 ? "Household" : "Households")
+                    @if (activeLabels.Count > 0)
+                    {
+                        <span class="muted"> · @(string.Join(", ", activeLabels))</span>
+                    }
+                </p>
+                @if (activeCount > 0)
+                {
+                    <button type="button" class="btn btn-quiet clear" @onclick="ClearFilters">Clear filters</button>
+                }
+            </div>
+
+            @if (sections.Count == 0)
+            {
+                <p class="card empty">No one matches. Try fewer filters or a shorter name.</p>
+            }
+
+            @foreach (var sec in sections)
+            {
+                var hid = $"letter-{sec.Letter}";
+                <div class="letter">
+                    <h2 id="@hid" class="letter-h">@sec.Letter</h2>
+                    <ul class="entries">
+                        @foreach (var run in sec.Runs)
+                        {
+                            var together = run.Members.Count > 1;
+                            <li class="run @(together ? "run-hh" : "")">
+                                <ul class="run-list" aria-label="@(together ? $"The {run.Household.Name} household" : null)">
+                                    @for (var i = 0; i < run.Members.Count; i++)
+                                    {
+                                        var p = run.Members[i];
+                                        var first = i == 0;
+                                        var note = Note(p);
+                                        <li>
+                                            <a class="row" href="/people/@p.Id">
+                                                <span class="nm">
+                                                    <strong>@p.LastName</strong>, @p.FirstName
+                                                    @if (p.Membership != "Member")
+                                                    {
+                                                        <span class="tag">@p.Membership</span>
+                                                    }
+                                                </span>
+                                                @if (first)
+                                                {
+                                                    <span class="where">The @run.Household.Name household · @run.Household.Address</span>
+                                                }
+                                                @if (note is not null)
+                                                {
+                                                    <span class="note">@note</span>
+                                                }
+                                                <span class="st">
+                                                    @if (worst.TryGetValue(p.Id, out var ws))
+                                                    {
+                                                        <span class="st-in @StateChip.TextClass(ws)">@Shape(ws)<span class="st-word">@StateChip.Word(ws)</span></span>
+                                                    }
+                                                    else if (uncoveredIds.Contains(p.Id))
+                                                    {
+                                                        <span class="st-in st-unc"><Icon Name="warning" Size="20" /><span class="st-word">Uncovered</span></span>
+                                                    }
+                                                </span>
+                                                <span class="chev"><Icon Name="forward" Size="20" /></span>
+                                            </a>
+                                        </li>
+                                    }
+                                </ul>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+
+        @* ---------- Laptop: the letter rail beside the list ---------- *@
+        <nav class="rail rail-v" aria-label="Jump to a letter">
+            <ul class="letters">
+                @foreach (var ch in Alphabet)
+                {
+                    <li>
+                        @if (present.Contains(ch))
+                        {
+                            <a class="letter-btn" href="@LetterHref(ch)">@ch</a>
+                        }
+                        else
+                        {
+                            <span class="letter-btn letter-off" aria-hidden="true">@ch</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </nav>
+    </div>
+</div>
+
+@code {
+    /// <summary>The name to search for, from <c>/people?q=</c> (the shell's Look up field sends it).</summary>
+    [Parameter] public string? Q { get; set; }
+
+    /// <summary>An attention filter to start with, from <c>/people?filter=review|import|uncovered</c>.</summary>
+    [Parameter] public string? Filter { get; set; }
+
+    private static readonly char[] Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".ToCharArray();
+
+    private const string CurrentSvg = "<svg width='20' height='20' viewBox='0 0 20 20' aria-hidden='true' focusable='false'><circle cx='10' cy='10' r='8' fill='currentColor' /></svg>";
+    private const string DueSoonSvg = "<svg width='20' height='20' viewBox='0 0 20 20' aria-hidden='true' focusable='false'><circle cx='10' cy='10' r='7' fill='none' stroke='currentColor' stroke-width='2' /><path d='M10 3 A7 7 0 0 0 10 17 Z' fill='currentColor' /></svg>";
+    private const string OverdueSvg = "<svg width='20' height='20' viewBox='0 0 20 20' aria-hidden='true' focusable='false'><circle cx='10' cy='10' r='6.5' fill='none' stroke='currentColor' stroke-width='3' /></svg>";
+
+    /// <summary>One pressable chip: its key, its words, a count (Needs attention) or a state shape (State).</summary>
+    private sealed record ChipOption(string Key, string Label, int? Count = null, CareState? State = null);
+
+    /// <summary>A labelled group of chips and the keys pressed in it.</summary>
+    private sealed record ChipGroup(string Id, string Label, HashSet<string> Selected, List<ChipOption> Options);
+
+    /// <summary>Consecutive Persons of one Household in the A to Z order: they share a band.</summary>
+    private sealed record Run(Household Household, List<Person> Members);
+
+    /// <summary>One letter heading and the runs under it.</summary>
+    private sealed record Section(char Letter, List<Run> Runs);
+
+    private string query = "";
+    private bool filtersOpen;
+
+    // Q and Filter set the starting state only when they change (an in-page letter jump re-renders the host with the
+    // same values, and must not undo what the reader typed or pressed since).
+    private bool applied;
+    private string? appliedQ;
+    private string? appliedFilter;
+
+    private readonly HashSet<string> attention = [];
+    private readonly HashSet<string> states = [];
+    private readonly HashSet<string> membership = [];
+    private readonly HashSet<string> circumstances = [];
+    private readonly HashSet<string> teams = [];
+
+    private List<ChipGroup> groups = [];
+    private readonly Dictionary<int, CareState> worst = [];
+    private HashSet<int> uncoveredIds = [];
+    private HashSet<int> importIds = [];
+    private HashSet<int> reviewIds = [];
+
+    private List<Person> matches = [];
+    private List<Section> sections = [];
+    private HashSet<char> present = [];
+    private int householdCount;
+    private int activeCount;
+    private List<string> activeLabels = [];
+
+    protected override void OnInitialized()
+    {
+        foreach (var p in PrototypeData.People)
+        {
+            if (PrototypeData.WorstState(p.Id) is { } w) worst[p.Id] = w;
+        }
+        uncoveredIds = PrototypeData.Uncovered.Select(p => p.Id).ToHashSet();
+        importIds = PrototypeData.ImportFlags.Select(f => f.PersonId).ToHashSet();
+        reviewIds = PrototypeData.UpForReview.Select(c => c.PersonId).ToHashSet();
+
+        groups = new List<ChipGroup>
+        {
+            new ChipGroup("pb-g-attention", "Needs attention", attention, new List<ChipOption>
+            {
+                new ChipOption("uncovered", "Uncovered", Count: PrototypeData.Uncovered.Count()),
+                new ChipOption("review", "Up for review", Count: PrototypeData.UpForReview.Count()),
+                new ChipOption("import", "Flagged by Import", Count: PrototypeData.ImportFlags.Count),
+            }),
+            new ChipGroup("pb-g-state", "State", states, new List<ChipOption>
+            {
+                new ChipOption(nameof(CareState.Overdue), "Overdue", State: CareState.Overdue),
+                new ChipOption(nameof(CareState.DueSoon), "Due soon", State: CareState.DueSoon),
+                new ChipOption(nameof(CareState.Current), "Current", State: CareState.Current),
+            }),
+            new ChipGroup("pb-g-membership", "Membership status", membership,
+                PrototypeData.MembershipStatuses.Select(m => new ChipOption(m, m)).ToList()),
+            new ChipGroup("pb-g-circumstance", "Circumstance", circumstances,
+                PrototypeData.CircumstanceTypes.Select(c => new ChipOption(c.Name, c.Name)).ToList()),
+            new ChipGroup("pb-g-team", "Team (as Caregiver)", teams,
+                PrototypeData.Teams.Select(t => new ChipOption(t.Key, t.Name)).ToList()),
+        };
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!applied || Q != appliedQ)
+        {
+            query = Q ?? "";
+            appliedQ = Q;
+        }
+
+        if (!applied || Filter != appliedFilter)
+        {
+            foreach (var g in groups) g.Selected.Clear();
+            if (Filter is "uncovered" or "import" or "review") attention.Add(Filter);
+            appliedFilter = Filter;
+        }
+
+        applied = true;
+        Refresh();
+    }
+
+    // Filter, sort A to Z by surname (a Household's members together), and cut into letters and Household runs.
+    private void Refresh()
+    {
+        var q = query.Trim();
+        matches = PrototypeData.People
+            .Where(p => NameMatches(p, q) && PassesFilters(p))
+            .OrderBy(p => p.LastName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.HouseholdId)
+            .ThenBy(p => p.FirstName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        householdCount = matches.Select(p => p.HouseholdId).Distinct().Count();
+
+        sections = matches
+            .GroupBy(p => char.ToUpperInvariant(p.LastName[0]))
+            .Select(g => new Section(g.Key, RunsOf(g)))
+            .ToList();
+
+        present = sections.Select(x => x.Letter).ToHashSet();
+        activeCount = groups.Sum(g => g.Selected.Count);
+        activeLabels = groups
+            .SelectMany(g => g.Options.Where(o => g.Selected.Contains(o.Key)).Select(o => o.Label))
+            .ToList();
+    }
+
+    // "Dorothy Pellworth", "Pellworth, Dorothy" and "Pellworth Dorothy" all find her, as does any part of either name.
+    private static bool NameMatches(Person p, string q) =>
+        q.Length == 0
+        || p.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
+        || $"{p.LastName}, {p.FirstName}".Contains(q, StringComparison.OrdinalIgnoreCase)
+        || $"{p.LastName} {p.FirstName}".Contains(q, StringComparison.OrdinalIgnoreCase);
+
+    // Any chip within a group; every group with a chip pressed.
+    private bool PassesFilters(Person p) =>
+        (membership.Count == 0 || membership.Contains(p.Membership))
+        && (circumstances.Count == 0 || PrototypeData.Circumstances.Any(c => c.PersonId == p.Id && circumstances.Contains(c.Name)))
+        && (teams.Count == 0 || PrototypeData.Teams.Any(t => teams.Contains(t.Key) && t.CaregiverIds.Contains(p.Id)))
+        && (states.Count == 0 || (worst.TryGetValue(p.Id, out var w) && states.Contains(w.ToString())))
+        && (attention.Count == 0
+            || (attention.Contains("uncovered") && uncoveredIds.Contains(p.Id))
+            || (attention.Contains("import") && importIds.Contains(p.Id))
+            || (attention.Contains("review") && reviewIds.Contains(p.Id)));
+
+    private static List<Run> RunsOf(IEnumerable<Person> people)
+    {
+        var runs = new List<Run>();
+        foreach (var p in people)
+        {
+            if (runs.Count > 0 && runs[^1].Household.Id == p.HouseholdId)
+            {
+                runs[^1].Members.Add(p);
+            }
+            else
+            {
+                runs.Add(new Run(PrototypeData.HouseholdById(p.HouseholdId), new List<Person> { p }));
+            }
+        }
+        return runs;
+    }
+
+    // Under the name, only while the matching attention chip is on: why the Import flagged them, which Circumstance is up for review.
+    private string? Note(Person p)
+    {
+        var parts = new List<string>();
+        if (attention.Contains("import"))
+        {
+            parts.AddRange(PrototypeData.ImportFlags.Where(f => f.PersonId == p.Id).Select(f => f.Reason));
+        }
+        if (attention.Contains("review"))
+        {
+            parts.AddRange(PrototypeData.UpForReview
+                .Where(c => c.PersonId == p.Id)
+                .Select(c => $"{c.Name}, review {(c.Review < PrototypeData.Today ? "was due" : "due")} {PrototypeData.Date(c.Review!.Value)}"));
+        }
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    private void Toggle(HashSet<string> set, string key)
+    {
+        if (!set.Remove(key)) set.Add(key);
+        Refresh();
+    }
+
+    private void ClearFilters()
+    {
+        foreach (var g in groups) g.Selected.Clear();
+        Refresh();
+    }
+
+    private void ToggleFilters() => filtersOpen = !filtersOpen;
+
+    private void CloseFilters() => filtersOpen = false;
+
+    // Same page, same query (the ?variant= stays), new fragment: Blazor scrolls to the element without navigating.
+    private string Jump(string id) => $"{Nav.Uri.Split('#')[0]}#{id}";
+
+    private string LetterHref(char letter) => Jump($"letter-{letter}");
+
+    private string DirHref => Jump("pb-dir");
+
+    private static MarkupString Shape(CareState s) => new(s switch
+    {
+        CareState.Current => CurrentSvg,
+        CareState.DueSoon => DueSoonSvg,
+        _ => OverdueSvg,
+    });
+}

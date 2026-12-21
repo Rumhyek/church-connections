@@ -1,0 +1,588 @@
+/* People variant C, "Start from a question".
+   Phone (the default): one column. The search field, then either the start (Yours and the question tiles) or the
+   results, never both: the root carries pc-start or pc-results. The shell adds the bottom bar room.
+   Laptop (900px and up): two columns. Search and tiles on the left, sticky; results on the right, always shown. */
+
+.pc {
+    gap: var(--space-5);
+}
+
+/* A restrained page title: the h1 at section size. */
+.pc-title {
+    gap: var(--space-1);
+}
+
+.pc-title h1 {
+    font-size: var(--font-size-h2);
+}
+
+.cols {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.ask,
+.start {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.start:focus {
+    outline: none;
+}
+
+/* Phone: the start or the results, not both. */
+.pc-start .results {
+    display: none;
+}
+
+.pc-results .start {
+    display: none;
+}
+
+/* Quiet labels over each group. */
+.label {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.label-sub {
+    font-weight: var(--font-weight-normal);
+}
+
+/* ---------- Search ---------- */
+
+.search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.search-label {
+    font-weight: var(--font-weight-bold);
+}
+
+.search-box {
+    position: relative;
+}
+
+.search-icon {
+    position: absolute;
+    left: var(--space-4);
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    color: var(--color-muted);
+    pointer-events: none;
+}
+
+.search-box input {
+    width: 100%;
+    min-height: calc(var(--target-min) + var(--space-3));
+    padding-left: calc(var(--space-4) + var(--space-5) + var(--space-3)) !important;
+    padding-right: calc(var(--target-min) + var(--space-2)) !important;
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-card);
+    font-size: var(--font-size-h3);
+}
+
+.search-box input:focus-visible {
+    border-color: var(--color-primary);
+}
+
+/* Our own Clear button replaces the browser's. */
+.search-box input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.clear {
+    position: absolute;
+    right: var(--space-1);
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--target-min);
+    height: var(--target-min);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-button);
+    background: transparent;
+    color: var(--color-primary);
+    cursor: pointer;
+}
+
+.clear:hover {
+    background: var(--color-ground);
+}
+
+/* ---------- Yours ---------- */
+
+.yours-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+}
+
+.yours-list a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+.yours-more {
+    font-weight: var(--font-weight-normal);
+}
+
+/* ---------- Question tiles: a figure and plain words ---------- */
+
+.tiles {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.tile {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: calc(var(--target-min) + var(--space-5));
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    text-align: left;
+    cursor: pointer;
+}
+
+.tile:hover {
+    border-color: var(--color-primary);
+}
+
+.tile:hover .tile-label {
+    text-decoration: underline;
+}
+
+.tile-num {
+    flex: none;
+    min-width: 2ch;
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.tile-zero .tile-num {
+    color: var(--color-muted);
+}
+
+.tile-word {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-width: 0;
+    line-height: var(--line-height-heading);
+}
+
+.tile-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+.tile-sub {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+/* Pressed: the question now shown. Filled, a dark edge with a light inner ring. */
+.tile[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    box-shadow: inset 0 0 0 2px var(--color-surface);
+    color: var(--color-on-primary);
+}
+
+.tile[aria-pressed=true] .tile-num,
+.tile[aria-pressed=true] .tile-sub {
+    color: inherit;
+}
+
+/* ---------- Results ---------- */
+
+.results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+/* The header line and Back. On a phone Back sits above the line, like a way out. */
+.res-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.res-h {
+    font-size: var(--font-size-h3);
+    scroll-margin-top: calc(var(--target-min) * 3);
+}
+
+.res-h:focus {
+    outline: none;
+}
+
+.back {
+    order: -1;
+    padding-left: var(--space-3);
+}
+
+.on-wide {
+    display: none;
+}
+
+/* ---------- Narrow it ---------- */
+
+.narrow .label {
+    margin-bottom: var(--space-1);
+}
+
+.dims,
+.chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    cursor: pointer;
+}
+
+.chip-btn:hover {
+    border-color: var(--color-primary);
+}
+
+/* Pressed (a chosen value) and set (a condition in force): filled, with a darker edge. */
+.chip-btn[aria-pressed=true],
+.dim-set {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+.dim[aria-expanded=true] {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.dim-set[aria-expanded=true] {
+    border-color: var(--color-ink);
+}
+
+.chev {
+    display: inline-flex;
+    transition: transform 0.15s;
+}
+
+.dim[aria-expanded=true] .chev {
+    transform: rotate(90deg);
+}
+
+.opt-count {
+    font-weight: var(--font-weight-normal);
+}
+
+.chip-clear {
+    border-color: transparent;
+    background: transparent;
+    color: var(--color-primary);
+}
+
+/* The values of the condition being chosen. */
+.values {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.values-h {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+}
+
+/* ---------- Households: a small heading, the members in one panel ---------- */
+
+.households {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.household {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.hh-h {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.members {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+/* A member: a 48px row, the whole row is the link's target. */
+.member {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+}
+
+.member + .member {
+    border-top: var(--border);
+}
+
+.member:hover {
+    background: var(--color-ground);
+}
+
+.m-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.m-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+}
+
+.m-name {
+    color: var(--color-ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.m-name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.member:hover .m-name {
+    text-decoration: underline;
+}
+
+/* Focus rings the whole row, not just the name. */
+.m-name:focus-visible {
+    outline: none;
+}
+
+.m-name:focus-visible::after {
+    outline: var(--focus-ring);
+    outline-offset: calc(-1 * var(--focus-offset));
+    border-radius: var(--radius-row);
+}
+
+.m-extra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.m-note {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.m-state {
+    justify-self: end;
+}
+
+/* The rest of the household, quietly, as first names. */
+.also {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    padding: 0 var(--space-4);
+}
+
+.also a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+.more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.empty-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.empty-acts .btn {
+    white-space: normal;
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 699px) {
+    .member {
+        padding: var(--space-2) var(--space-3);
+    }
+
+    .also {
+        padding: 0 var(--space-3);
+    }
+}
+
+/* ---------- Laptop: tiles on the left, results on the right ---------- */
+
+@media (min-width: 900px) {
+    .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+        gap: var(--space-6);
+        align-items: start;
+    }
+
+    /* The left column stays in view; it scrolls on its own if the window is short. */
+    .ask {
+        position: sticky;
+        top: calc(var(--target-min) * 2 + var(--space-3));
+        max-height: calc(100vh - var(--target-min) * 2 - var(--space-6));
+        overflow-y: auto;
+        /* Room for focus rings inside the scrolling box. */
+        padding: var(--space-2);
+        margin: calc(-1 * var(--space-2));
+    }
+
+    .pc-results .start,
+    .pc-start .results {
+        display: flex;
+    }
+
+    .res-head {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+    }
+
+    .back {
+        order: 0;
+    }
+
+    .pc-start .back {
+        display: none;
+    }
+
+    .on-phone {
+        display: none;
+    }
+
+    .on-wide {
+        display: inline;
+    }
+
+    /* Nothing asked: Everyone is what the right side shows, so its tile reads as pressed. */
+    .tile-default {
+        background: var(--color-primary);
+        border-color: var(--color-ink);
+        box-shadow: inset 0 0 0 2px var(--color-surface);
+        color: var(--color-on-primary);
+    }
+
+    .tile-default .tile-num,
+    .tile-default .tile-sub {
+        color: inherit;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chev {
+        transition: none;
+    }
+}

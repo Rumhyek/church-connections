@@ -1,0 +1,638 @@
+@* People variant C, "Start from a question": the page never opens on a wall of names. It opens on a large search field,
+   then "Yours" (up to five Persons the signed-in user is due to see: their own Need and Overdue rows), then a short set
+   of ready-made questions as large tiles, each a figure and plain words (the summary pattern of Home variant F), under
+   three quiet labels: "Needs attention", "By state", "By Circumstance and role".
+   Typing a name, or tapping a tile, swaps the tiles for the results: a header line saying exactly what is shown, a clear
+   "Back to all questions", a compact "Narrow it" row (one more condition: state, Membership status, Circumstance, Team
+   as Caregiver), then the Persons grouped by Household, A to Z, matching members first, a page of Households at a time.
+   ?filter=review|import|uncovered opens straight into that question; ?q= opens straight into search results.
+   Laptop: search and tiles in a left column that stays put, results on the right (Everyone until you ask).
+   The bet: almost nobody comes to browse 500 names; they come with a name or a question, so offer exactly those. *@
+@implements IDisposable
+@inject CareListSession Session
+
+@{
+    var matches = Filtered();
+    var matchIds = matches.Select(p => p.Id).ToHashSet();
+    var groups = matches
+        .GroupBy(p => p.HouseholdId)
+        .OrderBy(g => PrototypeData.HouseholdById(g.Key).Name, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+    var trimmed = query.Trim();
+}
+
+<div class="page pc @(Chosen ? "pc-results" : "pc-start")">
+    <header class="page-title pc-title">
+        <h1>People</h1>
+        <p>@(Plural(all.Count, "Person")) in @(Plural(PrototypeData.Households.Count, "Household")). Search by name, or start from a question.</p>
+    </header>
+
+    <div class="cols">
+        @* ---------- Ask: the search field, Yours, the questions ---------- *@
+        <div class="ask">
+            <div class="search">
+                <label for="pc-q" class="search-label">Search by name</label>
+                <div class="search-box">
+                    <span class="search-icon"><Icon Name="search" /></span>
+                    <input id="pc-q" type="search" autocomplete="off" spellcheck="false" placeholder="A first or last name"
+                           @bind="query" @bind:event="oninput" @bind:after="QueryChanged" />
+                    @if (query.Length > 0)
+                    {
+                        <button type="button" class="clear" @onclick="ClearQuery">
+                            <Icon Name="close" Size="20" />
+                            <span class="visually-hidden">Clear the search</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="start" tabindex="-1" @ref="startRef">
+                @if (yours.Count > 0)
+                {
+                    <section class="yours" aria-labelledby="pc-yours-h">
+                        <h2 id="pc-yours-h" class="label">Yours <span class="label-sub">· Need or Overdue</span></h2>
+                        <ul class="yours-list">
+                            @foreach (var r in yours)
+                            {
+                                <li><a href="@r.Href">@r.Who</a></li>
+                            }
+                            @if (yoursMore > 0)
+                            {
+                                <li><a class="yours-more" href="/">@yoursMore more on Home</a></li>
+                            }
+                        </ul>
+                    </section>
+                }
+
+                @foreach (var (name, id, items) in TileGroups())
+                {
+                    <section class="tile-group" aria-labelledby="@id">
+                        <h2 id="@id" class="label">@name</h2>
+                        <ul class="tiles">
+                            @foreach (var t in items)
+                            {
+                                var key = t.Key;
+                                <li>
+                                    <button type="button"
+                                            class="tile @(t.Count == 0 ? "tile-zero" : "") @(key == "everyone" && question.Length == 0 && !Chosen ? "tile-default" : "")"
+                                            aria-pressed="@(question == key ? "true" : "false")"
+                                            @onclick="() => Ask(key)">
+                                        <span class="tile-num">@t.Count</span>
+                                        <span class="tile-word">
+                                            @if (t.State is { } s)
+                                            {
+                                                <StateChip State="s" />
+                                            }
+                                            else
+                                            {
+                                                <span class="tile-label">@t.Label</span>
+                                            }
+                                            @if (t.Sub is not null)
+                                            {
+                                                <span class="tile-sub">@t.Sub</span>
+                                            }
+                                        </span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+        </div>
+
+        @* ---------- Results: what is shown, Narrow it, the Households ---------- *@
+        <section class="results" aria-labelledby="pc-res-h">
+            <div class="res-head">
+                <h2 id="pc-res-h" class="res-h" tabindex="-1" @ref="resultsHeading">@HeaderText(matches.Count, groups.Count)</h2>
+                <button type="button" class="btn btn-quiet back" @onclick="Back">
+                    <Icon Name="back" Size="20" />
+                    <span class="on-phone">Back to all questions</span>
+                    <span class="on-wide">Show everyone</span>
+                </button>
+            </div>
+
+            <div class="narrow">
+                <p class="label" id="pc-narrow-l">Narrow it</p>
+                <ul class="dims" aria-labelledby="pc-narrow-l">
+                    @foreach (var d in Dims())
+                    {
+                        var dimKey = d.Key;
+                        <li>
+                            <button type="button" class="chip-btn dim @(d.Value is null ? "" : "dim-set")"
+                                    aria-expanded="@(openDim == dimKey ? "true" : "false")"
+                                    @onclick="() => ToggleDim(dimKey)">
+                                <span>@(d.Value is null ? d.Label : d.Label + ":")</span>
+                                @if (d.Value is not null)
+                                {
+                                    <span class="dim-val">@d.Value</span>
+                                }
+                                <span class="chev"><Icon Name="forward" Size="16" /></span>
+                            </button>
+                        </li>
+                    }
+                    @if (AnyNarrow)
+                    {
+                        <li>
+                            <button type="button" class="chip-btn chip-clear" @onclick="ClearNarrow">
+                                <Icon Name="close" Size="16" />
+                                <span>Clear</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+
+                @if (openDim.Length > 0)
+                {
+                    var dim = openDim;
+                    var current = NarrowValue(dim);
+                    <div class="values" role="group" aria-labelledby="pc-values-h">
+                        <p class="values-h" id="pc-values-h">@DimQuestion(dim)</p>
+                        <ul class="chips">
+                            <li>
+                                <button type="button" class="chip-btn" aria-pressed="@(current.Length == 0 ? "true" : "false")" @onclick='() => SetNarrow(dim, "")'>
+                                    @if (current.Length == 0)
+                                    {
+                                        <Icon Name="check" Size="18" />
+                                    }
+                                    <span>Any</span>
+                                </button>
+                            </li>
+                            @foreach (var o in Options(dim))
+                            {
+                                var value = o.Value;
+                                var on = current == value;
+                                <li>
+                                    <button type="button" class="chip-btn" aria-pressed="@(on ? "true" : "false")" @onclick="() => SetNarrow(dim, value)">
+                                        @if (on)
+                                        {
+                                            <Icon Name="check" Size="18" />
+                                        }
+                                        @switch (o.State)
+                                        {
+                                            case CareState.Current:
+                                                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+                                                break;
+                                            case CareState.DueSoon:
+                                                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+                                                break;
+                                            case CareState.Overdue:
+                                                <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                                                break;
+                                        }
+                                        <span>@o.Label</span>
+                                        <span class="opt-count">@o.Count</span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+
+            @if (matches.Count == 0)
+            {
+                <div class="empty">
+                    <p>No one matches.</p>
+                    <div class="empty-acts">
+                        @if (trimmed.Length > 0 && question.Length > 0 && question != "everyone")
+                        {
+                            <button type="button" class="btn btn-quiet" @onclick="SearchEveryone">Search everyone for “@trimmed”</button>
+                        }
+                        @if (AnyNarrow)
+                        {
+                            <button type="button" class="btn btn-quiet" @onclick="ClearNarrow">Clear the extra conditions</button>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <ul class="households">
+                    @foreach (var g in groups.Take(shown))
+                    {
+                        var household = PrototypeData.HouseholdById(g.Key);
+                        var others = PrototypeData.Members(household.Id).Where(m => !matchIds.Contains(m.Id)).ToList();
+                        var headId = $"pc-hh-{household.Id}";
+                        <li class="household">
+                            <h3 class="hh-h" id="@headId">The @household.Name household</h3>
+                            <ul class="members" aria-labelledby="@headId">
+                                @foreach (var p in g)
+                                {
+                                    var notes = Notes(p);
+                                    var personCircs = circs[p.Id].ToList();
+                                    <li class="member">
+                                        <div class="m-main">
+                                            <p class="m-line">
+                                                <a class="m-name" href="/people/@p.Id">@p.FullName</a>
+                                                <span class="small muted">@MetaText(p)</span>
+                                            </p>
+                                            @if (personCircs.Count > 0 || notes.Count > 0)
+                                            {
+                                                <div class="m-extra">
+                                                    @foreach (var c in personCircs)
+                                                    {
+                                                        <span class="chip chip-line">@c.Name</span>
+                                                    }
+                                                    @foreach (var (warn, text) in notes)
+                                                    {
+                                                        <span class="m-note small muted">
+                                                            @if (warn)
+                                                            {
+                                                                <Icon Name="warning" Size="16" />
+                                                            }
+                                                            <span>@text</span>
+                                                        </span>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                        <div class="m-state">
+                                            @if (worst[p.Id] is { } s)
+                                            {
+                                                <StateChip State="s" />
+                                            }
+                                            else if (uncoveredIds.Contains(p.Id))
+                                            {
+                                                <span class="chip chip-line"><Icon Name="warning" Size="18" /> Uncovered</span>
+                                            }
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                            @if (others.Count > 0)
+                            {
+                                <p class="also small">
+                                    <span class="muted">Also in the household:</span>
+                                    @foreach (var o in others)
+                                    {
+                                        <a href="/people/@o.Id">@o.FirstName</a>
+                                    }
+                                </p>
+                            }
+                        </li>
+                    }
+                </ul>
+
+                @if (groups.Count > shown)
+                {
+                    <div class="more">
+                        <p class="small muted">Showing @shown of @groups.Count Households</p>
+                        <button type="button" class="btn btn-quiet" @onclick="ShowMore">Show @(Math.Min(PageSize, groups.Count - shown)) more Households</button>
+                    </div>
+                }
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    /// <summary>A name to search for, from <c>/people?q=</c>.</summary>
+    [Parameter] public string? Q { get; set; }
+
+    /// <summary>A question to open on, from <c>/people?filter=</c>: review, import, uncovered (or any tile's key).</summary>
+    [Parameter] public string? Filter { get; set; }
+
+    private const int Me = PrototypeData.CurrentUserId;
+    private const int PageSize = 20;
+    private const int YoursAtMost = 5;
+    private const string CircKey = "circ:";
+
+    private static readonly string[] GroupNames = ["Needs attention", "By state", "By Circumstance and role"];
+
+    /// <summary>One ready-made question: its tile's figure and words, and the label the results header uses.</summary>
+    private sealed record Question(string Key, string Group, string Label, int Count, string? Sub = null, CareState? State = null);
+
+    /// <summary>One "Narrow it" condition: its key, its word, and its current value in words (null when Any).</summary>
+    private sealed record Dim(string Key, string Label, string? Value);
+
+    /// <summary>One value a condition can take, with how many of the current results have it.</summary>
+    private sealed record Opt(string Value, string Label, int Count, CareState? State = null);
+
+    private readonly List<Person> all = PrototypeData.People;
+    private readonly Dictionary<int, CareState?> worst = [];
+    private HashSet<int> uncoveredIds = [];
+    private HashSet<int> reviewIds = [];
+    private HashSet<int> caregiverIds = [];
+    private Dictionary<int, string> importReasons = [];
+    private ILookup<int, PersonCircumstance> circs = Enumerable.Empty<PersonCircumstance>().ToLookup(c => c.PersonId);
+    private List<Question> questions = [];
+
+    private List<CareListRow> yours = [];
+    private int yoursMore;
+
+    // What is asked: a question key ("" for none), a name, and the extra conditions.
+    private string question = "";
+    private string query = "";
+    private string nState = "";
+    private string nMembership = "";
+    private string nCircumstance = "";
+    private string nTeam = "";
+    private string openDim = "";
+    private int shown = PageSize;
+
+    // The query parameters last applied, so a re-render with the same ones does not undo what the user has done since.
+    private bool paramsSeen;
+    private string? seenQ;
+    private string? seenFilter;
+
+    private ElementReference resultsHeading;
+    private ElementReference startRef;
+    private string? focusTarget;
+
+    protected override void OnInitialized()
+    {
+        foreach (var p in all)
+        {
+            worst[p.Id] = PrototypeData.WorstState(p.Id);
+        }
+        uncoveredIds = PrototypeData.Uncovered.Select(p => p.Id).ToHashSet();
+        reviewIds = PrototypeData.UpForReview.Select(c => c.PersonId).ToHashSet();
+        caregiverIds = PrototypeData.Teams.SelectMany(t => t.CaregiverIds).ToHashSet();
+        importReasons = PrototypeData.ImportFlags.ToDictionary(f => f.PersonId, f => f.Reason);
+        circs = PrototypeData.Circumstances.ToLookup(c => c.PersonId);
+        questions = BuildQuestions();
+
+        Session.Changed += OnChanged;
+        LoadYours();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (paramsSeen && Q == seenQ && Filter == seenFilter) return;
+        paramsSeen = true;
+        seenQ = Q;
+        seenFilter = Filter;
+        if (Q is null && Filter is null) return;
+
+        ResetNarrow();
+        query = Q ?? "";
+        question = Filter is { } f
+            ? questions.FirstOrDefault(x => string.Equals(x.Key, f, StringComparison.OrdinalIgnoreCase))?.Key ?? ""
+            : "";
+        shown = PageSize;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var target = focusTarget;
+        focusTarget = null;
+        if (target == "results") await resultsHeading.FocusAsync();
+        else if (target == "start") await startRef.FocusAsync();
+    }
+
+    // ---------- The questions ----------
+
+    private List<Question> BuildQuestions()
+    {
+        int N(string key) => InQuestion(key).Count();
+        string InHouseholds(string key) => $"in {Plural(InQuestion(key).Select(p => p.HouseholdId).Distinct().Count(), "Household")}";
+
+        var list = new List<Question>
+        {
+            new("uncovered", GroupNames[0], "Uncovered", N("uncovered"), "no Rule covers them"),
+            new("review", GroupNames[0], "Up for review", N("review"), "Circumstances to look at"),
+            new("import", GroupNames[0], "Flagged by the last Import", N("import"), $"Import of {PrototypeData.Date(PrototypeData.LastImport)}"),
+            new("overdue", GroupNames[1], "Overdue", N("overdue"), InHouseholds("overdue"), CareState.Overdue),
+            new("duesoon", GroupNames[1], "Due soon", N("duesoon"), InHouseholds("duesoon"), CareState.DueSoon),
+        };
+
+        // Only the Circumstances in use.
+        foreach (var type in PrototypeData.CircumstanceTypes)
+        {
+            var key = CircKey + type.Name;
+            var n = N(key);
+            if (n > 0) list.Add(new(key, GroupNames[2], type.Name, n));
+        }
+
+        list.Add(new("caregivers", GroupNames[2], "Caregivers", N("caregivers"), "on a Team"));
+        list.Add(new("everyone", GroupNames[2], "Everyone", all.Count, "all Households, A to Z"));
+        return list;
+    }
+
+    private IEnumerable<(string Name, string Id, List<Question> Items)> TileGroups() =>
+        GroupNames
+            .Select((name, i) => (Name: name, Id: $"pc-g-{i}", Items: questions.Where(q => q.Group == name).ToList()))
+            .Where(g => g.Items.Count > 0);
+
+    // The question in force: Everyone when none is asked.
+    private string Key => question.Length == 0 ? "everyone" : question;
+
+    private IEnumerable<Person> InQuestion(string key) => key switch
+    {
+        "uncovered" => all.Where(p => uncoveredIds.Contains(p.Id)),
+        "review" => all.Where(p => reviewIds.Contains(p.Id)),
+        "import" => all.Where(p => importReasons.ContainsKey(p.Id)),
+        "overdue" => all.Where(p => worst[p.Id] == CareState.Overdue),
+        "duesoon" => all.Where(p => worst[p.Id] == CareState.DueSoon),
+        "caregivers" => all.Where(p => caregiverIds.Contains(p.Id)),
+        _ when key.StartsWith(CircKey, StringComparison.Ordinal) => all.Where(p => HasCircumstance(p.Id, key[CircKey.Length..])),
+        _ => all,
+    };
+
+    private bool HasCircumstance(int personId, string name) => circs[personId].Any(c => c.Name == name);
+
+    // The question, then the name, then every condition except the one skipped (so Narrow it can count its own values).
+    private List<Person> Filtered(string skip = "")
+    {
+        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return InQuestion(Key).Where(p =>
+            terms.All(t => p.FullName.Contains(t, StringComparison.OrdinalIgnoreCase))
+            && (skip == "state" || nState.Length == 0 || worst[p.Id]?.ToString() == nState)
+            && (skip == "membership" || nMembership.Length == 0 || p.Membership == nMembership)
+            && (skip == "circumstance" || nCircumstance.Length == 0 || HasCircumstance(p.Id, nCircumstance))
+            && (skip == "team" || nTeam.Length == 0 || PrototypeData.TeamByKey(nTeam).CaregiverIds.Contains(p.Id)))
+            .ToList();
+    }
+
+    private bool AnyNarrow => nState.Length > 0 || nMembership.Length > 0 || nCircumstance.Length > 0 || nTeam.Length > 0;
+
+    // Something asked: on a phone the results take the tiles' place.
+    private bool Chosen => question.Length > 0 || query.Trim().Length > 0 || AnyNarrow;
+
+    private void Ask(string key)
+    {
+        question = key;
+        query = "";
+        ResetNarrow();
+        shown = PageSize;
+        focusTarget = "results";
+    }
+
+    private void Back()
+    {
+        question = "";
+        query = "";
+        ResetNarrow();
+        shown = PageSize;
+        focusTarget = "start";
+    }
+
+    private void QueryChanged()
+    {
+        shown = PageSize;
+        openDim = "";
+    }
+
+    private void ClearQuery()
+    {
+        query = "";
+        QueryChanged();
+    }
+
+    private void SearchEveryone()
+    {
+        question = "";
+        shown = PageSize;
+    }
+
+    private void ShowMore() => shown += PageSize;
+
+    // ---------- Narrow it ----------
+
+    private IEnumerable<Dim> Dims()
+    {
+        if (Key is not ("overdue" or "duesoon"))
+        {
+            yield return new("state", "State", nState.Length == 0 ? null : StateWordOf(nState));
+        }
+        yield return new("membership", "Membership status", nMembership.Length == 0 ? null : nMembership);
+        if (!Key.StartsWith(CircKey, StringComparison.Ordinal))
+        {
+            yield return new("circumstance", "Circumstance", nCircumstance.Length == 0 ? null : nCircumstance);
+        }
+        yield return new("team", "Team", nTeam.Length == 0 ? null : PrototypeData.TeamByKey(nTeam).Name);
+    }
+
+    private static string DimQuestion(string dim) => dim switch
+    {
+        "state" => "State",
+        "membership" => "Membership status",
+        "circumstance" => "Circumstance",
+        _ => "Caregiver on a Team",
+    };
+
+    // The values worth offering: those some current result has, and the one chosen.
+    private List<Opt> Options(string dim)
+    {
+        var pool = Filtered(dim);
+        var current = NarrowValue(dim);
+        var options = dim switch
+        {
+            "state" => new[] { CareState.Overdue, CareState.DueSoon, CareState.Current }
+                .Select(s => new Opt(s.ToString(), StateChip.Word(s), pool.Count(p => worst[p.Id] == s), s)),
+            "membership" => PrototypeData.MembershipStatuses
+                .Select(m => new Opt(m, m, pool.Count(p => p.Membership == m))),
+            "circumstance" => PrototypeData.CircumstanceTypes
+                .Select(c => new Opt(c.Name, c.Name, pool.Count(p => HasCircumstance(p.Id, c.Name)))),
+            "team" => PrototypeData.Teams
+                .Select(t => new Opt(t.Key, $"Caregiver on {t.Name}", pool.Count(p => t.CaregiverIds.Contains(p.Id)))),
+            _ => Enumerable.Empty<Opt>(),
+        };
+        return options.Where(o => o.Count > 0 || o.Value == current).ToList();
+    }
+
+    private string NarrowValue(string dim) => dim switch
+    {
+        "state" => nState,
+        "membership" => nMembership,
+        "circumstance" => nCircumstance,
+        "team" => nTeam,
+        _ => "",
+    };
+
+    private void ToggleDim(string dim) => openDim = openDim == dim ? "" : dim;
+
+    private void SetNarrow(string dim, string value)
+    {
+        switch (dim)
+        {
+            case "state": nState = value; break;
+            case "membership": nMembership = value; break;
+            case "circumstance": nCircumstance = value; break;
+            case "team": nTeam = value; break;
+        }
+        openDim = "";
+        shown = PageSize;
+    }
+
+    private void ClearNarrow()
+    {
+        ResetNarrow();
+        shown = PageSize;
+    }
+
+    private void ResetNarrow()
+    {
+        nState = nMembership = nCircumstance = nTeam = openDim = "";
+    }
+
+    // ---------- Words ----------
+
+    // "Overdue: 12 Persons in 9 Households", "Named “ash”, Member: 2 Persons in 1 Household".
+    private string HeaderText(int persons, int households)
+    {
+        var q = query.Trim();
+        var parts = new List<string>();
+        if (question.Length > 0 || q.Length == 0) parts.Add(QuestionLabel(Key));
+        if (q.Length > 0) parts.Add(parts.Count == 0 ? $"Named “{q}”" : $"named “{q}”");
+        if (nState.Length > 0) parts.Add(StateWordOf(nState));
+        if (nMembership.Length > 0) parts.Add(nMembership);
+        if (nCircumstance.Length > 0) parts.Add(nCircumstance);
+        if (nTeam.Length > 0) parts.Add($"Caregiver on {PrototypeData.TeamByKey(nTeam).Name}");
+        return $"{string.Join(", ", parts)}: {Plural(persons, "Person")} in {Plural(households, "Household")}";
+    }
+
+    private string QuestionLabel(string key) => questions.FirstOrDefault(x => x.Key == key)?.Label ?? "Everyone";
+
+    private static string StateWordOf(string state) =>
+        Enum.TryParse<CareState>(state, out var s) ? StateChip.Word(s) : state;
+
+    private static string Plural(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+
+    // "Member", "Member · Caregiver on Elders, We Care Committee".
+    private static string MetaText(Person p)
+    {
+        var teams = PrototypeData.TeamsOf(p.Id).Select(t => t.Name).ToList();
+        return teams.Count == 0 ? p.Membership : $"{p.Membership} · Caregiver on {string.Join(", ", teams)}";
+    }
+
+    // What a coordinator would want to see on the row: an Import flag, a Circumstance up for review.
+    private List<(bool Warn, string Text)> Notes(Person p)
+    {
+        var notes = new List<(bool Warn, string Text)>();
+        if (importReasons.TryGetValue(p.Id, out var reason))
+        {
+            notes.Add((true, $"Flagged by the last Import: {reason}"));
+        }
+        foreach (var c in circs[p.Id].Where(c => c.UpForReview))
+        {
+            notes.Add((false, $"{c.Name} up for review, {(c.Review < PrototypeData.Today ? "was due" : "due")} {PrototypeData.Date(c.Review!.Value)}"));
+        }
+        return notes;
+    }
+
+    // ---------- Yours: the signed-in user's own Need and Overdue rows, as HomeF finds them ----------
+
+    private void LoadYours()
+    {
+        var mine = PrototypeData.Teams
+            .Where(t => t.CaregiverIds.Contains(Me))
+            .SelectMany(t => Session.Rows(t))
+            .Where(r => (r.AssignedId == Me || r.StandingCaregiverId == Me) && r.Rank <= 1)
+            .OrderBy(r => r.Rank)
+            .ThenByDescending(r => r.Lateness)
+            .DistinctBy(r => r.Who)
+            .ToList();
+        yours = mine.Take(YoursAtMost).ToList();
+        yoursMore = mine.Count - yours.Count;
+    }
+
+    private void OnChanged()
+    {
+        LoadYours();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

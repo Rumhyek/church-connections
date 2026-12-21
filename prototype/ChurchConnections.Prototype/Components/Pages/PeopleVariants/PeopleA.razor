@@ -1,0 +1,387 @@
+@* People variant A, "Households, with chips": the list IS the Households. Each row is one Household (its name, its
+   address quietly) with its members inside as tappable name links, each carrying their worst state (shape and word)
+   and any current Circumstance as a small chip. A member who matches the search and the filters is emphasized; the
+   rest of a matching Household stays visible but quieter, so you find a wife by her husband's name.
+   Above the list: one large search field, then ONE row of toggle chips (the three attention filters with counts, then
+   the states with their shapes, then "More filters" for Membership status, Circumstance and Team as Caregiver). The row
+   scrolls sideways on a phone and wraps on a laptop. An always-visible line states the result and offers Clear filters.
+   Laptop: the same column on the right; the "More filters" groups sit in an always-open panel on the left.
+   Within a group chips combine with "or", across groups with "and". Households show a page at a time.
+   The bet: people are remembered and visited as Households; one list, filtered by tapping chips, with no separate
+   search-results mode. *@
+
+<div class="page pa">
+    <h1 class="pa-h1">People</h1>
+
+    @{
+        var view = Results();
+        var personCount = view.Sum(x => x.MatchIds.Count);
+        var filtering = AnyOn;
+        var visible = view.Take(shown).ToList();
+    }
+
+    <div class="pa-grid">
+        @* ---------- Top: search, the one chip row, the phone's More filters panel ---------- *@
+        <div class="top">
+            <div class="search" role="search">
+                <label for="pa-q" class="visually-hidden">Search by name</label>
+                <span class="search-icon"><Icon Name="search" /></span>
+                <input id="pa-q" type="search" placeholder="Search by name" autocomplete="off"
+                       @bind="query" @bind:event="oninput" @bind:after="ResetShown" />
+            </div>
+
+            <ul class="chip-row" aria-label="Filters">
+                @foreach (var a in AttentionKeys)
+                {
+                    var key = a.Key;
+                    var on = selAttention.Contains(key);
+                    <li>
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => Flip(selAttention, key)">
+                            @if (on)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@a.Label</span>
+                            <span class="n">@attentionCounts[key]</span>
+                        </button>
+                    </li>
+                }
+                @foreach (var s in StateOrder)
+                {
+                    var state = s;
+                    var on = selState.Contains(state);
+                    <li class="@(state == CareState.Overdue ? "sep-before" : "")">
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => Flip(selState, state)">
+                            @if (on)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span class="@StateChip.TextClass(state) shape-wrap">@Shape(state)</span>
+                            <span>@StateChip.Word(state)</span>
+                        </button>
+                    </li>
+                }
+                <li class="more-li sep-before">
+                    <button type="button" class="chip-btn more-btn" aria-expanded="@Pressed(moreOpen)" aria-controls="pa-more" @onclick="() => moreOpen = !moreOpen">
+                        <Icon Name="settings" Size="18" />
+                        <span>More filters</span>
+                        @if (MoreCount > 0)
+                        {
+                            <span class="n">@(MoreCount)<span class="visually-hidden"> on</span></span>
+                        }
+                        <span class="chev"><Icon Name="forward" Size="18" /></span>
+                    </button>
+                </li>
+            </ul>
+
+            <div id="pa-more" class="more-panel" hidden="@(!moreOpen)">
+                <h2 class="visually-hidden">More filters</h2>
+                @FilterGroups("pa-ph")
+            </div>
+
+            <div class="result">
+                <p class="result-text" role="status">
+                    <strong>@view.Count @(view.Count == 1 ? "Household" : "Households"), @personCount @(personCount == 1 ? "Person" : "Persons")</strong>
+                </p>
+                @if (filtering)
+                {
+                    <button type="button" class="btn btn-quiet clear" @onclick="Clear">
+                        <Icon Name="close" Size="18" />
+                        <span>Clear filters</span>
+                    </button>
+                }
+            </div>
+        </div>
+
+        @* ---------- Laptop: the More filters groups, always open ---------- *@
+        <aside class="side" aria-labelledby="pa-side-h">
+            <h2 id="pa-side-h" class="side-h">More filters</h2>
+            @FilterGroups("pa-lg")
+        </aside>
+
+        @* ---------- The list: Households ---------- *@
+        <section class="list" aria-labelledby="pa-list-h">
+            <h2 id="pa-list-h" class="visually-hidden">Households</h2>
+
+            @if (view.Count == 0)
+            {
+                <div class="empty">
+                    <p>No one matches. Try fewer filters.</p>
+                    <button type="button" class="btn btn-quiet" @onclick="Clear">Clear filters</button>
+                </div>
+            }
+            else
+            {
+                <ul class="households">
+                    @foreach (var h in visible)
+                    {
+                        <li class="hh">
+                            <div class="hh-head">
+                                <h3 class="hh-h">The @h.Household.Name household</h3>
+                                <span class="small muted">@h.Household.Address</span>
+                                @if (filtering && h.MatchIds.Count < h.Members.Count)
+                                {
+                                    <span class="small muted">@h.MatchIds.Count of @h.Members.Count @(h.MatchIds.Count == 1 ? "matches" : "match")</span>
+                                }
+                            </div>
+                            <ul class="members">
+                                @foreach (var p in h.Members)
+                                {
+                                    var hit = h.MatchIds.Contains(p.Id);
+                                    <li>
+                                        <a class="member @(filtering ? (hit ? "hit" : "quiet") : "")" href="/people/@p.Id">
+                                            <span class="m-name">@p.FullName</span>
+                                            <span class="m-meta">
+                                                @if (worst[p.Id] is { } ws)
+                                                {
+                                                    <span class="m-state @StateChip.TextClass(ws)">@Shape(ws)<span>@StateChip.Word(ws)</span></span>
+                                                }
+                                                else if (uncoveredIds.Contains(p.Id))
+                                                {
+                                                    <span class="m-state m-uncovered"><Icon Name="warning" Size="16" /><span>Uncovered</span></span>
+                                                }
+                                                @foreach (var circ in CircumstancesOf(p.Id))
+                                                {
+                                                    <span class="chip chip-line m-chip">@ChipText(circ)</span>
+                                                }
+                                                @if (p.Membership != "Member")
+                                                {
+                                                    <span class="muted">@p.Membership</span>
+                                                }
+                                                @if (selAttention.Contains("import") && importReasons.TryGetValue(p.Id, out var reason))
+                                                {
+                                                    <span class="muted">Import: @reason</span>
+                                                }
+                                                @foreach (var team in SelectedTeamsOf(p.Id))
+                                                {
+                                                    <span class="muted">Caregiver, @team.Name</span>
+                                                }
+                                            </span>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </li>
+                    }
+                </ul>
+
+                @if (view.Count > shown)
+                {
+                    <div class="page-more">
+                        <p class="small muted">Showing @shown of @view.Count Households</p>
+                        <button type="button" class="btn btn-quiet" @onclick="ShowMore">Show @Math.Min(PageSize, view.Count - shown) more Households</button>
+                    </div>
+                }
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    /// <summary>The search, from /people?q=... (the shell's "Look up" field navigates here with it).</summary>
+    [Parameter] public string? Q { get; set; }
+
+    /// <summary>An attention filter to start with, from /people?filter=review|import|uncovered.</summary>
+    [Parameter] public string? Filter { get; set; }
+
+    // A real congregation has 150 to 250 Households: show them a page at a time. Small here so the prototype shows it.
+    private const int PageSize = 15;
+
+    private static readonly (string Key, string Label)[] AttentionKeys =
+        [("uncovered", "Uncovered"), ("review", "Up for review"), ("import", "Flagged by Import")];
+
+    private static readonly CareState[] StateOrder = [CareState.Overdue, CareState.DueSoon, CareState.Current];
+
+    /// <summary>One Household in the list: all its members, and which of them match.</summary>
+    private sealed record HouseholdView(Household Household, List<Person> Members, HashSet<int> MatchIds);
+
+    private string query = "";
+    private readonly HashSet<string> selAttention = [];
+    private readonly HashSet<CareState> selState = [];
+    private readonly HashSet<string> selMembership = [];
+    private readonly HashSet<string> selCircumstance = [];
+    private readonly HashSet<string> selTeam = [];
+    private bool moreOpen;
+    private int shown = PageSize;
+
+    private bool initialized;
+    private string? appliedQ;
+    private string? appliedFilter;
+
+    // Looked up once: the data does not change while the page is open.
+    private Dictionary<int, CareState?> worst = [];
+    private HashSet<int> uncoveredIds = [];
+    private HashSet<int> reviewIds = [];
+    private Dictionary<int, string> importReasons = [];
+    private Dictionary<string, int> attentionCounts = [];
+    private List<(string Value, string Text, int Count)> membershipItems = [];
+    private List<(string Value, string Text, int Count)> circumstanceItems = [];
+    private List<(string Value, string Text, int Count)> teamItems = [];
+
+    protected override void OnInitialized()
+    {
+        worst = PrototypeData.People.ToDictionary(p => p.Id, p => PrototypeData.WorstState(p.Id));
+        uncoveredIds = PrototypeData.Uncovered.Select(p => p.Id).ToHashSet();
+        reviewIds = PrototypeData.UpForReview.Select(c => c.PersonId).ToHashSet();
+        importReasons = PrototypeData.ImportFlags
+            .GroupBy(f => f.PersonId)
+            .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(f => f.Reason)));
+
+        attentionCounts = new Dictionary<string, int>
+        {
+            ["uncovered"] = uncoveredIds.Count,
+            ["review"] = reviewIds.Count,
+            ["import"] = importReasons.Count,
+        };
+
+        membershipItems = PrototypeData.MembershipStatuses
+            .Select(m => (Value: m, Text: m, Count: PrototypeData.People.Count(p => p.Membership == m)))
+            .ToList();
+        circumstanceItems = PrototypeData.CircumstanceTypes
+            .Select(c => (Value: c.Name, Text: c.Name, Count: PrototypeData.Circumstances.Count(pc => pc.Name == c.Name)))
+            .ToList();
+        teamItems = PrototypeData.Teams
+            .Select(t => (Value: t.Key, Text: t.Name, Count: t.CaregiverIds.Length))
+            .ToList();
+    }
+
+    // Honour ?q= and ?filter= as the starting state, and again whenever another page links here with new ones.
+    protected override void OnParametersSet()
+    {
+        if (!initialized || Q != appliedQ)
+        {
+            query = Q ?? "";
+            appliedQ = Q;
+            shown = PageSize;
+        }
+
+        if (!initialized || Filter != appliedFilter)
+        {
+            selAttention.Clear();
+            if (Filter is "review" or "import" or "uncovered") selAttention.Add(Filter);
+            appliedFilter = Filter;
+            shown = PageSize;
+        }
+
+        initialized = true;
+    }
+
+    private bool AnyOn => query.Trim().Length > 0 || selAttention.Count > 0 || selState.Count > 0 || MoreCount > 0;
+
+    private int MoreCount => selMembership.Count + selCircumstance.Count + selTeam.Count;
+
+    // Within a group: any pressed chip ("or"). Across groups: every group with a pressed chip ("and").
+    private bool Matches(Person p)
+    {
+        var q = query.Trim();
+        return (q.Length == 0 || p.FullName.Contains(q, StringComparison.OrdinalIgnoreCase))
+            && (selAttention.Count == 0 || selAttention.Any(a => a switch
+            {
+                "uncovered" => uncoveredIds.Contains(p.Id),
+                "review" => reviewIds.Contains(p.Id),
+                "import" => importReasons.ContainsKey(p.Id),
+                _ => true,
+            }))
+            && (selState.Count == 0 || (worst[p.Id] is { } s && selState.Contains(s)))
+            && (selMembership.Count == 0 || selMembership.Contains(p.Membership))
+            && (selCircumstance.Count == 0 || PrototypeData.Circumstances.Any(c => c.PersonId == p.Id && selCircumstance.Contains(c.Name)))
+            && (selTeam.Count == 0 || selTeam.Any(k => PrototypeData.TeamByKey(k).CaregiverIds.Contains(p.Id)));
+    }
+
+    // Every Household with at least one member who matches, by name; all its members come along.
+    private List<HouseholdView> Results()
+    {
+        var hits = PrototypeData.People.Where(Matches).Select(p => p.Id).ToHashSet();
+        return PrototypeData.Households
+            .Select(h => new HouseholdView(h,
+                PrototypeData.Members(h.Id).ToList(),
+                PrototypeData.Members(h.Id).Where(p => hits.Contains(p.Id)).Select(p => p.Id).ToHashSet()))
+            .Where(v => v.MatchIds.Count > 0)
+            .OrderBy(v => v.Household.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static IEnumerable<PersonCircumstance> CircumstancesOf(int personId) =>
+        PrototypeData.Circumstances.Where(x => x.PersonId == personId);
+
+    // With "Up for review" on, a Circumstance up for review says when: "In hospital · review was due 18 Dec".
+    private string ChipText(PersonCircumstance c)
+    {
+        if (!c.UpForReview || !selAttention.Contains("review") || c.Review is not { } review) return c.Name;
+        var when = review < PrototypeData.Today ? "was due" : "due";
+        return $"{c.Name} · review {when} {PrototypeData.Date(review)}";
+    }
+
+    // With a Team chip on, say which of those Teams the Person is a Caregiver on.
+    private IEnumerable<Team> SelectedTeamsOf(int personId) =>
+        selTeam.Count == 0 ? Enumerable.Empty<Team>() : PrototypeData.TeamsOf(personId).Where(x => selTeam.Contains(x.Key));
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private void Flip<T>(HashSet<T> set, T value)
+    {
+        if (!set.Remove(value)) set.Add(value);
+        ResetShown();
+    }
+
+    private void ResetShown() => shown = PageSize;
+
+    private void ShowMore() => shown += PageSize;
+
+    private void Clear()
+    {
+        query = "";
+        selAttention.Clear();
+        selState.Clear();
+        selMembership.Clear();
+        selCircumstance.Clear();
+        selTeam.Clear();
+        ResetShown();
+    }
+
+    // A state as its shape alone (the word sits beside it): filled circle Current, half circle Due soon, open ring Overdue.
+    private RenderFragment Shape(CareState s) => @<svg class="shape" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        @switch (s)
+        {
+            case CareState.Current:
+                <circle cx="10" cy="10" r="8" fill="currentColor" />
+                break;
+            case CareState.DueSoon:
+                <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+                <path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" />
+                break;
+            default:
+                <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" />
+                break;
+        }
+    </svg>;
+
+    // The More filters groups, rendered twice: in the phone's panel and in the laptop's side panel (CSS shows one).
+    private RenderFragment FilterGroups(string prefix) => @<div class="groups">
+        @(ChipGroup(prefix + "-ms", "Membership status", membershipItems, selMembership))
+        @(ChipGroup(prefix + "-ci", "Circumstance", circumstanceItems, selCircumstance))
+        @(ChipGroup(prefix + "-tm", "Team (as Caregiver)", teamItems, selTeam))
+    </div>;
+
+    // One labelled group of pressable chips, each with a quiet count of Persons.
+    private RenderFragment ChipGroup(string id, string label, List<(string Value, string Text, int Count)> items, HashSet<string> set) => @<div class="fgroup">
+        <p class="label" id="@id">@label</p>
+        <ul class="chips" aria-labelledby="@id">
+            @foreach (var item in items)
+            {
+                var value = item.Value;
+                var on = set.Contains(value);
+                <li>
+                    <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => Flip(set, value)">
+                        @if (on)
+                        {
+                            <Icon Name="check" Size="18" />
+                        }
+                        <span>@item.Text</span>
+                        <span class="n">@item.Count</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </div>;
+}

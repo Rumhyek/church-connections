@@ -1,0 +1,560 @@
+/* People variant B, "The church directory". Phone first: the search field, then a row of the Filter button and a
+   sideways-scrolling letter rail, both pinned at the top while the A to Z list scrolls under them. The Filter panel
+   opens in place under them (and stays in view while open). Laptop (900px and up): three columns, the filters always
+   open on the left, the directory in the middle, a two-column letter rail on the right. */
+
+.pb {
+    gap: var(--space-4);
+    /* The shell's sticky top bar (laptop and tablet only): 48px buttons plus its padding. */
+    --pb-bar: calc(var(--target-min) + var(--space-6) + var(--space-2));
+    /* Where the pinned head sticks, and how far it bleeds over the page padding. */
+    --pb-stick: 0px;
+    --pb-bleed: var(--space-4);
+    /* The pinned head's height: the search field, the rail row, the padding between and the rule under it. */
+    --pb-head: calc(var(--target-min) * 2 + var(--space-2) * 4 + 1px);
+}
+
+.pb-title {
+    gap: var(--space-1);
+}
+
+.pb-h1 {
+    font-size: var(--font-size-h2);
+}
+
+/* ---------- The head: search, Filter, letters ---------- */
+
+.head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.search {
+    position: relative;
+    max-width: calc(var(--target-min) * 15);
+}
+
+.search-icon {
+    position: absolute;
+    left: var(--space-4);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-muted);
+    display: flex;
+}
+
+.search input {
+    width: 100%;
+    min-height: calc(var(--target-min) + var(--space-2));
+    padding-left: calc(var(--space-4) * 2 + var(--space-5)) !important;
+    font-size: var(--font-size-body);
+    border-radius: var(--radius-card);
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.filter-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    cursor: pointer;
+}
+
+.filter-btn:hover {
+    border-color: var(--color-primary);
+}
+
+.filter-btn[aria-expanded=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+.filter-count {
+    display: inline-flex;
+    justify-content: center;
+    min-width: var(--space-5);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+    line-height: var(--line-height-body);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The letter rail ---------- */
+
+.letters {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+}
+
+.letter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--target-min) - var(--space-1));
+    height: var(--target-min);
+    border-radius: var(--radius-row);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    text-decoration: none;
+}
+
+a.letter-btn:hover {
+    background: var(--color-surface);
+    text-decoration: underline;
+}
+
+/* Inside a scroller, a ring drawn inward is never clipped. */
+a.letter-btn:focus-visible {
+    outline-offset: calc(-1 * var(--space-1));
+}
+
+/* No one under this letter: quiet and not a link. */
+.letter-off {
+    color: var(--color-muted);
+    font-weight: var(--font-weight-normal);
+    opacity: 0.45;
+}
+
+.rail-h {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+/* ---------- Filters ---------- */
+
+.layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.filters {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    min-width: 0;
+}
+
+.filters-h {
+    font-size: var(--font-size-body);
+}
+
+.fgroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.fgroup-h {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    text-align: left;
+    cursor: pointer;
+}
+
+.chip-btn:hover {
+    border-color: var(--color-primary);
+}
+
+/* Pressed: filled, a darker edge and a check mark (the check is in the markup). */
+.chip-btn[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+.shape {
+    display: inline-flex;
+    flex: none;
+}
+
+.chip-btn[aria-pressed=true] .shape {
+    color: inherit;
+}
+
+.chip-count {
+    display: inline-flex;
+    justify-content: center;
+    min-width: var(--space-5);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    line-height: var(--line-height-body);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Phone only: Clear and "Show 19 Persons", kept in reach at the panel's foot. */
+.filters-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 calc(-1 * var(--space-4));
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    background: var(--color-surface);
+    border-top: var(--border);
+}
+
+.foot-btn {
+    flex: 1 1 auto;
+}
+
+/* ---------- The result line ---------- */
+
+.dir {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    min-height: var(--target-min);
+}
+
+.clear {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-small);
+}
+
+.empty {
+    color: var(--color-muted);
+}
+
+/* ---------- The directory ---------- */
+
+.letter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* The letter, then a hairline running to the edge, as in the printed book. */
+.letter-h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--font-size-h3);
+    color: var(--color-primary);
+}
+
+.letter-h::after {
+    content: "";
+    flex: 1 1 auto;
+    border-top: var(--border);
+}
+
+.entries {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+.run + .run {
+    border-top: var(--border);
+}
+
+.run-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* One Household's members: a shared band, no lines between them. */
+.run-hh {
+    background: var(--color-ground);
+    padding: var(--space-1) 0;
+}
+
+/* One line per Person; the whole line is the link. */
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+        "nm st chev"
+        "where st chev"
+        "note st chev";
+    align-items: center;
+    column-gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    text-decoration: none;
+}
+
+.row:hover {
+    background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+.row:hover .nm {
+    text-decoration: underline;
+}
+
+.row:focus-visible {
+    outline-offset: calc(-1 * var(--space-1));
+    border-radius: var(--radius-row);
+}
+
+.run-hh .row {
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+}
+
+.nm {
+    grid-area: nm;
+    overflow-wrap: anywhere;
+}
+
+.tag {
+    display: inline-block;
+    margin-left: var(--space-1);
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-body);
+    white-space: nowrap;
+}
+
+.where {
+    grid-area: where;
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    overflow-wrap: anywhere;
+}
+
+.note {
+    grid-area: note;
+    padding-top: var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    overflow-wrap: anywhere;
+}
+
+.st {
+    grid-area: st;
+    display: inline-flex;
+    align-items: center;
+}
+
+.st-in {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    white-space: nowrap;
+}
+
+.st-unc {
+    color: var(--color-ink);
+}
+
+.chev {
+    grid-area: chev;
+    display: inline-flex;
+    color: var(--color-primary);
+}
+
+/* ---------- Phone and tablet: the head pinned, the filters a panel behind the button ---------- */
+
+@media (max-width: 899px) {
+    .head {
+        position: sticky;
+        top: var(--pb-stick);
+        z-index: 2;
+        margin: 0 calc(-1 * var(--pb-bleed));
+        padding: var(--space-2) var(--pb-bleed);
+        background: var(--color-ground);
+        border-bottom: var(--border);
+    }
+
+    .search {
+        max-width: none;
+    }
+
+    .rail-v {
+        display: none;
+    }
+
+    .filters:not(.is-open) {
+        display: none;
+    }
+
+    /* Open: it stays in view under the head, wherever the reader has scrolled to, and scrolls on its own. */
+    .filters.is-open {
+        position: sticky;
+        top: calc(var(--pb-stick) + var(--pb-head));
+        z-index: 1;
+        max-height: calc(100vh - var(--pb-stick) - var(--pb-head) - var(--target-min) * 2 - var(--space-5));
+        max-height: calc(100dvh - var(--pb-stick) - var(--pb-head) - var(--target-min) * 2 - var(--space-5));
+        overflow-y: auto;
+        padding-bottom: 0;
+        border-color: var(--color-primary);
+    }
+
+    .letter-h,
+    .dir {
+        scroll-margin-top: calc(var(--pb-stick) + var(--pb-head) + var(--space-2));
+    }
+
+    /* The state's word stays for a screen reader; the shape speaks on screen. */
+    .st-word {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
+
+/* Tablet: the shell's top bar is sticky here, so the head pins under it. */
+@media (min-width: 700px) and (max-width: 899px) {
+    .pb {
+        --pb-stick: var(--pb-bar);
+    }
+}
+
+@media (min-width: 701px) {
+    .pb {
+        --pb-bleed: var(--space-5);
+    }
+}
+
+/* ---------- Laptop: filters | directory | rail ---------- */
+
+@media (min-width: 900px) {
+    .bar,
+    .filters-foot {
+        display: none;
+    }
+
+    .layout {
+        display: grid;
+        grid-template-columns: calc(var(--target-min) * 6) minmax(0, 1fr) auto;
+        gap: var(--space-6);
+        align-items: start;
+    }
+
+    .filters {
+        position: sticky;
+        top: calc(var(--pb-bar) + var(--space-4));
+        max-height: calc(100vh - var(--pb-bar) - var(--space-4) * 2);
+        overflow-y: auto;
+    }
+
+    /* Two columns: A to M, then N to Z. */
+    .rail-v {
+        position: sticky;
+        top: calc(var(--pb-bar) + var(--space-4));
+        max-height: calc(100vh - var(--pb-bar) - var(--space-4) * 2);
+        overflow-y: auto;
+        padding: var(--space-1);
+        background: var(--color-surface);
+        border: var(--border);
+        border-radius: var(--radius-card);
+    }
+
+    .rail-v .letters {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-rows: repeat(13, auto);
+    }
+
+    .rail-v .letter-btn {
+        height: calc(var(--target-min) - var(--space-1));
+    }
+
+    a.letter-btn:hover {
+        background: var(--color-ground);
+    }
+
+    .letter-h,
+    .dir {
+        scroll-margin-top: calc(var(--pb-bar) + var(--space-4));
+    }
+
+    /* One line: name | Household and address | state | chevron. */
+    .row {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) calc(var(--target-min) * 2.5) auto;
+        grid-template-areas:
+            "nm where st chev"
+            "note note st chev";
+        column-gap: var(--space-4);
+    }
+}
+
+@media print {
+    .head,
+    .filters,
+    .rail-v {
+        display: none;
+    }
+}

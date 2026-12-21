@@ -3,6 +3,7 @@ using ChurchConnections.Prototype.Components.Pages.HomeVariants;
 using ChurchConnections.Prototype.Components.Pages.HouseholdsVariants;
 using ChurchConnections.Prototype.Components.Pages.LogVariants;
 using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
+using ChurchConnections.Prototype.Components.Pages.PeopleVariants;
 using ChurchConnections.Prototype.Components.Pages.PersonVariants;
 using ChurchConnections.Prototype.Data;
 using Microsoft.AspNetCore.WebUtilities;
@@ -45,6 +46,12 @@ public static class PageVariants
             new("A", "The sentence", typeof(LogA)),
             new("B", "One question at a time", typeof(LogB)),
             new("C", "Pictures you tap", typeof(LogC)),
+        ],
+        ["/people"] =
+        [
+            new("A", "Households, with chips", typeof(PeopleA)),
+            new("B", "The church directory", typeof(PeopleB)),
+            new("C", "Start from a question", typeof(PeopleC)),
         ],
         [PersonSlot] =
         [
