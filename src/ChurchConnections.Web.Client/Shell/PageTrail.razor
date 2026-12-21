@@ -1,0 +1,13 @@
+@implements IDisposable
+@inject PageTrailState State
+
+@code {
+    /// <summary>The steps this page adds to the trail, in order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TrailStep> Steps { get; set; } = [];
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() => State.Set(Steps);
+
+    /// <summary>Removes the page's steps when the page goes away.</summary>
+    public void Dispose() => State.Set([]);
+}
