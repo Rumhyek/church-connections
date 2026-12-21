@@ -179,4 +179,4 @@ Every page is readable on both.
 
 1. **Automatic sync with ShelbyNext Membership.** No public API or scheduled export was found. Ask Shelby support whether a people API, a partner API, or a scheduled or emailed export exists. Until answered, Import is a manual upload.
 2. **Does the ShelbyNext people export include a stable person ID?** Import depends on it. Verify against a real export (kept out of this repository).
-3. **Technology choices.** Not yet made.
+3. **Transactional email provider and Azure service tiers.** See [architecture.md](architecture.md).
