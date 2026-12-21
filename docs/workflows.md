@@ -92,7 +92,7 @@ Plan › Care list opens on the user's Teams, not on a list.
 - Each card shows counts of Needs, Overdue, Due soon and Current, and how many due rows have no one going yet.
 - Choosing a card opens that Team's Care list or My visits. "Care list" in the trail leads back here.
 
-### Care list (committee Teams)
+### Care list (Committee Teams)
 
 The meeting works through an agenda one item at a time.
 
@@ -113,7 +113,7 @@ The meeting works through an agenda one item at a time.
 
 This was chosen from four prototyped designs. One long list, columns per Caregiver, and a board of gaps were set aside.
 
-### My visits (same-Caregiver Teams)
+### My visits (Standing Teams)
 
 Each Caregiver works their own list. Nobody decides who goes, and there is no plan to commit to: the Caregiver sees where they stand and logs visits as they happen. It does not depend on a meeting. "My visits" is a working name.
 
@@ -146,7 +146,7 @@ This was chosen from three prototyped designs. A pace summary with "see next" ca
    - The Timeline for the last months, across the full width.
 5. **Footer.** A legend for the marks.
 
-**Same-Caregiver Teams** print a set, not one sheet:
+**Standing Teams** print a set, not one sheet:
 
 - **One sheet per Caregiver**, headed with their name, listing only their own Overdue and Due soon Households. There is no Going column, because the Caregiver is the one going.
 - **A summary page** last: each Caregiver with their total Households and counts of Overdue, Due soon and Current, and a line for Households with no Caregiver yet. Counts only; nothing ranks the Caregivers.
@@ -157,7 +157,7 @@ This was chosen from three prototyped designs. A pace summary with "see next" ca
 
 **Open:** whether a Need's text prints, or only that there is a Need.
 
-### Households (same-Caregiver Teams)
+### Households (Standing Teams)
 
 **Purpose:** the Team's Coordinator (for the Elders, the head Elder) gives each Household its Caregiver. The Rule sets how often; this page sets who, as Standing assignments. Coordinators and Admins only. Caregivers do not assign for themselves.
 
@@ -391,7 +391,7 @@ This was chosen from three prototyped designs. A written report that could be re
 **Sections**
 
 1. **Rules.** Each Rule shown and edited as its sentence. Unit, covered Membership statuses and Circumstances, accepted Kinds and Reasons, Team, Continuity, Interval. A preview of who the Rule covers and who would be Uncovered.
-2. **Teams.** Teams, their Caregivers and Coordinator. Standing assignments are set on the Team's Households page (page 2c).
+2. **Teams.** Teams, their Team type, Caregivers and Coordinator. Standing assignments are set on the Team's Households page (page 2c).
 3. **Lists.** Kinds, Reasons, Membership statuses, Circumstances (ongoing or temporary, default review period, Sensitive or not).
 4. **Mood.** Anchor wording; which Kinds offer Mood.
 5. **Timeline length.** How many months a Timeline shows: 6, 12, 18 or 24. Default 12.
@@ -407,3 +407,27 @@ This was chosen from three prototyped designs. A written report that could be re
 4. Confirm. Persons no longer present are flagged for review and kept.
 
 **Large screen only in design.**
+
+### The page: a list down the side
+
+Settings is the familiar settings layout: the eight sections in a list down the left, and the chosen section, alone, on the right.
+
+- **The list** gives each section's name and one line on where it stands: "7 Rules across 3 Teams; 2 Uncovered", "Last one 79 days ago, past the 60-day reminder", "12 months". A line that is a warning carries a warning mark as well as its words.
+- **Each section has its own address,** so another page can link straight to it, and to one Rule. Insights links to the Rule it is showing.
+- **On a phone** the list is the first screen; a section opens over it with a link back.
+- **Read first, then Edit.** Teams and Lists show their settings as plain facts. An Edit button turns one Team, or one list, into its form in place, with Save and Cancel. Cancel leaves it as it was. Only one is edited at a time.
+
+**Rules.** The section lists every Rule as its sentence, grouped by Team, with how many Persons or Households it covers, and names anyone Uncovered at the top. Choosing a Rule opens an editor in which the sentence is the form: it is set in large type and each part that can change (who is covered, Kind, Continuity, Team, Interval) is an underlined control inside the sentence. Under it, "Who this Rule would cover" recounts as the sentence changes, names a few, and warns in plain words when a change would leave someone Uncovered. Save, Cancel, and Retire this Rule, which asks first and names anyone who would become Uncovered.
+
+**Teams.** One Team per row, down the page: its Team type, Coordinator and Caregivers, with links to its Standing assignments and its Rules. Edit changes the name, Team type, Coordinator and Caregivers. The Team type is chosen here and is not worked out from the Team's Rules: Committee (the Team decides who goes each time and plans from the Care list) or Standing (each Caregiver keeps their own Households and works from My visits). The Coordinator is one of the Team's Caregivers and cannot be removed while Coordinator.
+
+**Lists.** Kinds, Reasons, Membership statuses and Circumstances, one list per row, down the page. Each word shows its flags in words (Sensitive, Active, ongoing or temporary and its review period) and what uses it. Edit changes the flags, adds a word, and removes a word nothing uses yet.
+
+**Import** is the four steps of the workflow above, in order, with the remembered column mapping as a two-column table, the names behind each count in the preview, and the history of Imports below.
+
+This was chosen from three prototyped designs. A front page of jobs in plain words, each opening a guided task, was not chosen. Nor was the whole configuration written out as one printable page of sentences, with a list of what needs attention at the top. The prototypes are on the `prototype` branch.
+
+**Open**
+
+- Whether a word on a list can be renamed once it is in use.
+- Whether changing a Team's type is allowed while it has Standing assignments.
