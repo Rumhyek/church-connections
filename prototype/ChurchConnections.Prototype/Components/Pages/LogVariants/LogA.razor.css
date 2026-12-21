@@ -1,0 +1,334 @@
+/* Log variant A, "The sentence". A centered column; the phone layout is the design. */
+
+.la {
+    max-width: 640px;
+}
+
+.la-title h1 {
+    font-size: var(--font-size-h2);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+/* ---------- The sentence ---------- */
+
+.said-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.sentence {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-body);
+}
+
+.tok {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    vertical-align: middle;
+    min-height: var(--target-min);
+    min-width: var(--target-min);
+    max-width: 100%;
+    margin: var(--space-1) 0;
+    padding: var(--space-1) var(--space-3);
+    border: 2px solid var(--color-line);
+    border-bottom: 3px solid var(--color-primary);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-size: inherit;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    text-align: left;
+    cursor: pointer;
+}
+
+.tok:not([aria-expanded=true]):hover {
+    background: var(--color-ground);
+}
+
+.tok[aria-expanded=true] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.tok-mark {
+    flex: none;
+}
+
+/* Nothing chosen yet: a dashed box and a search glass, not just a color. */
+.tok-empty {
+    border: 2px dashed var(--color-primary);
+    background: var(--color-ground);
+}
+
+.aside {
+    font-size: var(--font-size-body);
+}
+
+/* ---------- The open picker ---------- */
+
+.picker {
+    gap: var(--space-4);
+}
+
+.picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.picker-title {
+    font-size: var(--font-size-body);
+}
+
+.close {
+    padding: var(--space-2) var(--space-3);
+}
+
+.group-h {
+    font-size: var(--font-size-body);
+    color: var(--color-muted);
+}
+
+.kinds,
+.two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.outcomes,
+.options,
+.picks {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.option,
+.pick {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+    font-size: var(--font-size-body);
+    text-align: left;
+    cursor: pointer;
+}
+
+.option:hover,
+.pick:hover {
+    background: var(--color-ground);
+}
+
+/* Chosen: a heavier edge and a check mark. */
+.option[aria-pressed=true] {
+    border: 2px solid var(--color-primary);
+    background: var(--color-ground);
+}
+
+.option-kind {
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(var(--target-min) * 2);
+    font-weight: var(--font-weight-bold);
+    text-align: center;
+    position: relative;
+}
+
+.option-kind .tick {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+}
+
+.tick {
+    flex: none;
+    margin-left: auto;
+    display: inline-flex;
+    color: var(--color-primary);
+}
+
+.pick-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.pick-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.avatar {
+    flex: none;
+    width: var(--target-min);
+    height: var(--target-min);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: var(--font-weight-bold);
+}
+
+.find {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.find-label {
+    font-weight: var(--font-weight-bold);
+}
+
+.find input {
+    width: 100%;
+}
+
+.date-row {
+    display: flex;
+    gap: var(--space-3);
+}
+
+.date-row input {
+    flex: 1 1 auto;
+}
+
+.checks {
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.checks legend {
+    font-weight: var(--font-weight-bold);
+    margin-bottom: var(--space-2);
+}
+
+.check,
+.check-fixed {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+}
+
+.check-fixed {
+    color: var(--color-muted);
+}
+
+.done {
+    align-self: flex-start;
+}
+
+/* ---------- Mood, note, save ---------- */
+
+.mood-sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.sec-h {
+    font-size: var(--font-size-body);
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+.note {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.note-toggle {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-2);
+    border: none;
+    background: none;
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+
+textarea {
+    width: 100%;
+    resize: vertical;
+}
+
+.save-area {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.save {
+    width: 100%;
+    min-height: calc(var(--target-min) + var(--space-4));
+    font-size: var(--font-size-h3);
+}
+
+.save:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ---------- Saved ---------- */
+
+.saved {
+    border: 3px solid var(--color-primary);
+}
+
+.saved-h {
+    font-size: var(--font-size-h3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.said {
+    font-size: var(--font-size-body);
+}
+
+.saved-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+@media (max-width: 700px) {
+    .saved-actions > * {
+        flex: 1 1 100%;
+    }
+}

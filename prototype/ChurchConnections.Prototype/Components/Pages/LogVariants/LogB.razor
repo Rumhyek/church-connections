@@ -1,0 +1,567 @@
+@* Log a Connection, variant B, "One question at a time": a short guided flow with one big question per screen,
+   each answered with one tap on a large button that moves on by itself. From a due row the first screen is
+   "How did it go?": one tap for Attempted or Declined, three for a completed Visit with both Moods.
+   The bet: volunteers who are not confident with forms never see a form. *@
+@inject CareListSession Session
+
+<div class="page lb-page">
+    <div class="topbar">
+        @if (step is not Step.Who and not Step.Saved)
+        {
+            <button type="button" class="btn btn-quiet back" @onclick="Back"><Icon Name="back" /> Back</button>
+        }
+        @if (StepNumber > 0)
+        {
+            <p class="progress">
+                <span class="dots" aria-hidden="true">
+                    @for (var i = 1; i <= Total; i++)
+                    {
+                        <span class="dot @(i <= StepNumber ? "dot-done" : "")"></span>
+                    }
+                </span>
+                <span>Step @StepNumber of @Total</span>
+            </p>
+        }
+        else if (step == Step.Details)
+        {
+            <p class="progress">Details</p>
+        }
+    </div>
+
+    <h1 class="kicker">Log a Connection</h1>
+
+    @switch (step)
+    {
+        case Step.Who:
+            var due = MyDue.ToList();
+            var searching = search.Trim().Length > 0;
+            <h2 class="question">Who did you see?</h2>
+
+            if (!searching && due.Count > 0)
+            {
+                <section class="group" aria-labelledby="lb-due">
+                    <p id="lb-due" class="sub">Due for you</p>
+                    <ul class="picks">
+                        @foreach (var r in due)
+                        {
+                            var row = r;
+                            <li>
+                                <button type="button" class="pick" @onclick="() => ChooseRow(row)">
+                                    <span class="avatar" aria-hidden="true">@row.Person.Initials</span>
+                                    <span class="pick-text">
+                                        <strong>@row.Who</strong>
+                                        <span class="small muted">@row.RuleName</span>
+                                    </span>
+                                    @if (row.IsNeed)
+                                    {
+                                        <span class="chip chip-highlight">Need</span>
+                                    }
+                                    else
+                                    {
+                                        <StateChip State="row.State" />
+                                    }
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <div class="search">
+                <label for="lb-find" class="sub">@(due.Count > 0 ? "Someone else? Search by name" : "Search by name")</label>
+                <input id="lb-find" type="search" placeholder="Type a name" autocomplete="off" @bind="search" @bind:event="oninput" />
+            </div>
+
+            if (searching)
+            {
+                var found = Found.ToList();
+                if (found.Count == 0)
+                {
+                    <p class="muted">No one by that name.</p>
+                }
+                else
+                {
+                    <ul class="picks" aria-label="People found">
+                        @foreach (var p in found)
+                        {
+                            var person = p;
+                            <li>
+                                <button type="button" class="pick" @onclick="() => ChoosePerson(person)">
+                                    <span class="avatar" aria-hidden="true">@person.Initials</span>
+                                    <span class="pick-text">
+                                        <strong>@person.FullName</strong>
+                                        <span class="small muted">The @PrototypeData.HouseholdById(person.HouseholdId).Name household</span>
+                                    </span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+            break;
+
+        case Step.Household:
+            <h2 class="question">Include the rest of the Household?</h2>
+            <p>You chose <strong>@(visitee!.FullName)</strong>. Tick anyone else who was part of this Connection.</p>
+            <fieldset class="members">
+                <legend class="visually-hidden">Household members to include</legend>
+                @foreach (var o in others)
+                {
+                    var member = o;
+                    <label class="member">
+                        <input type="checkbox" checked="@included.Contains(member.Id)" @onchange="() => ToggleIncluded(member.Id)" />
+                        <span>@member.FullName</span>
+                    </label>
+                }
+            </fieldset>
+            <button type="button" class="btn btn-primary big" @onclick="() => step = Step.Outcome">Continue <Icon Name="forward" /></button>
+            break;
+
+        case Step.Outcome:
+            <div class="summary">
+                <svg class="summary-mark" width="32" height="32" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@kind" /></svg>
+                <div class="summary-text">
+                    <p><strong>@Summary</strong></p>
+                    <p class="small muted">Reason: @reason</p>
+                    @if (!IsMe && MoodApplies)
+                    {
+                        <p class="small muted">You are logging for @Caregiver.FirstName. Any Mood is recorded as secondhand.</p>
+                    }
+                </div>
+                <button type="button" class="change" @onclick="() => step = Step.Details">Change</button>
+            </div>
+
+            <h2 class="question">How did it go?</h2>
+            <div class="answers">
+                <button type="button" class="answer" @onclick='() => Answer("Completed")'>
+                    <svg width="40" height="40" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@kind" Outcome="Completed" /></svg>
+                    <span class="answer-text">
+                        <span class="answer-main">@CompletedLabel</span>
+                        <span class="answer-word">Completed</span>
+                    </span>
+                </button>
+                <button type="button" class="answer" @onclick='() => Answer("Attempted")'>
+                    <svg width="40" height="40" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@kind" Outcome="Attempted" /></svg>
+                    <span class="answer-text">
+                        <span class="answer-main">Tried, no answer</span>
+                        <span class="answer-word">Attempted</span>
+                    </span>
+                </button>
+                <button type="button" class="answer" @onclick='() => Answer("Declined")'>
+                    <svg width="40" height="40" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@kind" Outcome="Declined" /></svg>
+                    <span class="answer-text">
+                        <span class="answer-main">They declined</span>
+                        <span class="answer-word">Declined</span>
+                    </span>
+                </button>
+            </div>
+            <p class="small muted">@(MoodApplies ? "Attempted and Declined save at once. After Completed you can add a Mood." : "Each answer saves at once.")</p>
+            break;
+
+        case Step.Arrival:
+            <h2 class="question">How were they when @(IsMe ? "you" : Caregiver.FirstName) arrived?</h2>
+            if (!IsMe)
+            {
+                <p class="small muted">You are logging for @Caregiver.FullName, so this Mood is recorded as secondhand.</p>
+            }
+            <ul class="faces" aria-label="Mood on arrival">
+                @for (var i = 5; i >= 1; i--)
+                {
+                    var face = i;
+                    <li>
+                        <button type="button" class="face" aria-pressed="@(arrival == face ? "true" : "false")" @onclick="() => PickArrival(face)">
+                            <MoodFace Value="face" Size="44" />
+                            <span class="face-word">@(PrototypeData.MoodAnchors[face - 1])</span>
+                            @if (arrival == face)
+                            {
+                                <Icon Name="check" />
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+            <button type="button" class="btn btn-quiet skip" @onclick="SkipMood">Skip Mood and save</button>
+            break;
+
+        case Step.Departure:
+            <h2 class="question">And when @(IsMe ? "you" : Caregiver.FirstName) left?</h2>
+            if (arrival is { } arrived)
+            {
+                <p class="small muted">On arrival: @(PrototypeData.MoodAnchors[arrived - 1])</p>
+            }
+            <ul class="faces" aria-label="Mood on leaving">
+                @for (var i = 5; i >= 1; i--)
+                {
+                    var face = i;
+                    <li>
+                        <button type="button" class="face" aria-pressed="@(departure == face ? "true" : "false")" @onclick="() => PickDeparture(face)">
+                            <MoodFace Value="face" Size="44" />
+                            <span class="face-word">@(PrototypeData.MoodAnchors[face - 1])</span>
+                            @if (departure == face)
+                            {
+                                <Icon Name="check" />
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+            <button type="button" class="btn btn-quiet skip" @onclick="SkipDeparture">Skip and save</button>
+            break;
+
+        case Step.Details:
+            <h2 class="question">Change the details</h2>
+
+            <div class="group">
+                <p class="sub">Visitee</p>
+                <div class="chosen">
+                    <span class="avatar" aria-hidden="true">@(visitee!.Initials)</span>
+                    <strong class="chosen-name">@(visitee!.FullName)</strong>
+                    <button type="button" class="change" @onclick="ChooseSomeoneElse">Someone else</button>
+                </div>
+                @if (others.Count > 0)
+                {
+                    <fieldset class="members">
+                        <legend class="small muted">Include the rest of the Household?</legend>
+                        @foreach (var o in others)
+                        {
+                            var member = o;
+                            <label class="member">
+                                <input type="checkbox" checked="@included.Contains(member.Id)" @onchange="() => ToggleIncluded(member.Id)" />
+                                <span>@member.FullName</span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+            </div>
+
+            <fieldset class="group">
+                <legend class="sub">Kind</legend>
+                <div class="kinds">
+                @foreach (var k in PrototypeData.Kinds)
+                {
+                    var value = k;
+                    <button type="button" class="kind" aria-pressed="@(kind == value ? "true" : "false")" @onclick="() => kind = value">
+                        <svg width="36" height="36" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@value" /></svg>
+                        <span>@value</span>
+                        @if (kind == value)
+                        {
+                            <Icon Name="check" />
+                        }
+                    </button>
+                }
+                </div>
+            </fieldset>
+
+            <div class="group">
+                <label for="lb-cg" class="sub">Caregiver</label>
+                <select id="lb-cg" @bind="caregiverId">
+                    @foreach (var team in PrototypeData.Teams)
+                    {
+                        <optgroup label="@team.Name">
+                            @foreach (var id in team.CaregiverIds)
+                            {
+                                <option value="@id">@PrototypeData.PersonById(id).FullName@(id == PrototypeData.CurrentUserId ? " (you)" : "")</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+                @if (!IsMe)
+                {
+                    <p class="small muted">You are logging on behalf of this Caregiver. Any Mood is recorded as secondhand.</p>
+                }
+            </div>
+
+            <div class="pair">
+                <div class="group">
+                    <label for="lb-date" class="sub">Date</label>
+                    <input id="lb-date" type="date" @bind="date" />
+                </div>
+                <div class="group">
+                    <label for="lb-reason" class="sub">Reason</label>
+                    <select id="lb-reason" @bind="reason">
+                        @foreach (var r in PrototypeData.Reasons)
+                        {
+                            <option value="@r">@r</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <details class="note">
+                <summary>Add a note <span class="small muted">optional</span></summary>
+                <label for="lb-note" class="visually-hidden">Note</label>
+                <textarea id="lb-note" rows="3" @bind="note" placeholder="Anything the Team should know"></textarea>
+            </details>
+
+            <button type="button" class="btn btn-primary big" @onclick="() => step = Step.Outcome">Done</button>
+            break;
+
+        case Step.Saved:
+            <section class="saved" role="status" aria-labelledby="lb-saved">
+                <h2 id="lb-saved" class="question saved-h"><Icon Name="check" Size="28" /> Saved</h2>
+                <p><strong>@Summary</strong> Outcome: @outcome.</p>
+                @if (arrival is not null || departure is not null)
+                {
+                    <p>
+                        Mood: @MoodText(arrival, "on arrival"), @MoodText(departure, "on leaving").
+                        @if (!IsMe)
+                        {
+                            <span> Recorded as secondhand.</span>
+                        }
+                    </p>
+                }
+                @if (loggedRow is not null)
+                {
+                    <p class="muted">The @loggedRow.Team.Name Care list now shows this as done.</p>
+                }
+                <p class="small muted">Prototype only: nothing is stored.</p>
+            </section>
+            <div class="next">
+                <button type="button" class="btn btn-primary big" @onclick="Reset">Log another</button>
+                <a class="btn btn-quiet big" href="/"><Icon Name="home" /> Back to Home</a>
+                <a class="btn btn-quiet big" href="@($"/people/{visitee!.Id}")"><Icon Name="person" /> Open @(visitee!.FirstName)'s page</a>
+            </div>
+            break;
+    }
+</div>
+
+@code {
+    /// <summary>The Person to pre-fill (from /log?person=12); null when the user arrives with nothing chosen.</summary>
+    [Parameter] public int? PersonId { get; set; }
+
+    private enum Step { Who, Household, Outcome, Arrival, Departure, Details, Saved }
+
+    private Step step = Step.Who;
+    private Person? visitee;
+    private CareListRow? fromRow;
+    private CareListRow? loggedRow;
+    private List<Person> others = [];
+    private HashSet<int> included = [];
+    private string search = "";
+    private int caregiverId = PrototypeData.CurrentUserId;
+    private DateOnly date = PrototypeData.Today;
+    private string kind = "Visit";
+    private string reason = "We Care";
+    private string outcome = "Completed";
+    private int? arrival;
+    private int? departure;
+    private string note = "";
+    private int? lastPrefill;
+
+    private bool IsMe => caregiverId == PrototypeData.CurrentUserId;
+    private Person Caregiver => PrototypeData.PersonById(caregiverId);
+    private bool MoodApplies => PrototypeData.MoodKinds.Contains(kind);
+    private int Total => MoodApplies ? 3 : 2;
+
+    // 0: no numbered step (Details, Saved).
+    private int StepNumber => step switch
+    {
+        Step.Who or Step.Household => 1,
+        Step.Outcome => 2,
+        Step.Arrival or Step.Departure => 3,
+        _ => 0,
+    };
+
+    private string CompletedLabel => kind switch
+    {
+        "Card" or "Message" => "Sent",
+        "Call" => "We talked",
+        _ => "We met",
+    };
+
+    // The signed-in user's due rows (Need, Overdue, Due soon), most urgent first. Real rows only.
+    private IEnumerable<CareListRow> MyDue => PrototypeData.Teams
+        .SelectMany(t => Session.Rows(t))
+        .Where(r => !r.IsInvented && r.AssignedId == PrototypeData.CurrentUserId && r.Rank <= 2)
+        .OrderBy(r => r.Rank)
+        .ThenByDescending(r => r.Lateness);
+
+    private IEnumerable<Person> Found => PrototypeData.People
+        .Where(p => p.FullName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Take(8);
+
+    // "Visit with the Fairweather household, by you, today."
+    private string Summary
+    {
+        get
+        {
+            var verb = kind switch
+            {
+                "Visit" => "Visit with",
+                "Call" => "Call with",
+                "Card" => "Card to",
+                _ => "Message to",
+            };
+            var by = IsMe ? "by you" : $"by {Caregiver.FullName}";
+            var when = date == PrototypeData.Today ? "today"
+                : date == PrototypeData.Today.AddDays(-1) ? "yesterday"
+                : $"on {PrototypeData.Date(date)}";
+            return $"{verb} {WhoPhrase}, {by}, {when}.";
+        }
+    }
+
+    private string WhoPhrase
+    {
+        get
+        {
+            if (visitee is null) return "";
+            var inc = others.Where(o => included.Contains(o.Id)).ToList();
+            if (inc.Count == 0) return visitee.FullName;
+            if (inc.Count == others.Count) return $"the {PrototypeData.HouseholdById(visitee.HouseholdId).Name} household";
+            var names = new[] { visitee }.Concat(inc).Select(p => p.FirstName).ToList();
+            return $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]} {visitee.LastName}";
+        }
+    }
+
+    // "Content on arrival", or "skipped on arrival".
+    private static string MoodText(int? face, string when) =>
+        face is int f ? $"{PrototypeData.MoodAnchors[f - 1]} {when}" : $"skipped {when}";
+
+    protected override void OnParametersSet()
+    {
+        if (PersonId != lastPrefill)
+        {
+            lastPrefill = PersonId;
+            Reset();
+            if (PersonId is { } id && PrototypeData.FindPerson(id) is { } p)
+            {
+                ChooseVisitee(p, null);
+                step = Step.Outcome;
+            }
+        }
+    }
+
+    // Every real row covering the Person now, the signed-in user's own first, then most urgent.
+    private IEnumerable<CareListRow> RowsCovering(int personId) => PrototypeData.Teams
+        .SelectMany(t => Session.Rows(t))
+        .Where(r => !r.IsInvented && r.VisiteeIds.Contains(personId))
+        .OrderByDescending(r => r.AssignedId == PrototypeData.CurrentUserId)
+        .ThenBy(r => r.Rank)
+        .ThenByDescending(r => r.Lateness);
+
+    private void ChooseRow(CareListRow row)
+    {
+        ChooseVisitee(row.Person, row);
+        AfterChoosing();
+    }
+
+    private void ChoosePerson(Person p)
+    {
+        ChooseVisitee(p, null);
+        AfterChoosing();
+    }
+
+    private void AfterChoosing() => step = others.Count > 0 ? Step.Household : Step.Outcome;
+
+    private void ChooseVisitee(Person p, CareListRow? row)
+    {
+        visitee = p;
+        search = "";
+        others = PrototypeData.Members(p.HouseholdId).Where(m => m.Id != p.Id).ToList();
+        fromRow = row ?? RowsCovering(p.Id).FirstOrDefault();
+        included = fromRow?.IsHousehold == true ? others.Select(o => o.Id).ToHashSet() : [];
+        if (fromRow is not null)
+        {
+            caregiverId = fromRow.AssignedId ?? fromRow.SuggestedId ?? caregiverId;
+            kind = fromRow.Rule?.Kind == "Card or Call" ? "Call" : fromRow.Rule?.Kind ?? "Call";
+            reason = fromRow.Rule?.Reason ?? "Need";
+        }
+    }
+
+    private void ChooseSomeoneElse()
+    {
+        search = "";
+        step = Step.Who;
+    }
+
+    private void ToggleIncluded(int id)
+    {
+        if (!included.Remove(id)) included.Add(id);
+    }
+
+    private void Back() => step = step switch
+    {
+        Step.Household => Step.Who,
+        Step.Outcome => others.Count > 0 ? Step.Household : Step.Who,
+        Step.Arrival => Step.Outcome,
+        Step.Departure => Step.Arrival,
+        Step.Details => Step.Outcome,
+        _ => step,
+    };
+
+    private void Answer(string value)
+    {
+        outcome = value;
+        if (value == "Completed" && MoodApplies)
+        {
+            step = Step.Arrival;
+            return;
+        }
+        arrival = departure = null;
+        Save();
+    }
+
+    private void PickArrival(int face)
+    {
+        arrival = face;
+        step = Step.Departure;
+    }
+
+    private void PickDeparture(int face)
+    {
+        departure = face;
+        Save();
+    }
+
+    private void SkipMood()
+    {
+        arrival = departure = null;
+        Save();
+    }
+
+    private void SkipDeparture()
+    {
+        departure = null;
+        Save();
+    }
+
+    // Completed: mark the matching Care list row done, preferring the row the pre-fill came from, then its Team.
+    private void Save()
+    {
+        if (visitee is null) return;
+        loggedRow = null;
+        if (outcome == "Completed")
+        {
+            var candidates = PrototypeData.Teams
+                .SelectMany(t => Session.Rows(t))
+                .Where(r => !r.IsInvented && r.PersonId == visitee.Id)
+                .ToList();
+            var row = fromRow is not null && candidates.Contains(fromRow) ? fromRow
+                : candidates.FirstOrDefault(r => r.TeamKey == fromRow?.TeamKey) ?? candidates.FirstOrDefault();
+            if (row is not null)
+            {
+                Session.MarkLogged(row);
+                loggedRow = row;
+            }
+        }
+        step = Step.Saved;
+    }
+
+    private void Reset()
+    {
+        step = Step.Who;
+        visitee = null;
+        fromRow = null;
+        loggedRow = null;
+        others = [];
+        included = [];
+        search = "";
+        caregiverId = PrototypeData.CurrentUserId;
+        date = PrototypeData.Today;
+        kind = "Visit";
+        reason = "We Care";
+        outcome = "Completed";
+        arrival = departure = null;
+        note = "";
+    }
+}

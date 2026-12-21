@@ -1,0 +1,502 @@
+@* Log a Connection, variant C, "Pictures you tap": one screen, no steps, no dropdowns. Every choice is a row of large
+   picture buttons with the current answer already pressed, so the page reads top to bottom as a filled-in card:
+   Who (the Visitee as a header, the rest of the Household as name chips), Kind (four tiles, each in its Kind color when
+   pressed), When (Today, Yesterday, Another day), Outcome (the timeline badge: filled, hollow, slashed), Mood (two rows of
+   five faces, only for a completed Visit or Call), one quiet line for the rarely changed rest (Caregiver, Reason, note),
+   and a sticky Save whose label restates the Connection. Pre-filled from a row it is one tap; from nothing, Who opens on
+   the search (her own due rows first) and the rest waits, dimmed.
+   The bet: recognition over recall. Pictures and pressed states let someone confirm the whole record at a glance. *@
+@inject CareListSession Session
+
+<div class="page lc">
+    <h1 class="lc-h1">Log a Connection</h1>
+
+    @if (saved && visitee is not null)
+    {
+        <section class="card saved" role="status" aria-labelledby="lc-saved-h">
+            <h2 id="lc-saved-h" class="saved-h"><Icon Name="check" Size="28" /> Saved</h2>
+            <p>@SavedSentence</p>
+            @if (MoodText is { } moodText)
+            {
+                <p class="small muted">@moodText</p>
+            }
+            @if (markedTeam is not null)
+            {
+                <p class="small muted">The @markedTeam list now shows it done today.</p>
+            }
+            <p class="small muted">Prototype only: nothing is stored.</p>
+            <div class="row-buttons">
+                <button type="button" class="btn btn-primary" @onclick="Reset">Log another</button>
+                <a class="btn btn-quiet" href="/people/@visitee.Id">Open @visitee.FirstName's page</a>
+                <a class="btn btn-quiet" href="/">Back to Home</a>
+            </div>
+        </section>
+    }
+    else
+    {
+        @* ---------- Who ---------- *@
+        <section class="who" aria-labelledby="lc-who-h">
+            <h2 id="lc-who-h" class="visually-hidden">Visitee</h2>
+            @if (visitee is null || changing)
+            {
+                <div class="find">
+                    <label for="lc-find" class="label">Who did you connect with?</label>
+                    <div class="find-row">
+                        <input id="lc-find" type="search" placeholder="Type a name" autocomplete="off" @bind="search" @bind:event="oninput" />
+                        @if (visitee is not null)
+                        {
+                            <button type="button" class="btn btn-quiet change" @onclick="CancelChange">Cancel</button>
+                        }
+                    </div>
+                    @if (search.Trim().Length == 0)
+                    {
+                        var due = MyDueRows.ToList();
+                        if (due.Count > 0)
+                        {
+                            <p class="label" id="lc-due-l">Yours, due now</p>
+                            <ul class="picks" aria-labelledby="lc-due-l">
+                                @foreach (var r in due)
+                                {
+                                    var row = r;
+                                    <li>
+                                        <button type="button" class="pick" @onclick="() => ChooseRow(row)">
+                                            <span class="avatar" aria-hidden="true">@row.Person.Initials</span>
+                                            <span class="pick-text">
+                                                <strong>@row.Who</strong>
+                                                <span class="pick-meta">
+                                                    <StateChip State="@row.State" Label="@row.StateWord" />
+                                                    <span class="small muted">@row.LatenessText · @row.Team.Name</span>
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    }
+                    else
+                    {
+                        var found = Found.ToList();
+                        if (found.Count == 0)
+                        {
+                            <p class="small muted">No one by that name.</p>
+                        }
+                        else
+                        {
+                            <ul class="picks" aria-label="People found">
+                                @foreach (var p in found)
+                                {
+                                    var person = p;
+                                    <li>
+                                        <button type="button" class="pick" @onclick="() => ChooseVisitee(person)">
+                                            <span class="avatar" aria-hidden="true">@person.Initials</span>
+                                            <span class="pick-text">
+                                                <strong>@person.FullName</strong>
+                                                <span class="small muted">The @PrototypeData.HouseholdById(person.HouseholdId).Name household</span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="who-head">
+                    <span class="avatar" aria-hidden="true">@visitee.Initials</span>
+                    <p class="who-text">
+                        <strong class="who-name">@visitee.FullName</strong>
+                        <span class="small muted">The @HouseholdOf(visitee).Name household</span>
+                    </p>
+                    <button type="button" class="btn btn-quiet change" aria-label="Change the Visitee" @onclick="StartChange">Change</button>
+                </div>
+                @if (others.Count > 0)
+                {
+                    <div class="with" role="group" aria-labelledby="lc-with-l">
+                        <span class="with-label small muted" id="lc-with-l">With</span>
+                        @foreach (var o in others)
+                        {
+                            var member = o;
+                            var isIn = included.Contains(member.Id);
+                            <button type="button" class="chip-btn" aria-pressed="@(isIn ? "true" : "false")" @onclick="() => ToggleIncluded(member.Id)">
+                                <Icon Name="@(isIn ? "check" : "plus")" Size="18" />
+                                <span>@member.FirstName</span>
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        </section>
+
+        @* ---------- The rest of the card: dimmed and inert until a Visitee is chosen ---------- *@
+        <div class="body" inert="@(visitee is null)">
+            <section class="block" aria-labelledby="lc-kind-h">
+                <h2 id="lc-kind-h" class="label">Kind</h2>
+                <div class="tiles tiles-4" role="group" aria-labelledby="lc-kind-h">
+                    @foreach (var k in PrototypeData.Kinds)
+                    {
+                        var value = k;
+                        <button type="button" class="tile kind" style="@KindStyle(value)" aria-pressed="@(kind == value ? "true" : "false")" @onclick="() => kind = value">
+                            <svg width="24" height="24" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@value" /></svg>
+                            <span>@value</span>
+                            @if (kind == value)
+                            {
+                                <span class="tick" aria-hidden="true"><Icon Name="check" Size="14" /></span>
+                            }
+                        </button>
+                    }
+                </div>
+            </section>
+
+            <section class="block" aria-labelledby="lc-when-h">
+                <h2 id="lc-when-h" class="label">When</h2>
+                <div class="chips" role="group" aria-labelledby="lc-when-h">
+                    @foreach (var w in WhenChoices)
+                    {
+                        var value = w;
+                        <button type="button" class="chip-btn" aria-pressed="@(whenChoice == value ? "true" : "false")" @onclick="() => ChooseWhen(value)">
+                            @if (whenChoice == value)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@value</span>
+                        </button>
+                    }
+                    @if (whenChoice == AnotherDay)
+                    {
+                        <label class="visually-hidden" for="lc-date">Date</label>
+                        <input id="lc-date" class="date" type="date" max="@MaxDate" @bind="date" />
+                    }
+                </div>
+            </section>
+
+            <section class="block" aria-labelledby="lc-outcome-h">
+                <h2 id="lc-outcome-h" class="label">Outcome</h2>
+                <div class="tiles tiles-3" role="group" aria-labelledby="lc-outcome-h">
+                    @foreach (var o in PrototypeData.Outcomes)
+                    {
+                        var value = o;
+                        <button type="button" class="tile" aria-pressed="@(outcome == value ? "true" : "false")" @onclick="() => outcome = value">
+                            <svg width="24" height="24" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@kind" Outcome="@value" /></svg>
+                            <span>@value</span>
+                            @if (outcome == value)
+                            {
+                                <span class="tick" aria-hidden="true"><Icon Name="check" Size="14" /></span>
+                            }
+                        </button>
+                    }
+                </div>
+            </section>
+
+            @if (MoodApplies)
+            {
+                <section class="block" aria-labelledby="lc-mood-h">
+                    <h2 id="lc-mood-h" class="label">Mood <span class="opt">(optional)</span></h2>
+                    @if (OnBehalf)
+                    {
+                        <p class="small muted secondhand">Recorded as secondhand: you are logging for @CaregiverName.</p>
+                    }
+                    <div class="moods">
+                        @foreach (var m in MoodRows)
+                        {
+                            var isArrival = m.IsArrival;
+                            var current = isArrival ? arrival : departure;
+                            var labelId = isArrival ? "lc-arr" : "lc-dep";
+                            <div class="mood-row" role="group" aria-labelledby="@labelId">
+                                <p class="mood-label">
+                                    <strong id="@labelId">@m.Label</strong>
+                                    <span class="muted">@(current is { } mv ? PrototypeData.MoodAnchors[mv - 1] : "Skipped")</span>
+                                </p>
+                                <div class="faces">
+                                    @for (var i = 1; i <= 5; i++)
+                                    {
+                                        var face = i;
+                                        <button type="button" class="face" aria-label="@PrototypeData.MoodAnchors[face - 1]" aria-pressed="@(current == face ? "true" : "false")" @onclick="() => SetMood(isArrival, face)">
+                                            <MoodFace Value="face" Size="32" />
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+
+            <section class="block rest" aria-labelledby="lc-rest-h">
+                <h2 id="lc-rest-h" class="visually-hidden">Caregiver, Reason and note</h2>
+                <div class="rest-line">
+                    <p class="rest-text">By <strong>@CaregiverWord</strong> · for <strong>@reason</strong>@(note.Trim().Length > 0 ? " · with a note" : "")</p>
+                    <button type="button" class="btn btn-quiet change" aria-expanded="@(showRest ? "true" : "false")" aria-controls="lc-rest-panel" @onclick="() => showRest = !showRest">@(showRest ? "Done" : "Change")</button>
+                </div>
+                @if (showRest)
+                {
+                    <div id="lc-rest-panel" class="rest-panel">
+                        <div class="sub">
+                            <h3 id="lc-cg-h" class="label">Caregiver</h3>
+                            @foreach (var team in PrototypeData.Teams)
+                            {
+                                var teamId = $"lc-team-{team.Key}";
+                                <p class="team-name small muted" id="@teamId">@team.Name</p>
+                                <div class="chips" role="group" aria-labelledby="@teamId">
+                                    @foreach (var id in team.CaregiverIds)
+                                    {
+                                        var cg = id;
+                                        <button type="button" class="chip-btn" aria-pressed="@(caregiverId == cg ? "true" : "false")" @onclick="() => caregiverId = cg">
+                                            @if (caregiverId == cg)
+                                            {
+                                                <Icon Name="check" Size="18" />
+                                            }
+                                            <span>@PrototypeData.PersonById(cg).FullName@(cg == PrototypeData.CurrentUserId ? " (you)" : "")</span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            @if (OnBehalf)
+                            {
+                                <p class="small muted secondhand">You are logging on behalf of @CaregiverName. Any Mood is recorded as secondhand.</p>
+                            }
+                        </div>
+
+                        <div class="sub">
+                            <h3 id="lc-reason-h" class="label">Reason</h3>
+                            <div class="chips" role="group" aria-labelledby="lc-reason-h">
+                                @foreach (var r in PrototypeData.Reasons)
+                                {
+                                    var value = r;
+                                    <button type="button" class="chip-btn" aria-pressed="@(reason == value ? "true" : "false")" @onclick="() => reason = value">
+                                        @if (reason == value)
+                                        {
+                                            <Icon Name="check" Size="18" />
+                                        }
+                                        <span>@value</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="sub note">
+                            <label for="lc-note" class="label">Note <span class="opt">optional</span></label>
+                            <textarea id="lc-note" rows="2" @bind="note" placeholder="Anything the Team should know"></textarea>
+                        </div>
+                    </div>
+                }
+            </section>
+        </div>
+
+        @* ---------- Save: sticky above the phone's bottom bar ---------- *@
+        <div class="save-bar">
+            <button type="button" class="btn btn-primary save" disabled="@(!CanSave)" @onclick="Save">
+                @if (CanSave)
+                {
+                    <Icon Name="check" Size="24" />
+                }
+                <span>@SaveLabel</span>
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The Person to pre-fill (from /log?person=12); null when the user arrives with nothing chosen.</summary>
+    [Parameter] public int? PersonId { get; set; }
+
+    private const string AnotherDay = "Another day";
+    private static readonly string[] WhenChoices = ["Today", "Yesterday", AnotherDay];
+    private static readonly (string Label, bool IsArrival)[] MoodRows = [("On arrival", true), ("On leaving", false)];
+    private static readonly string MaxDate = PrototypeData.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private Person? visitee;
+    private CareRow? fromRow;
+    private List<Person> others = [];
+    private HashSet<int> included = [];
+    private string search = "";
+    private bool changing;
+    private int caregiverId = PrototypeData.CurrentUserId;
+    private DateOnly date = PrototypeData.Today;
+    private string whenChoice = "Today";
+    private string kind = "Visit";
+    private string reason = "We Care";
+    private string outcome = "Completed";
+    private int? arrival;
+    private int? departure;
+    private string note = "";
+    private bool showRest;
+    private bool saved;
+    private string? markedTeam;
+    private int? lastPrefill;
+
+    // Her own rows that are due (Need, Overdue, Due soon), most urgent first, from the live Care lists.
+    private IEnumerable<CareListRow> MyDueRows => PrototypeData.Teams
+        .SelectMany(t => Session.Rows(t))
+        .Where(r => !r.IsInvented && r.AssignedId == PrototypeData.CurrentUserId && r.Rank <= 2)
+        .OrderBy(r => r.Rank)
+        .ThenByDescending(r => r.Lateness)
+        .DistinctBy(r => r.PersonId)
+        .Take(6);
+
+    private IEnumerable<Person> Found => PrototypeData.People
+        .Where(p => p.FullName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Take(8);
+
+    private bool CanSave => visitee is not null && !changing;
+    private bool MoodApplies => PrototypeData.MoodKinds.Contains(kind) && outcome == "Completed";
+    private bool OnBehalf => caregiverId != PrototypeData.CurrentUserId;
+    private string CaregiverName => PrototypeData.PersonById(caregiverId).FullName;
+    private string CaregiverWord => OnBehalf ? CaregiverName : "you";
+
+    private static Household HouseholdOf(Person p) => PrototypeData.HouseholdById(p.HouseholdId);
+    private static string KindStyle(string k) => $"--kind: {KindMark.ColorOf(k)}";
+
+    // "the Pellworth household" when everyone is in, "Dorothy Pellworth" alone, else "Mabel and Clement".
+    private string WhoText
+    {
+        get
+        {
+            if (visitee is null) return "";
+            var with = others.Where(o => included.Contains(o.Id)).ToList();
+            if (others.Count > 0 && with.Count == others.Count) return $"the {HouseholdOf(visitee).Name} household";
+            if (with.Count == 0) return visitee.FullName;
+            var names = new[] { visitee }.Concat(with).Select(p => p.FirstName).ToList();
+            return string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+        }
+    }
+
+    private string SaveLabel => !CanSave
+        ? "Choose a Visitee to save"
+        : $"Save {(outcome == "Completed" ? "" : outcome.ToLowerInvariant() + " ")}{kind} with {WhoText}";
+
+    private string SavedSentence =>
+        $"{kind} with {WhoText} by {CaregiverWord}, {PrototypeData.Date(date)}, {outcome.ToLowerInvariant()}.";
+
+    private string? MoodText
+    {
+        get
+        {
+            if (!MoodApplies || (arrival is null && departure is null)) return null;
+            var parts = new List<string>();
+            if (arrival is { } a) parts.Add($"{PrototypeData.MoodAnchors[a - 1]} on arrival");
+            if (departure is { } d) parts.Add($"{PrototypeData.MoodAnchors[d - 1]} on leaving");
+            return $"Mood: {string.Join(", ", parts)}{(OnBehalf ? " (secondhand)" : "")}.";
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (PersonId != lastPrefill)
+        {
+            lastPrefill = PersonId;
+            Reset();
+            if (PersonId is { } id && PrototypeData.FindPerson(id) is { } p) ChooseVisitee(p);
+        }
+    }
+
+    private void ChooseRow(CareListRow row)
+    {
+        if (PrototypeData.FindPerson(row.PersonId) is { } p) ChooseVisitee(p, row.Id);
+    }
+
+    // Pre-fill from the row covering the Person: the one picked, else one assigned to her, else the most urgent.
+    private void ChooseVisitee(Person p, int? rowId = null)
+    {
+        visitee = p;
+        changing = false;
+        search = "";
+        arrival = departure = null;
+        others = PrototypeData.Members(p.HouseholdId).Where(m => m.Id != p.Id).ToList();
+        var rows = PrototypeData.RowsCovering(p.Id).ToList();
+        fromRow = rows.FirstOrDefault(r => r.Id == rowId)
+            ?? rows.FirstOrDefault(r => r.AssignedId == PrototypeData.CurrentUserId)
+            ?? rows.FirstOrDefault();
+        included = fromRow?.IsHousehold == true ? others.Select(o => o.Id).ToHashSet() : [];
+        if (fromRow is not null)
+        {
+            caregiverId = fromRow.AssignedId ?? fromRow.SuggestedId ?? PrototypeData.CurrentUserId;
+            kind = fromRow.Rule?.Kind == "Card or Call" ? "Call" : fromRow.Rule?.Kind ?? "Call";
+            reason = fromRow.Rule?.Reason ?? "Need";
+        }
+        else
+        {
+            caregiverId = PrototypeData.CurrentUserId;
+        }
+    }
+
+    private void StartChange()
+    {
+        changing = true;
+        search = "";
+    }
+
+    private void CancelChange()
+    {
+        changing = false;
+        search = "";
+    }
+
+    private void ToggleIncluded(int id)
+    {
+        if (!included.Remove(id)) included.Add(id);
+    }
+
+    private void ChooseWhen(string choice)
+    {
+        whenChoice = choice;
+        date = choice switch
+        {
+            "Today" => PrototypeData.Today,
+            "Yesterday" => PrototypeData.Today.AddDays(-1),
+            _ => date >= PrototypeData.Today.AddDays(-1) ? PrototypeData.Today.AddDays(-2) : date,
+        };
+    }
+
+    private void SetMood(bool isArrival, int face)
+    {
+        if (isArrival) arrival = arrival == face ? null : face;
+        else departure = departure == face ? null : face;
+    }
+
+    // A completed Connection marks the matching Care list row done: the pre-filled row first, else a row for this
+    // Visitee, preferring the Team the pre-fill came from.
+    private void Save()
+    {
+        if (!CanSave || visitee is null) return;
+        markedTeam = null;
+        if (outcome == "Completed")
+        {
+            var candidates = PrototypeData.Teams.SelectMany(t => Session.Rows(t)).Where(r => !r.IsInvented).ToList();
+            var sourceId = fromRow?.Id;
+            var teamKey = fromRow?.TeamKey;
+            var visiteeId = visitee.Id;
+            var row = candidates.FirstOrDefault(r => r.Id == sourceId)
+                ?? candidates.Where(r => r.PersonId == visiteeId).OrderBy(r => r.TeamKey == teamKey ? 0 : 1).FirstOrDefault();
+            if (row is not null)
+            {
+                Session.MarkLogged(row);
+                markedTeam = row.Team.Name;
+            }
+        }
+        saved = true;
+    }
+
+    private void Reset()
+    {
+        saved = false;
+        visitee = null;
+        fromRow = null;
+        others = [];
+        included = [];
+        search = "";
+        changing = false;
+        caregiverId = PrototypeData.CurrentUserId;
+        date = PrototypeData.Today;
+        whenChoice = "Today";
+        kind = "Visit";
+        reason = "We Care";
+        outcome = "Completed";
+        arrival = departure = null;
+        note = "";
+        showRest = false;
+        markedTeam = null;
+    }
+}

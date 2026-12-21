@@ -1,0 +1,418 @@
+/* Log variant C, "Pictures you tap". Phone first: compact rows so the pre-filled card reads at a glance on a
+   390px screen, and a sticky Save above the shell's fixed bottom bar. A centered 640px column on a laptop. */
+
+.lc {
+    max-width: 640px;
+    gap: var(--space-4);
+}
+
+.lc-h1 {
+    font-size: var(--font-size-h2);
+}
+
+/* Section labels: small and quiet. */
+.label {
+    display: block;
+    margin: 0 0 var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.opt {
+    font-weight: var(--font-weight-normal);
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* No Visitee yet: visible but waiting. */
+.body[inert] {
+    opacity: 0.45;
+}
+
+/* ---------- Who ---------- */
+
+.avatar {
+    flex: none;
+    width: var(--target-min);
+    height: var(--target-min);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: var(--font-weight-bold);
+}
+
+.who-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.who-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: var(--line-height-heading);
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
+}
+
+.who-name {
+    font-size: var(--font-size-body);
+}
+
+.change {
+    flex: none;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-small);
+}
+
+.with {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.with-label {
+    margin-right: var(--space-1);
+}
+
+.find {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.find .label {
+    margin: 0;
+}
+
+.find-row {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.find-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--font-size-body);
+}
+
+.picks {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.pick {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.pick-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    line-height: var(--line-height-heading);
+}
+
+.pick-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* ---------- Chips: When, Household members, Caregiver, Reason ---------- */
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    cursor: pointer;
+}
+
+/* Pressed: filled, darker edge and a check mark (the check is in the markup). */
+.chip-btn[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+.date {
+    font-size: var(--font-size-small);
+}
+
+/* ---------- Tiles: Kind and Outcome ---------- */
+
+.tiles {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.tiles-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tiles-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: calc(var(--target-min) + var(--space-2));
+    padding: var(--space-1);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    cursor: pointer;
+}
+
+.tile svg {
+    flex: none;
+}
+
+/* Pressed: filled, a dark edge with a light inner ring, and a check badge. */
+.tile[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    box-shadow: inset 0 0 0 2px var(--color-surface);
+    color: var(--color-on-primary);
+}
+
+/* A Kind tile fills with its own Kind color (set inline as --kind from KindMark.ColorOf). */
+.kind[aria-pressed=true] {
+    background: var(--kind, var(--color-primary));
+}
+
+.tick {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-1);
+    width: calc(var(--space-4) + var(--space-1));
+    height: calc(var(--space-4) + var(--space-1));
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ---------- Mood ---------- */
+
+.secondhand {
+    margin-bottom: var(--space-2);
+}
+
+.moods {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.mood-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.mood-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.faces {
+    flex: none;
+    display: flex;
+    gap: var(--space-1);
+}
+
+.face {
+    width: var(--target-min);
+    height: var(--target-min);
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 2px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.face[aria-pressed=true] {
+    background: var(--color-highlight);
+    border: 3px solid var(--color-primary);
+}
+
+/* ---------- The quiet rest: Caregiver, Reason, note ---------- */
+
+.rest-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.rest-text {
+    min-width: 0;
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.rest-text strong {
+    color: var(--color-ink);
+}
+
+.rest-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: var(--border);
+}
+
+.team-name {
+    margin: var(--space-2) 0 var(--space-1);
+}
+
+.note textarea {
+    width: 100%;
+    resize: vertical;
+}
+
+/* ---------- Save ---------- */
+
+/* Sticky at the end of the column; on a laptop it clears the prototype switcher pill. */
+.save-bar {
+    position: sticky;
+    bottom: calc(var(--target-min) + var(--space-6) + var(--space-2));
+    z-index: 1;
+    padding: var(--space-2) 0;
+    background: var(--color-ground);
+}
+
+.save {
+    width: 100%;
+    min-height: calc(var(--target-min) + var(--space-2));
+    white-space: normal;
+    text-align: center;
+}
+
+.save:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ---------- Saved ---------- */
+
+.saved {
+    border: 3px solid var(--color-primary);
+}
+
+.saved-h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.row-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 699px) {
+    .lc {
+        padding-top: var(--space-3);
+        padding-bottom: 0;
+        gap: var(--space-3);
+    }
+
+    .body {
+        gap: var(--space-3);
+    }
+
+    /* Sits on the shell's fixed bottom bar (its 72px buttons plus padding); the extra bottom padding clears the
+       raised Log button in the middle of that bar. */
+    .save-bar {
+        bottom: calc(var(--target-min) + var(--space-5) + var(--space-2) * 2 + env(safe-area-inset-bottom));
+        padding: var(--space-2) 0 calc(var(--space-5) + var(--space-1));
+    }
+}
+
+/* Very narrow phones: the faces go under their label. */
+@media (max-width: 379px) {
+    .mood-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .faces {
+        justify-content: space-between;
+    }
+}
+
+/* On a laptop the card is short enough to scroll: Save sits at its end, not stuck over the rows. */
+@media (min-width: 900px) {
+    .save-bar { position: static; }
+}
