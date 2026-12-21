@@ -264,7 +264,7 @@ public partial class ChurchConnectionsContext : IdentityUserContext<Login, int>
 
             if (transaction is not null)
             {
-                await transaction.CommitAsync(cancellationToken);
+                await CommitAsync(transaction, cancellationToken);
             }
 
             return saved;
@@ -275,6 +275,22 @@ public partial class ChurchConnectionsContext : IdentityUserContext<Login, int>
             {
                 await transaction.DisposeAsync();
             }
+        }
+    }
+
+    /// <summary>
+    /// Commits the transaction around an audited save. A constraint checked at commit (see <see cref="DatabaseConstraints"/>)
+    /// fails here, so the failure is wrapped as the <see cref="DbUpdateException"/> every other refused write is.
+    /// </summary>
+    private static async Task CommitAsync(IDbContextTransaction transaction, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (Npgsql.PostgresException refusal)
+        {
+            throw new DbUpdateException(refusal.MessageText, refusal);
         }
     }
 
