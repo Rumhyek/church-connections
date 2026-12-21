@@ -62,12 +62,11 @@ This was chosen from four prototyped designs. A sidebar listing all eight areas 
 
 **Sections**
 
-1. **My Teams.** One card per Team the user belongs to or coordinates, each showing counts of Needs, Overdue, and Due soon. Opens that Team's Care list or My visits.
-2. **My Assignments.** If the user is a Caregiver: the Connections assigned to them, each loggable in one tap.
-3. **Attention.** For Coordinators and Admins: temporary Circumstances up for review and Uncovered Persons. For Admins only, because Import is the Admin's job: Persons flagged by the last Import and a stale Import reminder.
-4. **Log a Connection** and **Find a Person**, prominent.
+1. **My Assignments.** If the user is a Caregiver: the Connections assigned to them, each loggable in one tap.
+2. **Attention.** For Coordinators and Admins: temporary Circumstances up for review and Uncovered Persons. For Admins only, because Import is the Admin's job: Persons flagged by the last Import and a stale Import reminder.
+3. **Log a Connection** and **Find a Person**, prominent.
 
-**Phone:** sections stack in the order above. **Large screen:** Teams and Attention side by side.
+**Phone:** sections stack in the order above. **Large screen:** My Assignments and Attention side by side.
 
 ### The page: a summary, then groups
 
@@ -85,7 +84,7 @@ Home is two parts: every number at the top, and the names behind each number bel
 
 **Phone:** the summary, then one column of groups. **Large screen:** the user's own groups on the left and the Coordinator's on the right.
 
-This replaces the "My Teams" cards in the sections above: Teams are reached from Plan, and Home is organised by what is waiting, not by Team.
+Home has no card per Team: Teams are reached from Plan, and Home is organised by what is waiting, not by Team.
 
 This was chosen from six prototyped designs. The page began as "two hats", what I should see and what I should decide, and was then split into a summary and a detail. Figures that act as tabs, and a tab for each Team, were not chosen; nor were a single ranked "next up" list or a card per Team. The prototypes are on the `prototype` branch.
 
