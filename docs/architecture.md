@@ -99,10 +99,13 @@ The computation is the **rules module** in `Domain`: pure functions over data al
 
 Before the real application, a clickable prototype of the whole site is built for the congregation's leaders to react to.
 
-- A separate Blazor project in `prototype/`.
-- The same plain-CSS approach, starting from the theme in [design.md](design.md) and [design/theme.css](design/theme.css).
+- It lives on a throwaway branch named `prototype`, never on `main`. The branch is kept as the record of what was tried; it is not merged.
+- On that branch it is a single Blazor project in `prototype/`, started with one command: `dotnet run --project prototype/ChurchConnections.Prototype`.
+- It uses the same plain-CSS approach, starting from the theme in [design.md](design.md) and [design/theme.css](design/theme.css).
 - Invented data held in memory. No database, no sign-in.
-- It is disposable. Markup and CSS the leaders approve may be copied into the real application; nothing else is carried over.
+- Where a screen is an open question, it is built as several structurally different variants on one route, chosen with a `?variant=` query parameter and a floating switcher.
+- It is exempt from [coding-standards.md](coding-standards.md): no tests, no documentation comments, no Services or Processors.
+- What reaches `main` is the decision, written into these docs, and later a proper rewrite of the winning design. Prototype code is not copied across as it stands.
 
 ## Not yet decided
 
