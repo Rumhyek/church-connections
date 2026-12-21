@@ -1,0 +1,62 @@
+@* A state is always a shape and a word: a filled circle for Current, a half-filled circle for Due soon, an open ring for Overdue.
+   The shape takes the state's dark color, so it stays visible on the tint and in black and white print. *@
+<span class="chip @CssClass">
+    @switch (State)
+    {
+        case CareState.Current:
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+            break;
+        case CareState.DueSoon:
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+            break;
+        default:
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+            break;
+    }
+    <span>@(Label ?? Word(State))</span>
+    @if (Count is not null)
+    {
+        <span>@Count</span>
+    }
+</span>
+
+@code {
+    /// <summary>The state to draw.</summary>
+    [Parameter, EditorRequired] public CareState State { get; set; }
+
+    /// <summary>A word to show in place of the state's own name, or <see langword="null"/> to show the name.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>A count shown after the word, or <see langword="null"/> for none.</summary>
+    [Parameter] public int? Count { get; set; }
+
+    private string CssClass => State switch
+    {
+        CareState.Current => "chip-current",
+        CareState.DueSoon => "chip-due-soon",
+        _ => "chip-overdue",
+    };
+
+    /// <summary>The word for a state: Current, Due soon or Overdue.</summary>
+    /// <param name="state">The state.</param>
+    /// <returns>The word.</returns>
+    public static string Word(CareState state) => state switch
+    {
+        CareState.Current => "Current",
+        CareState.DueSoon => "Due soon",
+        _ => "Overdue",
+    };
+
+    /// <summary>
+    /// The CSS class that colors a word in a state's color without drawing a chip. Defined in the shared stylesheet
+    /// <c>app.css</c> beside the chip classes.
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <returns>The class name.</returns>
+    public static string TextClass(CareState state) => state switch
+    {
+        CareState.Current => "text-current",
+        CareState.DueSoon => "text-due-soon",
+        _ => "text-overdue",
+    };
+}

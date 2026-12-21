@@ -1,0 +1,42 @@
+@* A labelled row of five face buttons. Pressing the chosen face again clears it, because Mood is always optional.
+   The chosen face's Anchor word is shown as text; an untouched row reads "Skipped". *@
+<div class="mood @(Large ? "large" : null)" role="group" aria-label="@Label">
+    <div class="head">
+        <span class="label">@Label</span>
+        <span class="anchor">@(Value is { } chosen ? AnchorFor(chosen) : "Skipped")</span>
+    </div>
+    <div class="faces">
+        @for (var face = 1; face <= FaceCount; face++)
+        {
+            var thisFace = face;
+            <button type="button" class="face" aria-label="@AnchorFor(thisFace)" aria-pressed="@(Value == thisFace ? "true" : "false")" @onclick="() => Select(thisFace)">
+                <MoodFace Value="thisFace" Size="@(Large ? LargeFaceSize : FaceSize)" />
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    private const int FaceCount = 5;
+    private const int FaceSize = 32;
+    private const int LargeFaceSize = 40;
+
+    /// <summary>What the row is about, for example "On arrival". Shown as the row's label and read aloud as the group's name.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The five Anchor words, from the word for face 1 to the word for face 5.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Anchors { get; set; } = [];
+
+    /// <summary>The chosen face from 1 to 5, or <see langword="null"/> when none is chosen.</summary>
+    [Parameter] public int? Value { get; set; }
+
+    /// <summary>Raised with the face pressed, or with <see langword="null"/> when the chosen face is pressed again.</summary>
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+
+    /// <summary>Makes each face button 56 pixels across, as the Log screen does. Otherwise they are 48.</summary>
+    [Parameter] public bool Large { get; set; }
+
+    private string AnchorFor(int face) => face - 1 < Anchors.Count ? Anchors[face - 1] : $"Face {face}";
+
+    private Task Select(int face) => ValueChanged.InvokeAsync(Value == face ? null : face);
+}
