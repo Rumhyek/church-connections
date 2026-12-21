@@ -1,0 +1,1191 @@
+/* Settings variant A, "A list down the side". Large screen first (1366 wide): the page content is 1318 wide; the
+   section list takes 300 and a 32 gap, leaving about 986 for the chosen section. The list is sticky under the top
+   bar and scrolls on its own if the window is short. Below 900 the list is the first screen and a section replaces it,
+   with a Back link. Gold is never used: it belongs to Log. */
+
+.sa {
+    padding-top: var(--space-5);
+}
+
+.sa-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+}
+
+/* ---------- The section list ---------- */
+
+.sa-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.sa-title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.sa-h1 {
+    font-size: var(--font-size-h2);
+}
+
+.sa-nav {
+    display: flex;
+    flex-direction: column;
+}
+
+.sa-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.sa-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+    border: 1px solid transparent;
+    border-left: var(--space-1) solid transparent;
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    text-decoration: none;
+}
+
+.sa-item:hover {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+}
+
+.sa-item:hover .sa-name {
+    text-decoration: underline;
+}
+
+/* The section on screen: a bar on the left and a panel, not color alone. */
+.sa-item[aria-current=page] {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+    border-left-color: var(--color-primary);
+}
+
+.sa-item[aria-current=page] .sa-name {
+    color: var(--color-ink);
+}
+
+.sa-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sa-name {
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-primary);
+}
+
+.sa-sum {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.sa-sum ::deep .icon {
+    flex: none;
+    color: var(--state-overdue);
+}
+
+.sa-chev {
+    display: none;
+    flex: none;
+    color: var(--color-primary);
+}
+
+/* Prototype only: set apart below a gap, with a dashed edge, never mistaken for a real section. */
+.sa-proto {
+    margin-top: var(--space-5);
+    border: 2px dashed var(--color-muted);
+}
+
+.sa-proto:hover {
+    border-color: var(--color-muted);
+}
+
+.sa-proto[aria-current=page] {
+    border-color: var(--color-muted);
+    border-left: var(--space-1) solid var(--color-primary);
+}
+
+/* ---------- The chosen section ---------- */
+
+.sa-pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.sa-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    align-self: flex-start;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+}
+
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.sec-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-3) var(--space-5);
+}
+
+.sec-title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 52rem;
+}
+
+.sec-title h2:focus {
+    outline: none;
+}
+
+.card-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.sub-h {
+    font-size: var(--font-size-body);
+}
+
+.count {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Confirmation, warnings, hints ---------- */
+
+.note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-card);
+}
+
+.note-text {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.note-text ::deep .icon {
+    flex: none;
+    color: var(--color-primary);
+}
+
+/* A warning: a shape, a word and a tint. Uncovered is always one of these. */
+.warn,
+.good {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+}
+
+.warn {
+    background: var(--state-overdue-tint);
+    border-left: var(--space-2) solid var(--state-overdue);
+}
+
+.good {
+    background: var(--state-current-tint);
+    border-left: var(--space-2) solid var(--state-current);
+}
+
+.warn ::deep .icon,
+.good ::deep .icon {
+    flex: none;
+    margin-top: 2px;
+}
+
+.warn ::deep .icon {
+    color: var(--state-overdue);
+}
+
+.good ::deep .icon,
+.good-line ::deep .icon {
+    color: var(--state-current);
+}
+
+.good-line {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.good-line ::deep .icon {
+    flex: none;
+    margin-top: var(--space-1);
+}
+
+.hint {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.hint ul {
+    margin: 0;
+    padding-left: var(--space-5);
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.error ::deep .icon {
+    flex: none;
+}
+
+/* ---------- Buttons and actions ---------- */
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.push {
+    margin-left: auto;
+}
+
+.btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.btn-row {
+    padding: var(--space-2) var(--space-4);
+}
+
+.link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--space-1);
+    background: none;
+    border: none;
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: var(--font-weight-bold);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+
+/* ---------- Fields ---------- */
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.name-field input {
+    width: 100%;
+    max-width: 28rem;
+}
+
+.add-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.grow {
+    flex: 1 1 220px;
+}
+
+.grow input,
+.grow select {
+    width: 100%;
+}
+
+.choices {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+}
+
+.check input {
+    flex: none;
+}
+
+.days {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.days-input {
+    width: 6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Radio choices as large pills (Timeline length, Prototype only). */
+.options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.option {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+}
+
+.option:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- Tables ---------- */
+
+.scroll {
+    overflow-x: auto;
+}
+
+.tbl th,
+.tbl td {
+    vertical-align: middle;
+}
+
+.tbl thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.row-name {
+    font-weight: var(--font-weight-normal);
+}
+
+.tbl .end {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tbl .c {
+    text-align: center;
+}
+
+.tbl .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A checkbox in a table cell, with a 48px target around it. */
+.cell-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+}
+
+/* ---------- Rules: the list ---------- */
+
+.team-rules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.group-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.rule-list,
+.plain-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.rule-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-3) var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.rule-row:hover {
+    border-color: var(--color-primary);
+}
+
+.rule-row:hover .rule-change {
+    text-decoration: underline;
+}
+
+.rule-name {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+}
+
+.rule-sentence {
+    font-size: var(--font-size-h3);
+    line-height: 1.3;
+}
+
+.rule-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    width: 100%;
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.rule-change {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+.retired-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: 2px dashed var(--color-line);
+    border-radius: var(--radius-row);
+}
+
+/* ---------- Rules: the editor, where the sentence is the form ---------- */
+
+.editor {
+    gap: var(--space-4);
+}
+
+.back-btn {
+    align-self: flex-start;
+}
+
+.sentence-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-6);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.sentence-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) 0.3em;
+    font-size: var(--font-size-h2);
+    line-height: var(--line-height-heading);
+}
+
+.sentence-2 {
+    padding-top: var(--space-4);
+    border-top: var(--border);
+    font-size: var(--font-size-h3);
+}
+
+.slot-end {
+    display: inline-flex;
+    align-items: baseline;
+    max-width: 100%;
+}
+
+/* A variable part of the sentence: bold, in the primary color, and underlined by a thick rule. */
+.slot {
+    max-width: 100%;
+    min-height: var(--target-min);
+    margin: 0;
+    padding: var(--space-1) var(--space-1) 2px;
+    background: none;
+    border: none;
+    border-bottom: 3px solid var(--color-primary);
+    border-radius: var(--radius-row) var(--radius-row) 0 0;
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    text-align: left;
+    cursor: pointer;
+}
+
+.slot:hover,
+.slot[aria-expanded=true] {
+    background: var(--color-ground);
+}
+
+/* Open: a second line under the part, as well as the tint. */
+.slot[aria-expanded=true] {
+    border-bottom-style: double;
+    border-bottom-width: 6px;
+}
+
+.slot-sel {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+}
+
+.slot-sel select {
+    -webkit-appearance: none;
+    appearance: none;
+    max-width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-1) calc(var(--space-5) + var(--space-1)) 2px var(--space-1);
+    background: none;
+    border: none;
+    border-bottom: 3px solid var(--color-primary);
+    border-radius: var(--radius-row) var(--radius-row) 0 0;
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    cursor: pointer;
+}
+
+.slot-sel select:hover {
+    background: var(--color-ground);
+}
+
+/* The chevron that says "this is a choice": the forward icon turned to point down. */
+.slot-sel ::deep .icon {
+    position: absolute;
+    right: var(--space-1);
+    color: var(--color-primary);
+    transform: rotate(90deg);
+    pointer-events: none;
+}
+
+/* The choices for one part, opened under the sentence. */
+.part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-card);
+}
+
+.part-h {
+    font-size: var(--font-size-h3);
+}
+
+/* The live preview of whom the Rule covers. */
+.preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.cover-count {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+}
+
+.confirm {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: 2px solid var(--color-ink);
+    border-radius: var(--radius-card);
+}
+
+/* ---------- Teams ---------- */
+
+/* One Team per row, read as facts; Edit turns that row into its form in place. */
+.team-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.team-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+}
+
+.team-facts {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.team-facts > div {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    column-gap: var(--space-4);
+}
+
+.team-facts dt {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+}
+
+.team-facts dd {
+    margin: 0;
+}
+
+.cg-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-1) var(--space-4);
+}
+
+.team-edit {
+    border: 2px solid var(--color-primary);
+}
+
+.type-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.type-option {
+    align-items: flex-start;
+}
+
+.type-option .small {
+    font-weight: var(--font-weight-normal);
+}
+
+.type-option > span {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+@media (max-width: 599px) {
+    .team-facts > div {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.links {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-2) 0 0;
+    border-top: var(--border);
+    display: flex;
+    flex-direction: column;
+}
+
+.links li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+}
+
+.links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+/* ---------- Lists ---------- */
+
+.list-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+    gap: var(--space-4);
+    align-items: start;
+}
+
+.wide {
+    grid-column: 1 / -1;
+}
+
+/* ---------- Mood ---------- */
+
+.anchors {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 36rem;
+}
+
+.anchor {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.anchor-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.anchor input {
+    width: 100%;
+}
+
+.face-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+.faces {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.faces li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 5rem;
+    font-size: var(--font-size-small);
+    text-align: center;
+}
+
+/* ---------- Privacy ---------- */
+
+.matrix .c {
+    white-space: nowrap;
+}
+
+.matrix .prints {
+    border-left: var(--border);
+}
+
+.matrix .is-off th,
+.matrix .is-off td {
+    background: var(--color-ground);
+    color: var(--color-muted);
+}
+
+/* ---------- Logins and Roles ---------- */
+
+.email {
+    overflow-wrap: anywhere;
+}
+
+.block {
+    display: block;
+}
+
+.inline-confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.sub-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+/* ---------- Import: four steps in order ---------- */
+
+.steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.step {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--target-min) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-bottom: var(--space-5);
+}
+
+/* The line joining one step to the next. */
+.step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--target-min) / 2 - 1px);
+    top: var(--target-min);
+    bottom: 0;
+    width: 2px;
+    background: var(--color-line);
+}
+
+.step-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-muted);
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+}
+
+.is-now .step-mark {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.is-done .step-mark {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.step-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding-top: var(--space-2);
+}
+
+.is-now .step-body {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.step-h {
+    font-size: var(--font-size-h3);
+}
+
+.is-later .step-h {
+    color: var(--color-muted);
+}
+
+.map {
+    width: auto;
+    max-width: 100%;
+}
+
+.map select {
+    min-width: 16rem;
+    max-width: 100%;
+}
+
+.pv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.pv {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-ground);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.pv-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-body);
+}
+
+.pv-n {
+    font-size: var(--font-size-h2);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.pv-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.pv-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+}
+
+.pv-list a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+/* ---------- Prototype only ---------- */
+
+.prototype-only {
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: 2px dashed var(--color-muted);
+    border-radius: var(--radius-card);
+}
+
+/* ---------- Large screen: the list down the side, sticky under the top bar ---------- */
+
+@media (min-width: 900px) {
+    .sa-layout {
+        grid-template-columns: 300px minmax(0, 1fr);
+        gap: var(--space-6);
+    }
+
+    .sa-side {
+        position: sticky;
+        top: calc(var(--target-min) + var(--space-6) + var(--space-3));
+        max-height: calc(100vh - var(--target-min) - var(--space-6) * 2);
+        overflow-y: auto;
+        /* Room for the focus ring inside the scrolling box. */
+        padding: var(--space-2);
+        margin: calc(var(--space-2) * -1);
+    }
+
+    .sa-back {
+        display: none;
+    }
+}
+
+/* ---------- Phone and small tablet: the list is the first screen; a section opens over it ---------- */
+
+@media (max-width: 899px) {
+    .sa:not(.has-section) .sa-pane {
+        display: none;
+    }
+
+    .sa.has-section .sa-side {
+        display: none;
+    }
+
+    .sa-item {
+        padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+        background: var(--color-surface);
+        border: var(--border);
+    }
+
+    /* On the list screen nothing is "on screen" yet: no current marking. */
+    .sa:not(.has-section) .sa-item[aria-current=page] {
+        border: var(--border);
+    }
+
+    .sa:not(.has-section) .sa-item[aria-current=page] .sa-name {
+        color: var(--color-primary);
+    }
+
+    .sa-proto,
+    .sa:not(.has-section) .sa-proto[aria-current=page] {
+        border: 2px dashed var(--color-muted);
+    }
+
+    .sa-chev {
+        display: inline-flex;
+    }
+}
+
+@media (max-width: 699px) {
+    .sentence-card {
+        padding: var(--space-4);
+    }
+
+    .sentence-form {
+        font-size: var(--font-size-h3);
+    }
+
+    .sentence-2 {
+        font-size: var(--font-size-body);
+    }
+
+    .rule-row {
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .rule-sentence {
+        font-size: var(--font-size-body);
+    }
+
+    .push {
+        margin-left: 0;
+    }
+
+    .actions .btn {
+        flex: 1 1 auto;
+    }
+
+    .anchor {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-1);
+    }
+
+    .step {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+    }
+
+    .step:not(:last-child)::before {
+        display: none;
+    }
+
+    .is-now .step-body {
+        padding: var(--space-4);
+    }
+
+    .map select {
+        min-width: 0;
+    }
+}

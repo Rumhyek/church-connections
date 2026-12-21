@@ -2,6 +2,7 @@ using ChurchConnections.Prototype.Components.Pages.CareListVariants;
 using ChurchConnections.Prototype.Components.Pages.HomeVariants;
 using ChurchConnections.Prototype.Components.Pages.HouseholdsVariants;
 using ChurchConnections.Prototype.Components.Pages.InsightsVariants;
+using ChurchConnections.Prototype.Components.Pages.SettingsVariants;
 using ChurchConnections.Prototype.Components.Pages.LogVariants;
 using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
 using ChurchConnections.Prototype.Components.Pages.PeopleVariants;
@@ -24,6 +25,7 @@ public static class PageVariants
         [PersonSlot] = "F",
         ["/timelines"] = "B",
         ["/insights"] = "B",
+        ["/settings"] = "A",
         ["/care-list"] = "C",
         ["/care-list/households"] = "C",
     };
@@ -62,6 +64,12 @@ public static class PageVariants
             new("A", "Quietest first", typeof(TimelinesA)),
             new("B", "A square for each month", typeof(TimelinesB)),
             new("C", "Summary, then groups", typeof(TimelinesC)),
+        ],
+        ["/settings"] =
+        [
+            new("A", "A list down the side", typeof(SettingsA)),
+            new("B", "What do you want to do?", typeof(SettingsB)),
+            new("C", "How the app is set up, written out", typeof(SettingsC)),
         ],
         ["/insights"] =
         [

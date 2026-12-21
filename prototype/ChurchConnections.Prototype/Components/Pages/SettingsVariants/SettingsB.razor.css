@@ -1,0 +1,1171 @@
+/* Settings variant B, "What do you want to do?": the front is jobs as large cards under four headings (the first
+   two headings full width, the last two side by side at laptop width), then a small "by section" list and the
+   prototype-only control. A job replaces the page: a way back and a "where you are" line, the numbered steps as
+   pills, then one card holding the current step. Gold is reserved for Log and is not used here; the overdue Import
+   card is filled with the primary color instead. Phone: one column, buttons full width, the live sentence unpinned. */
+
+.sb {
+    gap: var(--space-5);
+}
+
+.lede {
+    max-width: 70ch;
+}
+
+/* ---------- Front: header and the saved note ---------- */
+
+.sb-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.sb-head h1 {
+    font-size: var(--font-size-h2);
+}
+
+.sb-head h1:focus {
+    outline: none;
+}
+
+.done-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-card);
+}
+
+.done-text {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.done-text .muted {
+    font-weight: var(--font-weight-normal);
+}
+
+.done-text ::deep .icon {
+    flex: none;
+    color: var(--color-primary);
+}
+
+/* ---------- Front: the jobs ---------- */
+
+.groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-6);
+}
+
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.group-wide {
+    grid-column: 1 / -1;
+}
+
+.group-h {
+    font-size: var(--font-size-h3);
+}
+
+.job-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.job {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    padding: var(--space-4) var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.job:hover {
+    border-color: var(--color-primary);
+}
+
+.job:hover .job-title {
+    text-decoration: underline;
+}
+
+.job-title {
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-primary);
+}
+
+.job-does {
+    color: var(--color-muted);
+}
+
+.job-state {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-2);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.job-state ::deep .icon {
+    flex: none;
+}
+
+.job-state.warn {
+    color: var(--state-overdue);
+}
+
+/* The Import card when the list is older than the reminder: filled, first, and saying "Due" in words. */
+.job-due {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.job-due .job-title,
+.job-due .job-does,
+.job-due .job-state,
+.job-due .job-state.warn {
+    color: var(--color-on-primary);
+}
+
+.job-due:hover {
+    border-color: var(--color-ink);
+}
+
+/* ---------- Front: all settings, by section ---------- */
+
+.by-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.section-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: var(--space-2);
+}
+
+.section-link {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.section-link:hover {
+    border-color: var(--color-primary);
+}
+
+.section-name {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+}
+
+.section-link:hover .section-name {
+    text-decoration: underline;
+}
+
+/* ---------- Front: prototype only ---------- */
+
+.prototype-only {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border: 2px dashed var(--color-muted);
+    border-radius: var(--radius-card);
+    background: var(--color-ground);
+}
+
+.proto-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.setting {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.setting-legend {
+    padding: 0;
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- A job: where you are, title and steps ---------- */
+
+.where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.where-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    color: var(--color-muted);
+}
+
+.where-line strong {
+    color: var(--color-ink);
+}
+
+.where-step {
+    padding-left: var(--space-2);
+    border-left: var(--border);
+}
+
+.job-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.job-h1 {
+    font-size: var(--font-size-h2);
+}
+
+.job-h1:focus {
+    outline: none;
+}
+
+.steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.step {
+    display: flex;
+}
+
+.step-link,
+.step-plain {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-1) var(--space-4) var(--space-1) var(--space-1);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--color-muted);
+}
+
+.step-link {
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.step-link:hover .step-name {
+    text-decoration: underline;
+}
+
+.step.now .step-plain {
+    border: 2px solid var(--color-primary);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+}
+
+.num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--space-6);
+    height: var(--space-6);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+.step.now .num {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.step.done .num {
+    background: var(--state-current-tint);
+    color: var(--state-current);
+}
+
+/* ---------- A job: the card holding the step ---------- */
+
+.job-body {
+    max-width: 1100px;
+    gap: var(--space-4);
+}
+
+.step-h {
+    font-size: var(--font-size-h3);
+}
+
+.step-h:focus {
+    outline: none;
+}
+
+.sub-h {
+    margin-top: var(--space-2);
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+/* What a choice does, in one sentence: always set off the same way. */
+.consequence {
+    padding-left: var(--space-3);
+    border-left: 3px solid var(--color-line);
+    color: var(--color-muted);
+}
+
+.flow-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+.push {
+    margin-left: auto;
+}
+
+.btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.or-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+.block {
+    display: block;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+
+/* ---------- Notes: needs attention, good news, warnings ---------- */
+
+.needs,
+.good {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.needs {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-row);
+    background: var(--state-overdue-tint);
+    color: var(--state-overdue);
+}
+
+.good {
+    color: var(--state-current);
+}
+
+.needs ::deep .icon,
+.good ::deep .icon,
+.effects ::deep .icon {
+    flex: none;
+    margin-top: var(--space-1);
+}
+
+.warn-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 2px solid var(--state-overdue);
+    border-radius: var(--radius-card);
+    background: var(--state-overdue-tint);
+}
+
+.warn-h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+    color: var(--state-overdue);
+}
+
+.warn-h ::deep .icon {
+    flex: none;
+}
+
+.warn-list {
+    margin: 0;
+    padding-left: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* ---------- Choosing a Rule ---------- */
+
+.choice-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+    gap: var(--space-2);
+}
+
+.choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    width: 100%;
+    height: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.choice:hover {
+    border-color: var(--color-primary);
+}
+
+.choice-title {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+}
+
+.choice:hover .choice-title {
+    text-decoration: underline;
+}
+
+/* ---------- Changing a Rule's parts ---------- */
+
+/* The sentence, pinned under the shell's sticky top bar while the parts below it are chosen. */
+.live {
+    position: sticky;
+    top: calc(var(--target-min) + var(--space-6) + var(--space-2));
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-ground);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-row);
+}
+
+.live-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+}
+
+.live-sentence {
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+/* A changed part: underlined, never by color alone. */
+.changed {
+    background: none;
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.2em;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+}
+
+.name-field input {
+    width: 100%;
+    max-width: 32rem;
+}
+
+.part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-4) 0 0;
+    border: none;
+    border-top: var(--border);
+}
+
+.part-h {
+    padding: 0;
+    margin-bottom: var(--space-2);
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.part-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+    gap: var(--space-4);
+}
+
+.inner {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.inner-h {
+    padding: 0;
+    margin: 0 0 var(--space-1);
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-bold);
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+}
+
+.check input {
+    flex: none;
+}
+
+.options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.options-wide {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+}
+
+.option {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-button);
+}
+
+.option input {
+    flex: none;
+}
+
+.option:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+.option-tall {
+    align-items: flex-start;
+    padding: var(--space-3) var(--space-4);
+}
+
+.option-tall input {
+    margin-top: var(--space-1);
+}
+
+.option-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.option-name {
+    font-weight: var(--font-weight-bold);
+}
+
+.option-text .small {
+    font-weight: var(--font-weight-normal);
+}
+
+/* ---------- What this changes ---------- */
+
+.compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.compare-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.compare-after {
+    border: 2px solid var(--color-primary);
+}
+
+.compare-h {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.compare-sentence {
+    font-weight: var(--font-weight-bold);
+}
+
+.change-list,
+.summary-list,
+.plain-words,
+.howto {
+    margin: 0;
+    padding-left: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.howto {
+    gap: var(--space-2);
+}
+
+.was {
+    color: var(--color-muted);
+}
+
+.effects,
+.name-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.effects:empty {
+    display: none;
+}
+
+.effects li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.all-names summary,
+.new-team summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+/* ---------- Stop a Rule ---------- */
+
+.radio-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.radio-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    cursor: pointer;
+}
+
+.radio-choice input {
+    flex: none;
+    margin-top: var(--space-1);
+}
+
+.radio-choice:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.review-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-4);
+    background: var(--color-ground);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+/* ---------- Import ---------- */
+
+.upload {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.upload ::deep input[type=file] {
+    min-height: var(--target-min);
+    max-width: 100%;
+    font-size: var(--font-size-body);
+}
+
+.reminder input {
+    width: 8rem;
+}
+
+.map-table,
+.history {
+    width: auto;
+    min-width: min(100%, 560px);
+}
+
+.map-table th,
+.map-table td,
+.history th,
+.history td {
+    vertical-align: middle;
+}
+
+.map-table tbody th {
+    font-weight: var(--font-weight-normal);
+}
+
+.map-table select {
+    min-width: 16rem;
+}
+
+.new-col th,
+.new-col td {
+    background: var(--color-ground);
+}
+
+.history .n {
+    text-align: right;
+}
+
+.review-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: var(--space-3);
+    align-items: start;
+}
+
+.review-h {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-body);
+}
+
+.count {
+    font-size: var(--font-size-h2);
+    line-height: var(--line-height-heading);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Forms and pickers shared by the one-screen jobs ---------- */
+
+.form-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.grow {
+    flex: 1 1 240px;
+}
+
+.grow input,
+.grow select {
+    width: 100%;
+}
+
+.picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.pick {
+    padding: var(--space-2) var(--space-4);
+}
+
+.pick-count {
+    font-weight: var(--font-weight-normal);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Logins and Roles ---------- */
+
+.logins th,
+.logins td {
+    vertical-align: middle;
+}
+
+.logins tbody th {
+    font-weight: var(--font-weight-bold);
+}
+
+.email {
+    overflow-wrap: anywhere;
+}
+
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.actions .btn {
+    padding: var(--space-2) var(--space-4);
+}
+
+.role-list,
+.people-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.role {
+    display: grid;
+    grid-template-columns: minmax(10rem, 1fr) minmax(0, 3fr) auto auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+}
+
+.role + .role,
+.person-row + .person-row {
+    border-top: var(--border);
+}
+
+.role-name,
+.person-name {
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- Teams ---------- */
+
+.team-edit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
+    border-top: var(--border);
+}
+
+.coord select {
+    min-width: 16rem;
+}
+
+.person-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    min-height: var(--target-min);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+}
+
+.person-row .btn {
+    padding: var(--space-2) var(--space-4);
+}
+
+.link-line {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+/* ---------- Lists ---------- */
+
+.edit-table th,
+.edit-table td {
+    vertical-align: middle;
+}
+
+.edit-table .word {
+    width: 100%;
+    min-width: 14rem;
+}
+
+.edit-table .actions {
+    white-space: nowrap;
+}
+
+.offered {
+    margin-right: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.retired td {
+    color: var(--color-muted);
+}
+
+.days {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.days input {
+    width: 6rem;
+}
+
+/* ---------- Mood ---------- */
+
+.anchors {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.anchor {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+    color: var(--color-ink);
+}
+
+.anchor ::deep svg {
+    flex: none;
+    margin-bottom: var(--space-1);
+}
+
+.anchor-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.anchor-field input {
+    width: 100%;
+}
+
+.face-preview {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.face-preview li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 5rem;
+    text-align: center;
+}
+
+/* ---------- Privacy ---------- */
+
+.notes-toggle {
+    font-weight: var(--font-weight-bold);
+}
+
+.privacy th,
+.privacy td {
+    vertical-align: middle;
+}
+
+.privacy thead th {
+    font-size: var(--font-size-small);
+}
+
+.privacy tbody th {
+    font-weight: var(--font-weight-normal);
+}
+
+.privacy .tick-col {
+    text-align: center;
+}
+
+.privacy thead ::deep .icon {
+    vertical-align: middle;
+}
+
+.privacy .off th,
+.privacy .off td {
+    color: var(--color-muted);
+}
+
+/* ---------- Laptop: the overdue Import card is twice as wide ---------- */
+
+@media (min-width: 900px) {
+    .job-due {
+        grid-column: span 2;
+    }
+}
+
+/* ---------- Narrow: one column of groups ---------- */
+
+@media (max-width: 899px) {
+    .groups {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 699px) {
+    .live {
+        position: static;
+    }
+
+    .compare {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .push {
+        margin-left: 0;
+    }
+
+    .flow-nav .btn,
+    .or-line .btn,
+    .form-row .btn {
+        flex: 1 1 auto;
+    }
+
+    .picks .pick {
+        flex: 1 1 auto;
+    }
+
+    .where-step {
+        padding-left: 0;
+        border-left: none;
+    }
+
+    .role {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .role-does {
+        grid-column: 1 / -1;
+    }
+
+    .person-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    }
+
+    .person-row .small {
+        grid-column: 1;
+    }
+
+    .person-row .btn {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+
+    .map-table select,
+    .coord select,
+    .edit-table .word {
+        min-width: 0;
+    }
+}

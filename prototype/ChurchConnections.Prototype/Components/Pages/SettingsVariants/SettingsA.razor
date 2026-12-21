@@ -1,0 +1,2355 @@
+@* Settings variant A, "A list down the side": the familiar settings layout, done carefully.
+   Large screen: a fixed list of the eight sections on the left, each with its name and a one-line summary of its
+   current state; the chosen section fills the right. One section at a time, nothing else on screen.
+   Phone: the list is the first screen; a section opens over it with a Back link. Sections are links
+   (?section=rules and so on), so the browser's Back button works too and Insights can deep-link.
+   The depth is in Rules: each Rule is listed as its sentence, grouped by Team; choosing one opens an editor where the
+   sentence itself is the form, with a live preview of whom it covers and who would be Uncovered.
+   Import is second: the four steps as a sequence, the remembered column mapping, the preview with names, the history.
+   Nothing persists: every edit lives in this component's fields. *@
+@inject PrototypeSettings Prefs
+@inject NavigationManager Nav
+
+<div class="page sa @(chosen is null ? "" : "has-section")">
+    <div class="sa-layout">
+        <div class="sa-side">
+            <div class="sa-title">
+                <h1 class="sa-h1">Settings</h1>
+                <p class="small muted">For the Admin. Used rarely; changes here affect every Team.</p>
+            </div>
+            <nav class="sa-nav" aria-label="Settings sections">
+                <ul class="sa-list">
+                    @foreach (var (key, label) in Sections)
+                    {
+                        var sum = Summary(key);
+                        <li>
+                            <a class="sa-item" href="@SectionHref(key)" aria-current="@(Current == key ? "page" : null)">
+                                <span class="sa-text">
+                                    <span class="sa-name">@label</span>
+                                    <span class="sa-sum">
+                                        @if (sum.Warn)
+                                        {
+                                            <Icon Name="warning" Size="18" />
+                                        }
+                                        <span>@sum.Text</span>
+                                    </span>
+                                </span>
+                                <span class="sa-chev"><Icon Name="forward" Size="20" /></span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+                <a class="sa-item sa-proto" href="@SectionHref(ProtoKey)" aria-current="@(Current == ProtoKey ? "page" : null)">
+                    <span class="sa-text">
+                        <span class="sa-name">Prototype only</span>
+                        <span class="sa-sum"><span>Not part of the app. @Summary(ProtoKey).Text</span></span>
+                    </span>
+                    <span class="sa-chev"><Icon Name="forward" Size="20" /></span>
+                </a>
+            </nav>
+        </div>
+
+        <div class="sa-pane">
+            <a class="sa-back" href="@SectionHref(null)"><Icon Name="back" Size="20" /><span>All settings</span></a>
+
+            @if (note is not null && noteFor == Current)
+            {
+                <div class="note" role="status">
+                    <span class="note-text"><Icon Name="check" /><span>@note</span></span>
+                    <button type="button" class="btn btn-quiet" @onclick="() => note = null"><Icon Name="close" /> Close</button>
+                </div>
+            }
+
+            @switch (Current)
+            {
+                case "teams":
+                    @TeamsSection()
+                    break;
+                case "lists":
+                    @ListsSection()
+                    break;
+                case "mood":
+                    @MoodSection()
+                    break;
+                case "timeline":
+                    @TimelineSection()
+                    break;
+                case "privacy":
+                    @PrivacySection()
+                    break;
+                case "logins":
+                    @LoginsSection()
+                    break;
+                case "import":
+                    @ImportSection()
+                    break;
+                case ProtoKey:
+                    @PrototypeSection()
+                    break;
+                default:
+                    @RulesSection()
+                    break;
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    // ---------- Sections and navigation ----------
+
+    private static readonly (string Key, string Label)[] Sections =
+    [
+        ("rules", "Rules"),
+        ("teams", "Teams"),
+        ("lists", "Lists"),
+        ("mood", "Mood"),
+        ("timeline", "Timeline length"),
+        ("privacy", "Privacy"),
+        ("logins", "Logins and Roles"),
+        ("import", "Import"),
+    ];
+
+    private const string ProtoKey = "prototype";
+
+    [SupplyParameterFromQuery(Name = "section")] public string? SectionKey { get; set; }
+
+    // Optional: open one Rule's editor straight away, for a link such as /settings?section=rules&rule=2.
+    [SupplyParameterFromQuery(Name = "rule")] public int? RuleQuery { get; set; }
+
+    // The section chosen in the address; null when none is (a phone then shows the list; a large screen shows Rules).
+    private string? chosen;
+    private bool started;
+    private bool focusSection;
+    private ElementReference sectionHeading;
+
+    // One confirmation at a time, shown at the top of the section it belongs to.
+    private string? note;
+    private string? noteFor;
+
+    private string Current => chosen ?? "rules";
+
+    private static string? Known(string? key)
+    {
+        var k = key?.Trim().ToLowerInvariant();
+        return k is not null && (k == ProtoKey || Sections.Any(s => s.Key == k)) ? k : null;
+    }
+
+    protected override void OnParametersSet()
+    {
+        var next = Known(SectionKey);
+        if (!started)
+        {
+            started = true;
+            if (RuleQuery is { } id && rules.FirstOrDefault(x => x.Id == id) is { } found)
+            {
+                editing = found.Copy();
+                next ??= "rules";
+            }
+            chosen = next;
+            return;
+        }
+        if (next == chosen) return;
+        chosen = next;
+        note = null;
+        focusSection = next is not null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusTeamName)
+        {
+            focusTeamName = false;
+            try
+            {
+                await teamNameInput.FocusAsync();
+            }
+            catch (Exception)
+            {
+            }
+            return;
+        }
+        if (!focusSection) return;
+        focusSection = false;
+        try
+        {
+            await sectionHeading.FocusAsync();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    // The same address with another section (or none), keeping any other query values such as the variant.
+    private string SectionHref(string? key) =>
+        Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["section"] = key, ["rule"] = null });
+
+    private void Say(string text)
+    {
+        note = text;
+        noteFor = Current;
+    }
+
+    private (string Text, bool Warn) Summary(string key)
+    {
+        switch (key)
+        {
+            case "rules":
+                var unc = UncoveredWith(rules).Count;
+                var teamCount = rules.Select(r => r.TeamKey).Distinct().Count();
+                var text = $"{Plural(rules.Count, "Rule", "Rules")} across {Plural(teamCount, "Team", "Teams")}";
+                return unc > 0 ? ($"{text}; {unc} Uncovered", true) : (text, false);
+            case "teams":
+                return ($"{Plural(teams.Count, "Team", "Teams")}, {Plural(teams.SelectMany(t => t.CaregiverIds).Distinct().Count(), "Caregiver", "Caregivers")}", false);
+            case "lists":
+                return ($"{Plural(kinds.Count, "Kind", "Kinds")}, {Plural(reasons.Count, "Reason", "Reasons")}, {Plural(circs.Count, "Circumstance", "Circumstances")}, {Plural(statuses.Count, "Membership status", "Membership statuses")}", false);
+            case "mood":
+                var offered = kinds.Where(moodKinds.Contains).ToList();
+                return offered.Count == 0 ? ("Offered on no Kind", true) : ($"Offered on {JoinAnd(offered)}", false);
+            case "timeline":
+                return ($"{Prefs.TimelineMonths} months", false);
+            case "privacy":
+                var noPrint = fields.Count(f => !f.Prints);
+                return ($"Notes {(notesOn ? "on" : "off")}; {Plural(noPrint, "field", "fields")} never {(noPrint == 1 ? "prints" : "print")}", false);
+            case "logins":
+                return ($"{Plural(logins.Count, "Login", "Logins")}, {Plural(roles.Count, "Role", "Roles")}", false);
+            case "import":
+                var days = DaysSinceImport;
+                var last = days == 0 ? "Last one today" : $"Last one {DaysAgo(days)}";
+                return days > reminderDays ? ($"{last}, past the {reminderDays}-day reminder", true) : (last, false);
+            case ProtoKey:
+                return (Prefs.StressRows == 0 ? "Care lists not padded." : $"Care lists padded to {Prefs.StressRows} rows.", false);
+            default:
+                return ("", false);
+        }
+    }
+
+    // ---------- Small words ----------
+
+    private static string Plural(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
+
+    private static string JoinWith(IReadOnlyList<string> xs, string word) => xs.Count switch
+    {
+        0 => "",
+        1 => xs[0],
+        2 => $"{xs[0]} {word} {xs[1]}",
+        _ => string.Join(", ", xs.Take(xs.Count - 1)) + $" {word} " + xs[^1],
+    };
+
+    private static string JoinOr(IReadOnlyList<string> xs) => JoinWith(xs, "or");
+
+    private static string JoinAnd(IReadOnlyList<string> xs) => JoinWith(xs, "and");
+
+    private static string Article(string word) => word.Length > 0 && "aeiouAEIOU".Contains(word[0]) ? "an" : "a";
+
+    private static string DaysAgo(int days) => days == 0 ? "today" : days == 1 ? "1 day ago" : $"{days} days ago";
+
+    private static string Name(int personId) => PrototypeData.PersonById(personId).FullName;
+
+    private static void Toggle(HashSet<string> set, string value)
+    {
+        if (!set.Remove(value)) set.Add(value);
+    }
+
+    // ======================================================================================================
+    // Rules
+    // ======================================================================================================
+
+    /// <summary>A Rule as the Admin edits it: every part of its sentence, held in memory.</summary>
+    private sealed class RuleDraft
+    {
+        public int Id { get; set; }
+        public string TeamKey { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Unit { get; set; } = "Person";
+        public HashSet<string> Statuses { get; set; } = new();
+        public HashSet<string> Circumstances { get; set; } = new();
+        public HashSet<string> Kinds { get; set; } = new();
+        public HashSet<string> Reasons { get; set; } = new();
+        public string Continuity { get; set; } = "Any";
+        public int IntervalDays { get; set; } = 30;
+
+        public RuleDraft Copy() => new()
+        {
+            Id = Id,
+            TeamKey = TeamKey,
+            Name = Name,
+            Unit = Unit,
+            Statuses = new HashSet<string>(Statuses),
+            Circumstances = new HashSet<string>(Circumstances),
+            Kinds = new HashSet<string>(Kinds),
+            Reasons = new HashSet<string>(Reasons),
+            Continuity = Continuity,
+            IntervalDays = IntervalDays,
+        };
+    }
+
+    /// <summary>Whom a Rule covers: the count in its Unit, their names, and every Person inside.</summary>
+    private sealed record Cover(int Count, List<string> Names, HashSet<int> PersonIds);
+
+    private static readonly (string Value, string Text)[] Continuities =
+    [
+        ("Same Caregiver", "the same Caregiver"),
+        ("Small set", "a small set of Caregivers"),
+        ("Rotate", "someone different each time"),
+        ("Any", "anyone"),
+    ];
+
+    private static readonly (int Days, string Text)[] Intervals =
+    [
+        (7, "every week"),
+        (14, "every two weeks"),
+        (30, "every month"),
+        (61, "every two months"),
+        (91, "every three months"),
+        (182, "every six months"),
+        (365, "every year"),
+    ];
+
+    private static IEnumerable<string> Split(string s, string separator) =>
+        s.Split(separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static RuleDraft FromRule(Rule r) => new()
+    {
+        Id = r.Id,
+        TeamKey = r.TeamKey,
+        Name = r.ShortName,
+        Unit = r.Unit,
+        Statuses = new HashSet<string>(Split(r.Covers, ",")),
+        Circumstances = r.Circumstance is null ? new HashSet<string>() : new HashSet<string>(Split(r.Circumstance, ",")),
+        Kinds = new HashSet<string>(Split(r.Kind, " or ")),
+        Reasons = new HashSet<string>(Split(r.Reason, ",")),
+        Continuity = r.Continuity,
+        IntervalDays = r.IntervalDays,
+    };
+
+    private List<RuleDraft> rules = PrototypeData.Rules.Select(FromRule).ToList();
+    private readonly List<RuleDraft> retired = [];
+    private int nextRuleId = PrototypeData.Rules.Max(r => r.Id) + 1;
+
+    private RuleDraft? editing;
+    private string? openPart;
+    private bool confirmRetire;
+    private bool showAllCovered;
+
+    // ---------- The sentence, in words ----------
+
+    private static string CircPhrase(string name) => name switch
+    {
+        "New baby" => "has a new baby",
+        _ => "is " + name.ToLowerInvariant(),
+    };
+
+    private string WhoText(RuleDraft d)
+    {
+        var chosenStatuses = statuses.Where(s => d.Statuses.Contains(s.Name)).Select(s => s.Name.ToLowerInvariant()).ToList();
+        var text = chosenStatuses.Count == 0 ? $"(no Membership status) {d.Unit}" : $"{JoinOr(chosenStatuses)} {d.Unit}";
+        var phrases = circs.Where(c => d.Circumstances.Contains(c.Name)).Select(c => CircPhrase(c.Name)).ToList();
+        if (phrases.Count == 0) return text;
+        var body = phrases.All(p => p.StartsWith("is ", StringComparison.Ordinal))
+            ? "is " + JoinOr(phrases.Select(p => p[3..]).ToList())
+            : JoinOr(phrases);
+        return d.Unit == "Household" ? $"{text} with someone who {body}" : $"{text} who {body}";
+    }
+
+    private string KindText(RuleDraft d)
+    {
+        var k = kinds.Where(d.Kinds.Contains).ToList();
+        return k.Count == 0 ? "(no Kind)" : $"{Article(k[0])} {JoinOr(k)}";
+    }
+
+    private string ReasonText(RuleDraft d)
+    {
+        var r = reasons.Where(x => d.Reasons.Contains(x.Name)).Select(x => x.Name).ToList();
+        return r.Count == 0 ? "(no Reason)" : JoinOr(r);
+    }
+
+    private static string ContinuityText(RuleDraft d) => Continuities.FirstOrDefault(c => c.Value == d.Continuity).Text ?? "anyone";
+
+    private static string IntervalText(RuleDraft d) => Intervals.FirstOrDefault(i => i.Days == d.IntervalDays).Text ?? $"every {d.IntervalDays} days";
+
+    private string TeamName(string key) => teams.FirstOrDefault(t => t.Key == key)?.Name ?? "no Team";
+
+    private string Sentence(RuleDraft d) =>
+        $"Every {WhoText(d)} should receive {KindText(d)} from {ContinuityText(d)} in {TeamName(d.TeamKey)} {IntervalText(d)}.";
+
+    // ---------- Coverage, worked out from Membership status and Circumstance ----------
+
+    private static IEnumerable<Person> Matching(RuleDraft d) => PrototypeData.People.Where(p =>
+        d.Statuses.Contains(p.Membership)
+        && (d.Circumstances.Count == 0 || PrototypeData.Circumstances.Any(c => c.PersonId == p.Id && d.Circumstances.Contains(c.Name))));
+
+    private static Cover Coverage(RuleDraft d)
+    {
+        var people = Matching(d).ToList();
+        if (d.Unit == "Household")
+        {
+            var households = people.Select(p => p.HouseholdId).Distinct().Select(PrototypeData.HouseholdById).OrderBy(h => h.Name).ToList();
+            var inside = PrototypeData.People.Where(p => households.Any(h => h.Id == p.HouseholdId)).Select(p => p.Id).ToHashSet();
+            return new Cover(households.Count, households.Select(h => $"the {h.Name} household").ToList(), inside);
+        }
+        var ordered = people.OrderBy(p => p.LastName).ThenBy(p => p.FirstName).ToList();
+        return new Cover(ordered.Count, ordered.Select(p => p.FullName).ToList(), ordered.Select(p => p.Id).ToHashSet());
+    }
+
+    private static string CoverText(RuleDraft d)
+    {
+        var n = Coverage(d).Count;
+        return d.Unit == "Household" ? Plural(n, "Household", "Households") : Plural(n, "Person", "Persons");
+    }
+
+    private HashSet<string> ActiveNames => statuses.Where(s => s.Flag).Select(s => s.Name).ToHashSet();
+
+    // Persons with an active Membership status whom none of these Rules covers.
+    private List<Person> UncoveredWith(IEnumerable<RuleDraft> set)
+    {
+        var covered = new HashSet<int>();
+        foreach (var r in set) covered.UnionWith(Coverage(r).PersonIds);
+        var active = ActiveNames;
+        return PrototypeData.People
+            .Where(p => active.Contains(p.Membership) && !covered.Contains(p.Id))
+            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
+            .ToList();
+    }
+
+    private static List<Person> Minus(List<Person> a, List<Person> b) => a.Where(p => b.All(x => x.Id != p.Id)).ToList();
+
+    private static List<string> Names(List<Person> people) => people.Select(p => p.FullName).ToList();
+
+    private static List<string> Problems(RuleDraft d)
+    {
+        var list = new List<string>();
+        if (string.IsNullOrWhiteSpace(d.Name)) list.Add("Give the Rule a short name.");
+        if (d.Statuses.Count == 0) list.Add("Choose at least one Membership status, under “who this Rule covers”.");
+        if (d.Kinds.Count == 0) list.Add("Choose at least one Kind.");
+        if (d.Reasons.Count == 0) list.Add("Choose at least one Reason.");
+        return list;
+    }
+
+    // ---------- Rule actions ----------
+
+    private void StartEdit(RuleDraft r)
+    {
+        editing = r.Copy();
+        openPart = null;
+        confirmRetire = false;
+        showAllCovered = false;
+        note = null;
+        focusSection = true;
+    }
+
+    private void AddRule()
+    {
+        editing = new RuleDraft
+        {
+            Id = nextRuleId++,
+            TeamKey = teams[0].Key,
+            Name = "",
+            Unit = "Person",
+            Statuses = new HashSet<string> { "Member", "Regular attender" },
+            Kinds = new HashSet<string> { kinds.FirstOrDefault() ?? "Visit" },
+            Reasons = new HashSet<string> { reasons.FirstOrDefault()?.Name ?? "" },
+            Continuity = "Any",
+            IntervalDays = 30,
+        };
+        editing.Reasons.Remove("");
+        openPart = null;
+        confirmRetire = false;
+        showAllCovered = false;
+        note = null;
+        focusSection = true;
+    }
+
+    private void CloseEditor()
+    {
+        editing = null;
+        openPart = null;
+        confirmRetire = false;
+        showAllCovered = false;
+        focusSection = true;
+    }
+
+    private void SaveRule()
+    {
+        if (editing is not { } d || Problems(d).Count > 0) return;
+        d.Name = d.Name.Trim();
+        var i = rules.FindIndex(r => r.Id == d.Id);
+        if (i >= 0) rules[i] = d;
+        else rules.Add(d);
+        Say($"Saved “{d.Name}”. (Prototype: nothing is stored.)");
+        CloseEditor();
+    }
+
+    private void RetireRule()
+    {
+        if (editing is not { } d || rules.FirstOrDefault(r => r.Id == d.Id) is not { } saved) return;
+        rules.Remove(saved);
+        retired.Add(saved);
+        Say($"Retired “{saved.Name}”. Connections already logged stay on every Timeline.");
+        CloseEditor();
+    }
+
+    private void BringBack(RuleDraft r)
+    {
+        retired.Remove(r);
+        rules.Add(r);
+        Say($"“{r.Name}” is back in use.");
+    }
+
+    private void TogglePart(string part)
+    {
+        openPart = openPart == part ? null : part;
+        confirmRetire = false;
+    }
+
+    private void PartKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") openPart = null;
+    }
+
+    private RenderFragment RulesSection() => __builder =>
+    {
+        if (editing is { } d)
+        {
+            @RuleEditor(d)
+            return;
+        }
+
+        var uncovered = UncoveredWith(rules);
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-head">
+                <div class="sec-title">
+                    <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Rules</h2>
+                    <p class="muted">Each Rule is one sentence: the care the church intends. Choose a Rule to change it.</p>
+                </div>
+                <button type="button" class="btn btn-primary" @onclick="AddRule"><Icon Name="plus" /> Add a Rule</button>
+            </div>
+
+            @if (uncovered.Count > 0)
+            {
+                <div class="warn">
+                    <Icon Name="warning" />
+                    <p>
+                        <strong>@Plural(uncovered.Count, "Person is", "Persons are") Uncovered.</strong>
+                        No Rule covers @JoinAnd(Names(uncovered)).
+                    </p>
+                </div>
+            }
+
+            @foreach (var t in teams)
+            {
+                var teamRules = rules.Where(r => r.TeamKey == t.Key).ToList();
+                <section class="team-rules" aria-labelledby="@($"sa-tr-{t.Key}")">
+                    <h3 id="@($"sa-tr-{t.Key}")" class="group-h">@t.Name <span class="count">@Plural(teamRules.Count, "Rule", "Rules")</span></h3>
+                    @if (teamRules.Count == 0)
+                    {
+                        <p class="muted">No Rules for this Team yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="rule-list">
+                            @foreach (var r in teamRules)
+                            {
+                                var rule = r;
+                                <li>
+                                    <button type="button" class="rule-row" @onclick="() => StartEdit(rule)">
+                                        <span class="rule-name">@rule.Name</span>
+                                        <span class="rule-sentence">@Sentence(rule)</span>
+                                        <span class="rule-meta">Covers @CoverText(rule) <span class="rule-change">Change <Icon Name="forward" Size="18" /></span></span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            }
+
+            @if (retired.Count > 0)
+            {
+                <section class="team-rules" aria-labelledby="sa-retired-h">
+                    <h3 id="sa-retired-h" class="group-h">Retired Rules <span class="count">@retired.Count</span></h3>
+                    <ul class="plain-list">
+                        @foreach (var r in retired)
+                        {
+                            var rule = r;
+                            <li class="retired-row">
+                                <span><strong>@rule.Name</strong> <span class="muted">@Sentence(rule)</span></span>
+                                <button type="button" class="btn btn-quiet" @onclick="() => BringBack(rule)">Bring it back</button>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </section>
+    };
+
+    private RenderFragment RuleEditor(RuleDraft d) => __builder =>
+    {
+        var saved = rules.FirstOrDefault(r => r.Id == d.Id);
+        var cov = Coverage(d);
+        var before = UncoveredWith(rules);
+        var after = UncoveredWith(rules.Where(r => r.Id != d.Id).Append(d));
+        var lost = Minus(after, before);
+        var gained = Minus(before, after);
+        var problems = Problems(d);
+        var shownNames = showAllCovered ? cov.Names : cov.Names.Take(6).ToList();
+        var more = cov.Names.Count - shownNames.Count;
+        var savedText = saved is null ? null : CoverText(saved);
+        var nowText = CoverText(d);
+
+        <section class="sec editor" aria-labelledby="sa-sec-h">
+            <button type="button" class="btn btn-quiet back-btn" @onclick="CloseEditor"><Icon Name="back" /> All Rules</button>
+
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">@(saved is null ? "A new Rule" : $"Change “{saved.Name}”")</h2>
+                <p class="muted">The Rule is the sentence below. Choose any underlined part to rewrite it.</p>
+            </div>
+
+            <label class="field name-field">
+                <span class="field-label">Short name</span>
+                <input type="text" autocomplete="off" placeholder="For example: Monthly home bound visit" @bind="d.Name" @bind:event="oninput" />
+            </label>
+
+            <div class="sentence-card">
+                <div class="sentence-form" role="group" aria-label="The Rule, as a sentence">
+                    <span>Every</span>
+                    <button type="button" class="slot" aria-expanded="@(openPart == "who" ? "true" : "false")" aria-controls="sa-part" @onclick="@(() => TogglePart("who"))">
+                        <span class="visually-hidden">Who this Rule covers: </span>@WhoText(d)
+                    </button>
+                    <span>should receive</span>
+                    <button type="button" class="slot" aria-expanded="@(openPart == "kind" ? "true" : "false")" aria-controls="sa-part" @onclick="@(() => TogglePart("kind"))">
+                        <span class="visually-hidden">Kind: </span>@KindText(d)
+                    </button>
+                    <span>from</span>
+                    <span class="slot-sel">
+                        <label class="visually-hidden" for="sa-cont">Continuity: who should go</label>
+                        <select id="sa-cont" @bind="d.Continuity">
+                            @foreach (var (value, text) in Continuities)
+                            {
+                                <option value="@value">@text</option>
+                            }
+                        </select>
+                        <Icon Name="forward" Size="20" />
+                    </span>
+                    <span>in</span>
+                    <span class="slot-sel">
+                        <label class="visually-hidden" for="sa-team">Team</label>
+                        <select id="sa-team" @bind="d.TeamKey">
+                            @foreach (var t in teams)
+                            {
+                                <option value="@t.Key">@t.Name</option>
+                            }
+                        </select>
+                        <Icon Name="forward" Size="20" />
+                    </span>
+                    <span class="slot-end">
+                        <span class="slot-sel">
+                            <label class="visually-hidden" for="sa-interval">Interval: how often</label>
+                            <select id="sa-interval" @bind="d.IntervalDays">
+                                @foreach (var (days, text) in Intervals)
+                                {
+                                    <option value="@days">@text</option>
+                                }
+                            </select>
+                            <Icon Name="forward" Size="20" />
+                        </span><span>.</span>
+                    </span>
+                </div>
+                <div class="sentence-form sentence-2" role="group" aria-label="Which Connections count">
+                    <span>It counts Connections whose Reason is</span>
+                    <span class="slot-end">
+                        <button type="button" class="slot" aria-expanded="@(openPart == "reason" ? "true" : "false")" aria-controls="sa-part" @onclick="@(() => TogglePart("reason"))">
+                            <span class="visually-hidden">Reasons: </span>@ReasonText(d)
+                        </button><span>.</span>
+                    </span>
+                </div>
+            </div>
+
+            @if (openPart is not null)
+            {
+                <div id="sa-part" class="part" role="group" aria-labelledby="sa-part-h" @onkeydown="PartKey">
+                    @switch (openPart)
+                    {
+                        case "who":
+                            <h3 id="sa-part-h" class="part-h">Who this Rule covers</h3>
+                            <fieldset class="choices">
+                                <legend>Each one is a</legend>
+                                <div class="checks">
+                                    @foreach (var unit in new[] { "Person", "Household" })
+                                    {
+                                        var u = unit;
+                                        <label class="check"><input type="radio" name="sa-unit" checked="@(d.Unit == u)" @onchange="@(() => d.Unit = u)" /><span>@u</span></label>
+                                    }
+                                </div>
+                                <p class="small muted">A Household Rule is met by a Connection with anyone in the Household.</p>
+                            </fieldset>
+                            <fieldset class="choices">
+                                <legend>With the Membership status</legend>
+                                <div class="checks">
+                                    @foreach (var s in statuses)
+                                    {
+                                        var name = s.Name;
+                                        <label class="check"><input type="checkbox" checked="@d.Statuses.Contains(name)" @onchange="@(() => Toggle(d.Statuses, name))" /><span>@name</span></label>
+                                    }
+                                </div>
+                            </fieldset>
+                            <fieldset class="choices">
+                                <legend>And the Circumstance</legend>
+                                <div class="checks">
+                                    @foreach (var c in circs)
+                                    {
+                                        var name = c.Name;
+                                        <label class="check">
+                                            <input type="checkbox" checked="@d.Circumstances.Contains(name)" @onchange="@(() => Toggle(d.Circumstances, name))" />
+                                            <span>@name</span>
+                                            @if (c.Sensitive)
+                                            {
+                                                <span class="chip chip-line">Sensitive</span>
+                                            }
+                                        </label>
+                                    }
+                                </div>
+                                <p class="small muted">Tick none to cover everyone with those Membership statuses. Tick several to cover anyone with any of them.</p>
+                            </fieldset>
+                            break;
+                        case "kind":
+                            <h3 id="sa-part-h" class="part-h">Which Kind of Connection</h3>
+                            <fieldset class="choices">
+                                <legend>Any of these counts</legend>
+                                <div class="checks">
+                                    @foreach (var k in kinds)
+                                    {
+                                        var kind = k;
+                                        <label class="check"><input type="checkbox" checked="@d.Kinds.Contains(kind)" @onchange="@(() => Toggle(d.Kinds, kind))" /><span>@kind</span></label>
+                                    }
+                                </div>
+                            </fieldset>
+                            break;
+                        default:
+                            <h3 id="sa-part-h" class="part-h">Which Reasons count</h3>
+                            <fieldset class="choices">
+                                <legend>A Connection counts toward this Rule when its Reason is</legend>
+                                <div class="checks">
+                                    @foreach (var r in reasons)
+                                    {
+                                        var reason = r.Name;
+                                        <label class="check">
+                                            <input type="checkbox" checked="@d.Reasons.Contains(reason)" @onchange="@(() => Toggle(d.Reasons, reason))" />
+                                            <span>@reason</span>
+                                            @if (r.Flag)
+                                            {
+                                                <span class="chip chip-line">Sensitive</span>
+                                            }
+                                        </label>
+                                    }
+                                </div>
+                            </fieldset>
+                            break;
+                    }
+                    <div>
+                        <button type="button" class="btn btn-primary" @onclick="() => openPart = null"><Icon Name="check" /> Done</button>
+                    </div>
+                </div>
+            }
+
+            <section class="preview" aria-labelledby="sa-prev-h">
+                <h3 id="sa-prev-h" class="part-h">Who this Rule would cover</h3>
+                <p class="cover-count" role="status">
+                    <strong>@nowText</strong>
+                    @if (d.Unit == "Household" && cov.Count > 0)
+                    {
+                        <span class="muted"> (@Plural(cov.PersonIds.Count, "Person", "Persons") in them)</span>
+                    }
+                    @if (savedText is not null && savedText != nowText)
+                    {
+                        <span class="muted"> · saved Rule: @savedText</span>
+                    }
+                </p>
+                @if (cov.Count > 0)
+                {
+                    <p>
+                        @(char.ToUpperInvariant(JoinAnd(shownNames)[0]) + JoinAnd(shownNames)[1..])@(more > 0 ? $", and {more} more" : "").
+                        @if (cov.Names.Count > 6)
+                        {
+                            <button type="button" class="link-btn" @onclick="() => showAllCovered = !showAllCovered">@(showAllCovered ? "Show fewer" : $"See all {cov.Names.Count}")</button>
+                        }
+                    </p>
+                }
+                else
+                {
+                    <div class="warn">
+                        <Icon Name="warning" />
+                        <p><strong>As written, this Rule covers nobody.</strong> Check the Membership statuses and Circumstances.</p>
+                    </div>
+                }
+
+                @if (lost.Count > 0)
+                {
+                    <div class="warn">
+                        <Icon Name="warning" />
+                        <p><strong>Careful: saving this would leave @Plural(lost.Count, "Person", "Persons") Uncovered.</strong> No other Rule covers @JoinAnd(Names(lost)).</p>
+                    </div>
+                }
+                @if (gained.Count > 0)
+                {
+                    <div class="good">
+                        <Icon Name="check" />
+                        <p>This would cover @Plural(gained.Count, "Person who is", "Persons who are") Uncovered now: @JoinAnd(Names(gained)).</p>
+                    </div>
+                }
+                <p class="small muted">
+                    @(after.Count == 0
+                        ? "Across all Rules, no one would be Uncovered."
+                        : $"Across all Rules, {Plural(after.Count, "Person", "Persons")} would be Uncovered: {JoinAnd(Names(after))}.")
+                    Worked out from today's Membership statuses and Circumstances.
+                </p>
+            </section>
+
+            @if (problems.Count > 0)
+            {
+                <div class="hint">
+                    <p><strong>Before you can save:</strong></p>
+                    <ul>
+                        @foreach (var p in problems)
+                        {
+                            <li>@p</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            @if (saved is not null && confirmRetire)
+            {
+                var retireLost = Minus(UncoveredWith(rules.Where(r => r.Id != saved.Id)), before);
+                <div class="confirm" role="group" aria-labelledby="sa-retire-h">
+                    <h3 id="sa-retire-h" class="part-h">Retire “@saved.Name”?</h3>
+                    <p>It stops putting anyone on the @TeamName(saved.TeamKey) Care list. Connections already logged stay on every Timeline, and you can bring the Rule back later.</p>
+                    @if (retireLost.Count > 0)
+                    {
+                        <div class="warn">
+                            <Icon Name="warning" />
+                            <p><strong>@Plural(retireLost.Count, "Person", "Persons") would become Uncovered:</strong> @JoinAnd(Names(retireLost)).</p>
+                        </div>
+                    }
+                    <div class="actions">
+                        <button type="button" class="btn btn-primary" @onclick="RetireRule">Yes, retire it</button>
+                        <button type="button" class="btn btn-quiet" @onclick="() => confirmRetire = false">No, keep it</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="actions">
+                    <button type="button" class="btn btn-primary" disabled="@(problems.Count > 0)" @onclick="SaveRule"><Icon Name="check" /> Save</button>
+                    <button type="button" class="btn btn-quiet" @onclick="CloseEditor">Cancel</button>
+                    @if (saved is not null)
+                    {
+                        <button type="button" class="btn btn-quiet push" @onclick="() => { confirmRetire = true; openPart = null; }">Retire this Rule</button>
+                    }
+                </div>
+            }
+        </section>
+    };
+
+    // ======================================================================================================
+    // Teams
+    // ======================================================================================================
+
+    /// <summary>A Team as the Admin edits it. <see cref="Pick"/> is the Person chosen in its "Add a Caregiver" box.</summary>
+    private sealed class TeamDraft
+    {
+        public string Key { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Type { get; set; } = CommitteeType;
+        public int CoordinatorId { get; set; }
+        public List<int> CaregiverIds { get; set; } = [];
+        public int Pick { get; set; }
+
+        public TeamDraft Copy() => new() { Key = Key, Name = Name, Type = Type, CoordinatorId = CoordinatorId, CaregiverIds = CaregiverIds.ToList() };
+    }
+
+    // The two Team types. A committee decides who goes each time (the Care list); in a standing Team each Caregiver
+    // keeps their own Households (My visits).
+    private const string CommitteeType = "Committee";
+    private const string StandingType = "Standing";
+
+    private static readonly (string Key, string Label, string Meaning)[] TeamTypes =
+    [
+        (CommitteeType, "Committee", "The Team decides who goes each time. It plans from the Care list."),
+        (StandingType, "Standing", "Each Caregiver keeps their own Households. Each works from My visits."),
+    ];
+
+    private static string TypeLabel(string type) => TeamTypes.First(t => t.Key == type).Label;
+    private static string TypeMeaning(string type) => TeamTypes.First(t => t.Key == type).Meaning;
+
+    private List<TeamDraft> teams = PrototypeData.Teams
+        .Select(t => new TeamDraft
+        {
+            Key = t.Key,
+            Name = t.Name,
+            Type = PrototypeData.IsStandingTeam(t) ? StandingType : CommitteeType,
+            CoordinatorId = t.CoordinatorId,
+            CaregiverIds = t.CaregiverIds.ToList(),
+        })
+        .ToList();
+
+    // The Team being edited: a copy, so Cancel leaves the Team as it was. A new Team has a blank Key until saved.
+    private TeamDraft? teamEdit;
+    private bool teamIsNew;
+    private string? teamError;
+    private ElementReference teamNameInput;
+    private bool focusTeamName;
+
+    private IEnumerable<Person> Candidates(TeamDraft t)
+    {
+        var active = ActiveNames;
+        return PrototypeData.People
+            .Where(p => p.Age >= 16 && active.Contains(p.Membership) && !t.CaregiverIds.Contains(p.Id))
+            .OrderBy(p => p.LastName).ThenBy(p => p.FirstName);
+    }
+
+    private void AddCaregiver(TeamDraft t)
+    {
+        if (t.Pick == 0 || t.CaregiverIds.Contains(t.Pick)) return;
+        t.CaregiverIds.Add(t.Pick);
+        if (t.CoordinatorId == 0) t.CoordinatorId = t.Pick;
+        t.Pick = 0;
+    }
+
+    private void RemoveCaregiver(TeamDraft t, int id)
+    {
+        if (id == t.CoordinatorId) return;
+        t.CaregiverIds.Remove(id);
+    }
+
+    private void EditTeam(TeamDraft t)
+    {
+        teamEdit = t.Copy();
+        teamIsNew = false;
+        teamError = null;
+        focusTeamName = true;
+    }
+
+    private void NewTeam()
+    {
+        teamEdit = new TeamDraft();
+        teamIsNew = true;
+        teamError = null;
+        focusTeamName = true;
+    }
+
+    private void CancelTeam()
+    {
+        teamEdit = null;
+        teamError = null;
+    }
+
+    private void SaveTeam()
+    {
+        if (teamEdit is null) return;
+        var d = teamEdit;
+        var name = d.Name.Trim();
+        if (name.Length == 0)
+        {
+            teamError = "Type a name for the Team.";
+            return;
+        }
+        if (teams.Any(t => t.Key != d.Key && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            teamError = $"There is already a Team called “{name}”.";
+            return;
+        }
+        d.Name = name;
+        d.Pick = 0;
+        if (teamIsNew)
+        {
+            var key = new string(name.ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray()).Trim('-');
+            while (key.Length == 0 || teams.Any(t => t.Key == key)) key += "-team";
+            d.Key = key;
+            teams.Add(d);
+            Say($"{name} added. Give it a Rule next.");
+        }
+        else
+        {
+            teams[teams.FindIndex(t => t.Key == d.Key)] = d;
+            Say($"{name} saved. (Prototype: nothing is stored.)");
+        }
+        teamEdit = null;
+        teamError = null;
+    }
+
+    private RenderFragment TeamsSection() => __builder =>
+    {
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-head">
+                <div class="sec-title">
+                    <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Teams</h2>
+                    <p class="muted">Who belongs to each Team, who coordinates it, and how it works. Standing assignments are made on each Team's Households page.</p>
+                </div>
+                <button type="button" class="btn btn-primary" disabled="@(teamEdit is not null)" @onclick="NewTeam"><Icon Name="plus" /> Add a Team</button>
+            </div>
+
+            <div class="team-list">
+                @foreach (var t in teams)
+                {
+                    var team = t;
+                    @if (teamEdit is not null && !teamIsNew && teamEdit.Key == team.Key)
+                    {
+                        @TeamEditor(teamEdit)
+                        continue;
+                    }
+                    var teamRuleCount = rules.Count(r => r.TeamKey == team.Key);
+                    <section class="card team-card" aria-labelledby="@($"sa-team-{team.Key}")">
+                        <div class="team-top">
+                            <h3 id="@($"sa-team-{team.Key}")" class="card-h">@team.Name</h3>
+                            <button type="button" class="btn btn-quiet" disabled="@(teamEdit is not null)" @onclick="() => EditTeam(team)">
+                                Edit<span class="visually-hidden"> @team.Name</span>
+                            </button>
+                        </div>
+                        <dl class="team-facts">
+                            <div>
+                                <dt>Team type</dt>
+                                <dd><strong>@TypeLabel(team.Type).</strong> @TypeMeaning(team.Type)</dd>
+                            </div>
+                            <div>
+                                <dt>Coordinator</dt>
+                                <dd>@(team.CoordinatorId == 0 ? "No Coordinator yet" : Name(team.CoordinatorId))</dd>
+                            </div>
+                            <div>
+                                <dt>Caregivers <span class="count">@team.CaregiverIds.Count</span></dt>
+                                <dd>
+                                    @if (team.CaregiverIds.Count == 0)
+                                    {
+                                        <span class="muted">No Caregivers yet.</span>
+                                    }
+                                    else
+                                    {
+                                        <ul class="cg-list">
+                                            @foreach (var id in team.CaregiverIds)
+                                            {
+                                                <li>@Name(id)</li>
+                                            }
+                                        </ul>
+                                    }
+                                </dd>
+                            </div>
+                        </dl>
+                        <ul class="links">
+                            <li><a href="@($"/care-list/households?team={team.Key}")">Standing assignments for @team.Name</a> <span class="small muted">on its Households page</span></li>
+                            <li><a href="@SectionHref("rules")">@Plural(teamRuleCount, "Rule", "Rules") for @team.Name</a></li>
+                        </ul>
+                    </section>
+                }
+                @if (teamEdit is not null && teamIsNew)
+                {
+                    @TeamEditor(teamEdit)
+                }
+            </div>
+        </section>
+    };
+
+    private RenderFragment TeamEditor(TeamDraft d) => __builder =>
+    {
+        <form class="card team-card team-edit" aria-labelledby="sa-team-edit-h" @onsubmit="SaveTeam">
+            <h3 id="sa-team-edit-h" class="card-h">@(teamIsNew ? "Add a Team" : $"Edit {teams.First(t => t.Key == d.Key).Name}")</h3>
+
+            <label class="field">
+                <span class="field-label">Team name</span>
+                <input type="text" autocomplete="off" placeholder="For example: Prayer chain" @ref="teamNameInput" @bind="d.Name" @bind:event="oninput" />
+            </label>
+
+            <fieldset class="choices">
+                <legend>Team type</legend>
+                <div class="type-options">
+                    @foreach (var type in TeamTypes)
+                    {
+                        var ty = type;
+                        <label class="option type-option">
+                            <input type="radio" name="sa-team-type" checked="@(d.Type == ty.Key)" @onchange="@(() => d.Type = ty.Key)" />
+                            <span><strong>@ty.Label</strong><span class="small muted">@ty.Meaning</span></span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            <label class="field">
+                <span class="field-label">Coordinator</span>
+                <select @bind="d.CoordinatorId" disabled="@(d.CaregiverIds.Count == 0)">
+                    @if (d.CoordinatorId == 0)
+                    {
+                        <option value="0">@(d.CaregiverIds.Count == 0 ? "Add a Caregiver first" : "No Coordinator yet")</option>
+                    }
+                    @foreach (var id in d.CaregiverIds)
+                    {
+                        <option value="@id">@Name(id)</option>
+                    }
+                </select>
+            </label>
+
+            <table class="tbl">
+                <caption class="visually-hidden">Caregivers in this Team</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Caregivers <span class="count">@d.CaregiverIds.Count</span></th>
+                        <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (d.CaregiverIds.Count == 0)
+                    {
+                        <tr><td colspan="2" class="muted">No Caregivers yet.</td></tr>
+                    }
+                    @foreach (var id in d.CaregiverIds)
+                    {
+                        var cid = id;
+                        <tr>
+                            <th scope="row" class="row-name">@Name(cid)</th>
+                            <td class="end">
+                                @if (cid == d.CoordinatorId)
+                                {
+                                    <span class="chip chip-line">Coordinator</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-quiet btn-row" @onclick="() => RemoveCaregiver(d, cid)">Remove<span class="visually-hidden"> @Name(cid)</span></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="add-row">
+                <label class="field grow">
+                    <span class="field-label">Add a Caregiver</span>
+                    <select @bind="d.Pick">
+                        <option value="0">Choose a Person</option>
+                        @foreach (var p in Candidates(d))
+                        {
+                            <option value="@p.Id">@p.FullName</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" class="btn btn-quiet" disabled="@(d.Pick == 0)" @onclick="() => AddCaregiver(d)"><Icon Name="plus" /> Add</button>
+            </div>
+            <p class="small muted">Removing a Caregiver keeps their past Connections. To change the Coordinator, choose another Caregiver above.</p>
+
+            @if (teamError is not null)
+            {
+                <p class="error"><Icon Name="warning" Size="20" /> <span>@teamError</span></p>
+            }
+            <div class="actions">
+                <button type="submit" class="btn btn-primary"><Icon Name="check" /> Save</button>
+                <button type="button" class="btn btn-quiet" @onclick="CancelTeam">Cancel</button>
+            </div>
+        </form>
+    };
+
+    // ======================================================================================================
+    // Lists
+    // ======================================================================================================
+
+    /// <summary>A Reason (Flag = Sensitive) or a Membership status (Flag = active).</summary>
+    private sealed class ListItem
+    {
+        public string Name { get; set; } = "";
+        public bool Flag { get; set; }
+    }
+
+    /// <summary>A Circumstance type: ongoing or temporary, its default review period, and whether it is Sensitive.</summary>
+    private sealed class CircDraft
+    {
+        public string Name { get; set; } = "";
+        public string Length { get; set; } = "Ongoing";
+        public bool Sensitive { get; set; }
+        public int ReviewDays { get; set; } = 30;
+        public bool Temporary => Length == "Temporary";
+    }
+
+    private List<string> kinds = PrototypeData.Kinds.ToList();
+    private List<ListItem> reasons = PrototypeData.Reasons.Select(r => new ListItem { Name = r, Flag = PrototypeData.SensitiveReasons.Contains(r) }).ToList();
+    private List<ListItem> statuses = PrototypeData.MembershipStatuses.Select(s => new ListItem { Name = s, Flag = PrototypeData.ActiveStatuses.Contains(s) }).ToList();
+    private List<CircDraft> circs = PrototypeData.CircumstanceTypes
+        .Select(c => new CircDraft { Name = c.Name, Length = c.Temporary ? "Temporary" : "Ongoing", Sensitive = c.Sensitive, ReviewDays = c.Temporary ? c.ReviewDays : 30 })
+        .ToList();
+
+    // Which list is being edited ("kinds", "reasons", "statuses" or "circs"), and the copies being edited, so that
+    // Cancel leaves the list as it was. Only one list is edited at a time.
+    private string? listEdit;
+    private List<string> draftKinds = [];
+    private List<ListItem> draftItems = [];
+    private List<CircDraft> draftCircs = [];
+    private string newListName = "";
+    private string? listError;
+
+    private static string Uses(int ruleCount, int others, string otherOne, string otherMany)
+    {
+        var parts = new List<string>();
+        if (ruleCount > 0) parts.Add(Plural(ruleCount, "Rule", "Rules"));
+        if (others > 0) parts.Add(Plural(others, otherOne, otherMany));
+        return parts.Count == 0 ? "Not used yet" : string.Join(", ", parts);
+    }
+
+    private int KindRules(string k) => rules.Count(r => r.Kinds.Contains(k));
+    private static int KindConnections(string k) => PrototypeData.Connections.Count(c => c.Kind == k);
+    private int ReasonRules(string r) => rules.Count(x => x.Reasons.Contains(r));
+    private static int ReasonConnections(string r) => PrototypeData.Connections.Count(c => c.Reason == r);
+    private int StatusRules(string s) => rules.Count(x => x.Statuses.Contains(s));
+    private static int StatusPersons(string s) => PrototypeData.People.Count(p => p.Membership == s);
+    private int CircRules(string c) => rules.Count(x => x.Circumstances.Contains(c));
+    private static int CircPersons(string c) => PrototypeData.Circumstances.Count(x => x.Name == c);
+
+    private static string WhatOf(string list) => list switch
+    {
+        "kinds" => "Kind",
+        "reasons" => "Reason",
+        "statuses" => "Membership status",
+        _ => "Circumstance",
+    };
+
+    private static string TitleOf(string list) => list switch
+    {
+        "kinds" => "Kinds",
+        "reasons" => "Reasons",
+        "statuses" => "Membership statuses",
+        _ => "Circumstances",
+    };
+
+    private void EditList(string list)
+    {
+        listEdit = list;
+        listError = null;
+        newListName = "";
+        draftKinds = kinds.ToList();
+        draftItems = (list == "statuses" ? statuses : reasons).Select(x => new ListItem { Name = x.Name, Flag = x.Flag }).ToList();
+        draftCircs = circs.Select(c => new CircDraft { Name = c.Name, Length = c.Length, Sensitive = c.Sensitive, ReviewDays = c.ReviewDays }).ToList();
+    }
+
+    private void CancelList()
+    {
+        listEdit = null;
+        listError = null;
+    }
+
+    private void SaveList()
+    {
+        if (listEdit is null) return;
+        switch (listEdit)
+        {
+            case "kinds":
+                kinds = draftKinds;
+                moodKinds.IntersectWith(kinds);
+                break;
+            case "reasons": reasons = draftItems; break;
+            case "statuses": statuses = draftItems; break;
+            default: circs = draftCircs; break;
+        }
+        Say($"{TitleOf(listEdit)} saved. (Prototype: nothing is stored.)");
+        listEdit = null;
+        listError = null;
+    }
+
+    private void AddToList()
+    {
+        if (listEdit is null) return;
+        var what = WhatOf(listEdit);
+        var name = newListName.Trim();
+        var existing = listEdit switch
+        {
+            "kinds" => draftKinds,
+            "circs" => draftCircs.Select(c => c.Name),
+            _ => draftItems.Select(x => x.Name),
+        };
+        if (name.Length == 0)
+        {
+            listError = $"Type a name for the new {what}.";
+            return;
+        }
+        if (existing.Any(e => string.Equals(e, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            listError = $"There is already a {what} called “{name}”.";
+            return;
+        }
+        switch (listEdit)
+        {
+            case "kinds": draftKinds.Add(name); break;
+            case "circs": draftCircs.Add(new CircDraft { Name = name, Length = "Temporary", ReviewDays = 30 }); break;
+            default: draftItems.Add(new ListItem { Name = name }); break;
+        }
+        newListName = "";
+        listError = null;
+    }
+
+    // The head of one list's card: its name and count, what it is for, and Edit (or nothing while it is being edited).
+    private RenderFragment ListHead(string list, int count, string about) => __builder =>
+    {
+        <div class="team-top">
+            <h3 id="@($"sa-{list}-h")" class="card-h">@(listEdit == list ? $"Edit {TitleOf(list)}" : TitleOf(list)) <span class="count">@count</span></h3>
+            @if (listEdit != list)
+            {
+                <button type="button" class="btn btn-quiet" disabled="@(listEdit is not null)" @onclick="() => EditList(list)">Edit<span class="visually-hidden"> @TitleOf(list)</span></button>
+            }
+        </div>
+        <p class="small muted">@about</p>
+    };
+
+    // The foot of a list being edited: add a word, then Save or Cancel.
+    private RenderFragment ListFoot(string list) => __builder =>
+    {
+        <form class="add-row" @onsubmit="AddToList">
+            <label class="field grow"><span class="field-label">New @WhatOf(list)</span><input type="text" autocomplete="off" @bind="newListName" @bind:event="oninput" /></label>
+            <button type="submit" class="btn btn-quiet"><Icon Name="plus" /> Add</button>
+        </form>
+        @if (listError is not null)
+        {
+            <p class="error"><Icon Name="warning" Size="20" /> <span>@listError</span></p>
+        }
+        <p class="small muted">A word already in use cannot be removed.</p>
+        <div class="actions">
+            <button type="button" class="btn btn-primary" @onclick="SaveList"><Icon Name="check" /> Save</button>
+            <button type="button" class="btn btn-quiet" @onclick="CancelList">Cancel</button>
+        </div>
+    };
+
+    // A Reason (flag = Sensitive) or Membership status (flag = active) list: the two are the same shape.
+    private RenderFragment FlagList(string list, List<ListItem> saved, string flagName, string about, Func<string, int> ruleCount, Func<string, int> otherCount, string otherOne, string otherMany) => __builder =>
+    {
+        var editing = listEdit == list;
+        var items = editing ? draftItems : saved;
+        <section class="@(editing ? "card team-edit" : "card")" aria-labelledby="@($"sa-{list}-h")">
+            @ListHead(list, items.Count, about)
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th scope="col">@WhatOf(list)</th>
+                        <th scope="col">@flagName</th>
+                        <th scope="col">Used by</th>
+                        @if (editing)
+                        {
+                            <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var it in items)
+                    {
+                        var item = it;
+                        var ruleN = ruleCount(item.Name);
+                        var otherN = otherCount(item.Name);
+                        <tr>
+                            <th scope="row" class="row-name">@item.Name</th>
+                            <td>
+                                @if (editing)
+                                {
+                                    <label class="cell-check"><input type="checkbox" @bind="item.Flag" /><span class="visually-hidden">@item.Name is @flagName</span></label>
+                                }
+                                else if (item.Flag)
+                                {
+                                    <span class="chip chip-line">@flagName</span>
+                                }
+                                else
+                                {
+                                    <span class="muted">No</span>
+                                }
+                            </td>
+                            <td class="small">@Uses(ruleN, otherN, otherOne, otherMany)</td>
+                            @if (editing)
+                            {
+                                <td class="end">
+                                    @if (ruleN == 0 && otherN == 0)
+                                    {
+                                        <button type="button" class="btn btn-quiet btn-row" @onclick="() => draftItems.Remove(item)">Remove<span class="visually-hidden"> @item.Name</span></button>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (editing)
+            {
+                @ListFoot(list)
+            }
+        </section>
+    };
+
+    private RenderFragment ListsSection() => __builder =>
+    {
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Lists</h2>
+                <p class="muted">The words the app offers. Choose Edit on a list to change it.</p>
+            </div>
+
+            <div class="team-list">
+                @* ---------- Kinds ---------- *@
+                @{
+                    var editingKinds = listEdit == "kinds";
+                    var kindRows = editingKinds ? draftKinds : kinds;
+                }
+                <section class="@(editingKinds ? "card team-edit" : "card")" aria-labelledby="sa-kinds-h">
+                    @ListHead("kinds", kindRows.Count, "How a Connection was made.")
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th scope="col">Kind</th>
+                                <th scope="col">Used by</th>
+                                @if (editingKinds)
+                                {
+                                    <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var k in kindRows)
+                            {
+                                var kind = k;
+                                var ruleN = KindRules(kind);
+                                var connN = KindConnections(kind);
+                                <tr>
+                                    <th scope="row" class="row-name">@kind</th>
+                                    <td class="small">@Uses(ruleN, connN, "Connection", "Connections")</td>
+                                    @if (editingKinds)
+                                    {
+                                        <td class="end">
+                                            @if (ruleN == 0 && connN == 0)
+                                            {
+                                                <button type="button" class="btn btn-quiet btn-row" @onclick="() => draftKinds.Remove(kind)">Remove<span class="visually-hidden"> @kind</span></button>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    @if (editingKinds)
+                    {
+                        @ListFoot("kinds")
+                    }
+                </section>
+
+                @FlagList("reasons", reasons, "Sensitive", "Why a Connection was made. A Sensitive Reason shows as a neutral label to Roles without access.", ReasonRules, ReasonConnections, "Connection", "Connections")
+
+                @FlagList("statuses", statuses, "Active", "Each Person has exactly one. An active Person whom no Rule covers shows as Uncovered.", StatusRules, StatusPersons, "Person", "Persons")
+
+                @* ---------- Circumstances ---------- *@
+                @{
+                    var editingCircs = listEdit == "circs";
+                    var circRows = editingCircs ? draftCircs : circs;
+                }
+                <section class="@(editingCircs ? "card team-edit" : "card")" aria-labelledby="sa-circs-h">
+                    @ListHead("circs", circRows.Count, "Something true of a Person that affects their care. A temporary one asks a leader to review it after the default period, instead of expiring silently.")
+                    <div class="scroll">
+                        <table class="tbl">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Circumstance</th>
+                                    <th scope="col">Ongoing or temporary</th>
+                                    <th scope="col">Default review period</th>
+                                    <th scope="col">Sensitive</th>
+                                    <th scope="col">Used by</th>
+                                    @if (editingCircs)
+                                    {
+                                        <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var c in circRows)
+                                {
+                                    var circ = c;
+                                    var ruleN = CircRules(circ.Name);
+                                    var personN = CircPersons(circ.Name);
+                                    <tr>
+                                        <th scope="row" class="row-name">@circ.Name</th>
+                                        @if (editingCircs)
+                                        {
+                                            <td>
+                                                <select @bind="circ.Length" aria-label="@($"{circ.Name}: ongoing or temporary")">
+                                                    <option value="Ongoing">Ongoing</option>
+                                                    <option value="Temporary">Temporary</option>
+                                                </select>
+                                            </td>
+                                            <td>
+                                                @if (circ.Temporary)
+                                                {
+                                                    <span class="days">
+                                                        <input type="number" min="1" max="365" inputmode="numeric" class="days-input" @bind="circ.ReviewDays" aria-label="@($"Default review period for {circ.Name}, in days")" />
+                                                        <span>days</span>
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="muted">None: ongoing</span>
+                                                }
+                                            </td>
+                                            <td><label class="cell-check"><input type="checkbox" @bind="circ.Sensitive" /><span class="visually-hidden">@circ.Name is Sensitive</span></label></td>
+                                        }
+                                        else
+                                        {
+                                            <td>@circ.Length</td>
+                                            <td>
+                                                @if (circ.Temporary)
+                                                {
+                                                    <span>@circ.ReviewDays days</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="muted">None</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (circ.Sensitive)
+                                                {
+                                                    <span class="chip chip-line">Sensitive</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="muted">No</span>
+                                                }
+                                            </td>
+                                        }
+                                        <td class="small">@Uses(ruleN, personN, "Person now", "Persons now")</td>
+                                        @if (editingCircs)
+                                        {
+                                            <td class="end">
+                                                @if (ruleN == 0 && personN == 0)
+                                                {
+                                                    <button type="button" class="btn btn-quiet btn-row" @onclick="() => draftCircs.Remove(circ)">Remove<span class="visually-hidden"> @circ.Name</span></button>
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (editingCircs)
+                    {
+                        @ListFoot("circs")
+                    }
+                </section>
+            </div>
+        </section>
+    };
+
+    // ======================================================================================================
+    // Mood
+    // ======================================================================================================
+
+    private readonly string[] anchors = PrototypeData.MoodAnchors.ToArray();
+    private readonly HashSet<string> moodKinds = new(PrototypeData.MoodKinds);
+
+    private RenderFragment MoodSection() => __builder =>
+    {
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Mood</h2>
+                <p class="muted">Mood is always optional: the Caregiver's impression of how the Visitee seemed, on five faces. Each face has a short anchor so different Caregivers mean roughly the same thing by it.</p>
+            </div>
+
+            <section class="card" aria-labelledby="sa-anchors-h">
+                <h3 id="sa-anchors-h" class="card-h">Anchor wording</h3>
+                <ol class="anchors">
+                    @for (var i = 0; i < anchors.Length; i++)
+                    {
+                        var idx = i;
+                        <li class="anchor">
+                            <label class="anchor-label" for="@($"sa-anchor-{idx}")">
+                                <MoodFace Value="@(idx + 1)" Size="40" />
+                                <span>Face @(idx + 1)</span>
+                            </label>
+                            <input id="@($"sa-anchor-{idx}")" type="text" autocomplete="off" @bind="anchors[idx]" @bind:event="oninput" />
+                        </li>
+                    }
+                </ol>
+                <div class="face-preview">
+                    <p class="small muted">What a Caregiver sees when logging:</p>
+                    <ul class="faces" aria-hidden="true">
+                        @for (var i = 0; i < anchors.Length; i++)
+                        {
+                            <li><MoodFace Value="@(i + 1)" Size="40" /><span>@anchors[i]</span></li>
+                        }
+                    </ul>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="sa-moodkinds-h">
+                <h3 id="sa-moodkinds-h" class="card-h">Kinds that offer Mood</h3>
+                <fieldset class="choices">
+                    <legend class="small muted">Tick the Kinds where the Caregiver is asked for an Arrival and a Departure face.</legend>
+                    <div class="checks">
+                        @foreach (var k in kinds)
+                        {
+                            var kind = k;
+                            <label class="check"><input type="checkbox" checked="@moodKinds.Contains(kind)" @onchange="@(() => Toggle(moodKinds, kind))" /><span>@kind</span></label>
+                        }
+                    </div>
+                </fieldset>
+                @if (!kinds.Any(moodKinds.Contains))
+                {
+                    <div class="warn"><Icon Name="warning" /><p>No Kind offers Mood, so no Caregiver will be asked and Insights will have nothing new to show.</p></div>
+                }
+            </section>
+
+            <div class="actions">
+                <button type="button" class="btn btn-primary" @onclick="@(() => Say("Mood settings saved. (Prototype: nothing is stored.)"))"><Icon Name="check" /> Save</button>
+            </div>
+        </section>
+    };
+
+    // ======================================================================================================
+    // Timeline length (live: every Timeline in the prototype follows it)
+    // ======================================================================================================
+
+    private RenderFragment TimelineSection() => __builder =>
+    {
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Timeline length</h2>
+                <p class="muted">How far back every Timeline looks: on the Care list, a Person's page and Timelines.</p>
+            </div>
+            <div class="card">
+                <fieldset class="choices">
+                    <legend class="field-label">Show the last</legend>
+                    <div class="options">
+                        @foreach (var months in PrototypeSettings.TimelineMonthChoices)
+                        {
+                            var m = months;
+                            <label class="option">
+                                <input type="radio" name="sa-timeline-months" value="@m" checked="@(Prefs.TimelineMonths == m)" @onchange="() => Prefs.SetTimelineMonths(m)" />
+                                <span>@(m == 12 ? $"{m} months (usual)" : $"{m} months")</span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+                <p class="small muted">Changes at once for everyone. Longer shows more history but makes each mark smaller.</p>
+            </div>
+        </section>
+    };
+
+    // ======================================================================================================
+    // Privacy
+    // ======================================================================================================
+
+    /// <summary>One field: the Roles that see it and whether it prints on a Care sheet.</summary>
+    private sealed class FieldRule
+    {
+        public string Field { get; set; } = "";
+        public HashSet<string> SeenBy { get; set; } = new();
+        public bool Prints { get; set; }
+    }
+
+    private static readonly (string Field, string[] Hidden)[] PrivacyStart =
+    [
+        ("Name", []),
+        ("Phone and email", ["Viewer"]),
+        ("Address", ["Viewer"]),
+        ("Circumstances", ["Viewer"]),
+        ("Sensitive Circumstances and Reasons", ["Viewer", "Elder (custom)", "print"]),
+        ("Mood", ["Viewer", "print"]),
+        ("Notes", ["Viewer", "Elder (custom)", "print"]),
+        ("Custom fields", ["Viewer", "Elder (custom)", "print"]),
+    ];
+
+    private bool notesOn = true;
+
+    private readonly List<FieldRule> fields = PrivacyStart
+        .Select(p => new FieldRule
+        {
+            Field = p.Field,
+            SeenBy = PrototypeData.Roles.Where(r => r == "Admin" || !p.Hidden.Contains(r)).ToHashSet(),
+            Prints = !p.Hidden.Contains("print"),
+        })
+        .ToList();
+
+    private RenderFragment PrivacySection() => __builder =>
+    {
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Privacy</h2>
+                <p class="muted">Who sees each kind of detail, and what goes on a printed Care sheet.</p>
+            </div>
+
+            <section class="card" aria-labelledby="sa-notes-h">
+                <h3 id="sa-notes-h" class="card-h">Notes on Connections</h3>
+                <label class="check">
+                    <input type="checkbox" @bind="notesOn" />
+                    <span>Allow a short note on each Connection</span>
+                </label>
+                <p class="small muted">@(notesOn ? "Notes are on. Caregivers and Coordinators can add a note when logging." : "Notes are off. Nobody can add a note; existing notes stay hidden.")</p>
+            </section>
+
+            <section class="card" aria-labelledby="sa-fields-h">
+                <h3 id="sa-fields-h" class="card-h">Who sees each field</h3>
+                <p class="small muted">Tick a Role to let it see the field. The Admin always sees everything.</p>
+                <div class="scroll">
+                    <table class="tbl matrix">
+                        <thead>
+                            <tr>
+                                <th scope="col">Field</th>
+                                @foreach (var role in roles)
+                                {
+                                    <th scope="col" class="c">@role.Name</th>
+                                }
+                                <th scope="col" class="c prints">Prints</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var f in fields)
+                            {
+                                var fr = f;
+                                var off = fr.Field == "Notes" && !notesOn;
+                                <tr class="@(off ? "is-off" : null)">
+                                    <th scope="row" class="row-name">
+                                        @fr.Field
+                                        @if (off)
+                                        {
+                                            <span class="small muted"> (Notes are off)</span>
+                                        }
+                                    </th>
+                                    @foreach (var role in roles)
+                                    {
+                                        var rn = role.Name;
+                                        <td class="c">
+                                            <label class="cell-check">
+                                                <input type="checkbox" checked="@(rn == "Admin" || fr.SeenBy.Contains(rn))" disabled="@(rn == "Admin" || off)" @onchange="@(() => Toggle(fr.SeenBy, rn))" />
+                                                <span class="visually-hidden">@rn sees @fr.Field</span>
+                                            </label>
+                                        </td>
+                                    }
+                                    <td class="c prints">
+                                        <label class="cell-check">
+                                            <input type="checkbox" @bind="fr.Prints" disabled="@off" />
+                                            <span class="visually-hidden">@fr.Field prints</span>
+                                        </label>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="actions">
+                <button type="button" class="btn btn-primary" @onclick="@(() => Say("Privacy saved. (Prototype: nothing is stored.)"))"><Icon Name="check" /> Save</button>
+            </div>
+        </section>
+    };
+
+    // ======================================================================================================
+    // Logins and Roles
+    // ======================================================================================================
+
+    /// <summary>A Login: a Person who signs in, or an invitation not yet accepted (no Person, no last sign-in).</summary>
+    private sealed class LoginDraft
+    {
+        public int Id { get; set; }
+        public int? PersonId { get; set; }
+        public string Email { get; set; } = "";
+        public string Role { get; set; } = "";
+        public DateOnly? LastSeen { get; set; }
+    }
+
+    /// <summary>A Role and what it may do. Built-in Roles are fixed; custom ones can be added and removed.</summary>
+    private sealed class RoleDraft
+    {
+        public string Name { get; set; } = "";
+        public bool Custom { get; set; }
+        public HashSet<string> Can { get; set; } = new();
+    }
+
+    private static readonly string[] Abilities =
+    [
+        "See Care lists",
+        "See Timelines",
+        "Only their own Standing assignments",
+        "Log Connections",
+        "Make Assignments",
+        "Raise Needs",
+        "Set Circumstances",
+        "See Insights",
+        "Change Settings",
+    ];
+
+    private List<RoleDraft> roles =
+    [
+        new RoleDraft { Name = "Admin", Can = new HashSet<string>(Abilities.Where(a => a != "Only their own Standing assignments")) },
+        new RoleDraft { Name = "Coordinator", Can = new HashSet<string> { "See Care lists", "See Timelines", "Log Connections", "Make Assignments", "Raise Needs", "Set Circumstances" } },
+        new RoleDraft { Name = "Viewer", Can = new HashSet<string> { "See Care lists", "See Timelines" } },
+        new RoleDraft { Name = "Elder (custom)", Custom = true, Can = new HashSet<string> { "See Care lists", "See Timelines", "Only their own Standing assignments" } },
+    ];
+
+    private List<LoginDraft> logins = PrototypeData.Logins
+        .Select((l, i) => new LoginDraft { Id = i + 1, PersonId = l.PersonId, Email = PrototypeData.PersonById(l.PersonId).Email ?? "", Role = l.Role, LastSeen = l.LastSeen })
+        .ToList();
+
+    private string inviteEmail = "";
+    private string inviteRole = "Coordinator";
+    private string? inviteError;
+    private int? removingLogin;
+
+    private string newRoleName = "";
+    private readonly HashSet<string> newRoleCan = new() { "See Care lists", "See Timelines" };
+    private string? roleError;
+
+    private static string LoginName(LoginDraft l) => l.PersonId is { } id ? Name(id) : "Invitation sent";
+
+    // "See Care lists, see Timelines and log Connections": the Role's abilities as one plain sentence.
+    private static string RoleAbilities(RoleDraft r)
+    {
+        var parts = Abilities.Where(r.Can.Contains).Select((a, i) => i == 0 ? a : char.ToLowerInvariant(a[0]) + a[1..]).ToList();
+        return JoinAnd(parts) + ".";
+    }
+
+    private bool OnlyAdmin(LoginDraft l) => l.Role == "Admin" && logins.Count(x => x.Role == "Admin") == 1;
+
+    private void Invite()
+    {
+        var email = inviteEmail.Trim();
+        if (email.Length < 3 || !email.Contains('@') || email.StartsWith('@') || email.EndsWith('@'))
+        {
+            inviteError = "Type the whole email address, for example name@example.org.";
+            return;
+        }
+        if (logins.Any(l => string.Equals(l.Email, email, StringComparison.OrdinalIgnoreCase)))
+        {
+            inviteError = $"{email} already has a Login.";
+            return;
+        }
+        var person = PrototypeData.People.FirstOrDefault(p => string.Equals(p.Email, email, StringComparison.OrdinalIgnoreCase));
+        logins.Add(new LoginDraft { Id = logins.Count == 0 ? 1 : logins.Max(l => l.Id) + 1, PersonId = person?.Id, Email = email, Role = inviteRole, LastSeen = null });
+        inviteError = null;
+        inviteEmail = "";
+        Say($"Invitation sent to {email} as {inviteRole}. (Prototype: no email is sent.)");
+    }
+
+    private void RemoveLogin(LoginDraft l)
+    {
+        logins.Remove(l);
+        removingLogin = null;
+        Say($"{(l.PersonId is { } id ? Name(id) : l.Email)} can no longer sign in. Their Connections and their place on any Team stay.");
+    }
+
+    private void AddRole()
+    {
+        var name = newRoleName.Trim();
+        if (name.Length == 0)
+        {
+            roleError = "Type a name for the new Role.";
+            return;
+        }
+        if (roles.Any(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            roleError = $"There is already a Role called “{name}”.";
+            return;
+        }
+        if (newRoleCan.Count == 0)
+        {
+            roleError = "Tick at least one thing the Role can do.";
+            return;
+        }
+        roles.Add(new RoleDraft { Name = name, Custom = true, Can = new HashSet<string>(newRoleCan) });
+        roleError = null;
+        newRoleName = "";
+        Say($"Role “{name}” added. Set what it sees under Privacy.");
+    }
+
+    private void RemoveRole(RoleDraft r)
+    {
+        roles.Remove(r);
+        foreach (var f in fields) f.SeenBy.Remove(r.Name);
+        Say($"Role “{r.Name}” removed.");
+    }
+
+    private RenderFragment LoginsSection() => __builder =>
+    {
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Logins and Roles</h2>
+                <p class="muted">Who can sign in, and what each Role may see and do. A Caregiver does not need a Login.</p>
+            </div>
+
+            <form class="card" @onsubmit="Invite">
+                <h3 class="card-h">Invite someone</h3>
+                <div class="add-row">
+                    <label class="field grow">
+                        <span class="field-label">Email address</span>
+                        <input type="email" autocomplete="off" placeholder="name@example.org" @bind="inviteEmail" @bind:event="oninput" />
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Role</span>
+                        <select @bind="inviteRole">
+                            @foreach (var role in roles)
+                            {
+                                <option value="@role.Name">@role.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <button type="submit" class="btn btn-primary">Send invitation</button>
+                </div>
+                @if (inviteError is not null)
+                {
+                    <p class="error"><Icon Name="warning" Size="20" /> <span>@inviteError</span></p>
+                }
+            </form>
+
+            <section class="card" aria-labelledby="sa-logins-h">
+                <h3 id="sa-logins-h" class="card-h">Logins <span class="count">@logins.Count</span></h3>
+                <div class="scroll">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Role</th>
+                                <th scope="col">Last signed in</th>
+                                <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in logins)
+                            {
+                                var login = l;
+                                var only = OnlyAdmin(login);
+                                <tr>
+                                    <th scope="row" class="row-name">@LoginName(login)</th>
+                                    <td class="email">@(login.Email.Length > 0 ? login.Email : "No email")</td>
+                                    <td>
+                                        <select @bind="login.Role" disabled="@only" aria-label="@($"Role for {LoginName(login)}")">
+                                            @foreach (var role in roles)
+                                            {
+                                                <option value="@role.Name">@role.Name</option>
+                                            }
+                                        </select>
+                                        @if (only)
+                                        {
+                                            <span class="small muted block">The only Admin</span>
+                                        }
+                                    </td>
+                                    <td>@(login.LastSeen is { } seen ? PrototypeData.Date(seen) : "Not yet")</td>
+                                    <td class="end">
+                                        @if (removingLogin == login.Id)
+                                        {
+                                            <span class="inline-confirm">
+                                                <span>Remove this Login?</span>
+                                                <button type="button" class="btn btn-primary btn-row" @onclick="() => RemoveLogin(login)">Yes, remove</button>
+                                                <button type="button" class="btn btn-quiet btn-row" @onclick="() => removingLogin = null">Keep</button>
+                                            </span>
+                                        }
+                                        else if (!only)
+                                        {
+                                            <button type="button" class="btn btn-quiet btn-row" @onclick="() => removingLogin = login.Id">Remove<span class="visually-hidden"> @LoginName(login)</span></button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="small muted">Removing a Login does not remove the Person, their Connections or their place on a Team.</p>
+            </section>
+
+            <section class="card" aria-labelledby="sa-roles-h">
+                <h3 id="sa-roles-h" class="card-h">Roles <span class="count">@roles.Count</span></h3>
+                <div class="scroll">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th scope="col">Role</th>
+                                <th scope="col">May</th>
+                                <th scope="col">Logins</th>
+                                <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in roles)
+                            {
+                                var role = r;
+                                var held = logins.Count(l => l.Role == role.Name);
+                                <tr>
+                                    <th scope="row" class="row-name">
+                                        @role.Name
+                                        @if (role.Custom)
+                                        {
+                                            <span class="chip chip-line">Custom</span>
+                                        }
+                                    </th>
+                                    <td>@RoleAbilities(role)</td>
+                                    <td>@held</td>
+                                    <td class="end">
+                                        @if (role.Custom && held == 0)
+                                        {
+                                            <button type="button" class="btn btn-quiet btn-row" @onclick="() => RemoveRole(role)">Remove<span class="visually-hidden"> @role.Name</span></button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <form class="sub-form" @onsubmit="AddRole">
+                    <h4 class="sub-h">Add a custom Role</h4>
+                    <label class="field name-field">
+                        <span class="field-label">Role name</span>
+                        <input type="text" autocomplete="off" placeholder="For example: Deacon" @bind="newRoleName" @bind:event="oninput" />
+                    </label>
+                    <fieldset class="choices">
+                        <legend class="field-label">It may</legend>
+                        <div class="checks">
+                            @foreach (var a in Abilities.Where(x => x != "Change Settings"))
+                            {
+                                var ability = a;
+                                <label class="check"><input type="checkbox" checked="@newRoleCan.Contains(ability)" @onchange="@(() => Toggle(newRoleCan, ability))" /><span>@ability</span></label>
+                            }
+                        </div>
+                    </fieldset>
+                    <div>
+                        <button type="submit" class="btn btn-primary"><Icon Name="plus" /> Add the Role</button>
+                    </div>
+                    @if (roleError is not null)
+                    {
+                        <p class="error"><Icon Name="warning" Size="20" /> <span>@roleError</span></p>
+                    }
+                </form>
+            </section>
+        </section>
+    };
+
+    // ======================================================================================================
+    // Import
+    // ======================================================================================================
+
+    /// <summary>One remembered column match: a column in the Source system's file and the field it goes into.</summary>
+    private sealed class MapRow
+    {
+        public string Column { get; set; } = "";
+        public string Field { get; set; } = "";
+    }
+
+    private static readonly string[] ImportFields =
+    [
+        "Source system person ID", "First name", "Last name", "Household", "Membership status", "Birth date",
+        "Phone", "Email", "Address", "Custom field: Envelope number", "Do not bring in",
+    ];
+
+    private readonly List<MapRow> mapping =
+    [
+        new MapRow { Column = "IndividualID", Field = "Source system person ID" },
+        new MapRow { Column = "FirstName", Field = "First name" },
+        new MapRow { Column = "LastName", Field = "Last name" },
+        new MapRow { Column = "FamilyID", Field = "Household" },
+        new MapRow { Column = "MemberStatus", Field = "Membership status" },
+        new MapRow { Column = "BirthDate", Field = "Birth date" },
+        new MapRow { Column = "HomePhone", Field = "Phone" },
+        new MapRow { Column = "Email1", Field = "Email" },
+        new MapRow { Column = "Address1", Field = "Address" },
+        new MapRow { Column = "EnvelopeNo", Field = "Custom field: Envelope number" },
+    ];
+
+    // PROTOTYPE: the preview of the waiting file. The two new Persons are invented, like every name here.
+    private static readonly string[] PreviewNew = ["Ottilie Larkbarrow", "Fenwick Larkbarrow"];
+
+    private static readonly (int PersonId, string What)[] PreviewChanged =
+    [
+        (35, "Address"),
+        (38, "Birth date"),
+        (2, "Phone"),
+        (16, "Email"),
+        (30, "Membership status"),
+        (33, "Address"),
+        (31, "Envelope number"),
+    ];
+
+    private static List<int> PreviewGone => PrototypeData.ImportFlags.Where(f => f.Reason == "No longer in the Source system").Select(f => f.PersonId).ToList();
+
+    private int importStep = 1;
+    private string? fileName;
+    private int reminderDays = PrototypeData.ImportReminderDays;
+    private DateOnly lastImport = PrototypeData.LastImport;
+    private readonly List<ImportRun> history = PrototypeData.ImportHistory.ToList();
+
+    private int DaysSinceImport => PrototypeData.Today.DayNumber - lastImport.DayNumber;
+
+    private string StepClass(int n) => n < importStep ? "step is-done" : n == importStep ? "step is-now" : "step is-later";
+
+    private void FileChosen(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? "";
+        var cut = raw.LastIndexOfAny(['\\', '/']);
+        fileName = raw.Length == 0 ? null : raw[(cut + 1)..];
+    }
+
+    private void ConfirmImport()
+    {
+        history.Insert(0, new ImportRun(PrototypeData.Today, PreviewNew.Length, PreviewChanged.Length, PreviewGone.Count));
+        lastImport = PrototypeData.Today;
+        importStep = 5;
+        Say("Import finished. (Prototype: nothing is stored.)");
+    }
+
+    private void NewImport()
+    {
+        importStep = 1;
+        fileName = null;
+        note = null;
+    }
+
+    private RenderFragment StepMarker(int n) => __builder =>
+    {
+        <span class="step-mark" aria-hidden="true">
+            @if (n < importStep)
+            {
+                <Icon Name="check" Size="22" />
+            }
+            else
+            {
+                @n
+            }
+        </span>
+        <span class="visually-hidden">@($"Step {n} of 4{(n < importStep ? ", done" : n == importStep ? ", now" : "")}: ")</span>
+    };
+
+    private RenderFragment ImportSection() => __builder =>
+    {
+        var days = DaysSinceImport;
+        var gone = PreviewGone;
+        <section class="sec" aria-labelledby="sa-sec-h">
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Import</h2>
+                <p class="muted">Bring the directory in from the Source system, ShelbyNext Membership. Persons are matched on its own person ID and never duplicated or deleted.</p>
+            </div>
+
+            <ol class="steps">
+                @* ---------- 1. Export ---------- *@
+                <li class="@StepClass(1)">
+                    @StepMarker(1)
+                    <div class="step-body">
+                        <h3 class="step-h">Export from the Source system</h3>
+                        @if (importStep == 1)
+                        {
+                            <p>In ShelbyNext Membership, open the people list, choose everyone, and export it as a CSV file. Keep the columns listed in step 2.</p>
+                            <div class="actions">
+                                <button type="button" class="btn btn-primary" @onclick="() => importStep = 2">I have the file <Icon Name="forward" /></button>
+                            </div>
+                        }
+                        else if (importStep > 1)
+                        {
+                            <p class="small muted">Exported as a CSV file.</p>
+                        }
+                    </div>
+                </li>
+
+                @* ---------- 2. Upload ---------- *@
+                <li class="@StepClass(2)">
+                    @StepMarker(2)
+                    <div class="step-body">
+                        <h3 class="step-h">Upload the file</h3>
+                        @if (importStep == 2)
+                        {
+                            <label class="field">
+                                <span class="field-label">The CSV file</span>
+                                <input type="file" accept=".csv" @onchange="FileChosen" />
+                            </label>
+                            <p class="small">
+                                @if (fileName is null)
+                                {
+                                    <span class="muted">No file chosen yet.</span>
+                                    <button type="button" class="link-btn" @onclick="@(() => fileName = "people-export.csv")">Prototype: use a sample file</button>
+                                }
+                                else
+                                {
+                                    <span><Icon Name="check" Size="18" /> Chosen: <strong>@fileName</strong></span>
+                                }
+                            </p>
+
+                            <h4 class="sub-h">How the columns match</h4>
+                            <p class="small muted">Remembered from the last Import. Change a row only if the Source system's export changed.</p>
+                            <table class="tbl map">
+                                <thead><tr><th scope="col">Column in the file</th><th scope="col">Goes into</th></tr></thead>
+                                <tbody>
+                                    @foreach (var m in mapping)
+                                    {
+                                        var row = m;
+                                        <tr>
+                                            <th scope="row" class="row-name"><code>@row.Column</code></th>
+                                            <td>
+                                                <select @bind="row.Field" aria-label="@($"Field for the column {row.Column}")">
+                                                    @foreach (var f in ImportFields)
+                                                    {
+                                                        <option value="@f">@f</option>
+                                                    }
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <div class="actions">
+                                <button type="button" class="btn btn-quiet" @onclick="() => importStep = 1"><Icon Name="back" /> Back</button>
+                                <button type="button" class="btn btn-primary" disabled="@(fileName is null)" @onclick="() => importStep = 3">See the changes <Icon Name="forward" /></button>
+                            </div>
+                        }
+                        else if (importStep > 2)
+                        {
+                            <p class="small muted">Uploaded @fileName.</p>
+                        }
+                    </div>
+                </li>
+
+                @* ---------- 3. Review ---------- *@
+                <li class="@StepClass(3)">
+                    @StepMarker(3)
+                    <div class="step-body">
+                        <h3 class="step-h">Review the changes</h3>
+                        @if (importStep == 3)
+                        {
+                            <p>Nothing has changed yet. This is what the file would do.</p>
+                            <div class="pv-grid">
+                                <section class="pv" aria-labelledby="sa-pv-new">
+                                    <h4 id="sa-pv-new" class="pv-h"><span class="pv-n">@PreviewNew.Length</span> new @(PreviewNew.Length == 1 ? "Person" : "Persons")</h4>
+                                    <ul class="pv-list">
+                                        @foreach (var n in PreviewNew)
+                                        {
+                                            <li>@n</li>
+                                        }
+                                    </ul>
+                                </section>
+                                <section class="pv" aria-labelledby="sa-pv-changed">
+                                    <h4 id="sa-pv-changed" class="pv-h"><span class="pv-n">@PreviewChanged.Length</span> changed @(PreviewChanged.Length == 1 ? "Person" : "Persons")</h4>
+                                    <ul class="pv-list">
+                                        @foreach (var (id, what) in PreviewChanged)
+                                        {
+                                            <li><a href="@($"/people/{id}")">@Name(id)</a> <span class="small muted">@what</span></li>
+                                        }
+                                    </ul>
+                                </section>
+                                <section class="pv" aria-labelledby="sa-pv-gone">
+                                    <h4 id="sa-pv-gone" class="pv-h"><span class="pv-n">@gone.Count</span> no longer in the Source system</h4>
+                                    <ul class="pv-list">
+                                        @foreach (var id in gone)
+                                        {
+                                            <li><a href="@($"/people/{id}")">@Name(id)</a></li>
+                                        }
+                                    </ul>
+                                    <p class="small">Kept and flagged for a leader to review. Never deleted.</p>
+                                </section>
+                            </div>
+                            <div class="actions">
+                                <button type="button" class="btn btn-quiet" @onclick="() => importStep = 2"><Icon Name="back" /> Back</button>
+                                <button type="button" class="btn btn-primary" @onclick="() => importStep = 4">These look right <Icon Name="forward" /></button>
+                            </div>
+                        }
+                        else if (importStep > 3)
+                        {
+                            <p class="small muted">@PreviewNew.Length new, @PreviewChanged.Length changed, @gone.Count no longer present.</p>
+                        }
+                    </div>
+                </li>
+
+                @* ---------- 4. Confirm ---------- *@
+                <li class="@StepClass(4)">
+                    @StepMarker(4)
+                    <div class="step-body">
+                        <h3 class="step-h">Confirm</h3>
+                        @if (importStep == 4)
+                        {
+                            <p>Add @Plural(PreviewNew.Length, "new Person", "new Persons"), update @Plural(PreviewChanged.Length, "Person", "Persons"), and flag @JoinAnd(gone.Select(Name).ToList()) for review.</p>
+                            <div class="actions">
+                                <button type="button" class="btn btn-quiet" @onclick="() => importStep = 3"><Icon Name="back" /> Back</button>
+                                <button type="button" class="btn btn-primary" @onclick="ConfirmImport"><Icon Name="check" /> Bring in the changes</button>
+                            </div>
+                        }
+                        else if (importStep > 4)
+                        {
+                            <p class="small muted">Done today.</p>
+                            <div class="actions">
+                                <button type="button" class="btn btn-quiet" @onclick="NewImport">Start another Import</button>
+                            </div>
+                        }
+                    </div>
+                </li>
+            </ol>
+
+            <section class="card" aria-labelledby="sa-remind-h">
+                <h3 id="sa-remind-h" class="card-h">Reminder</h3>
+                <label class="field">
+                    <span class="field-label">Remind me when the last Import is older than</span>
+                    <span class="days">
+                        <input type="number" min="7" max="365" inputmode="numeric" class="days-input" @bind="reminderDays" @bind:event="oninput" />
+                        <span>days</span>
+                    </span>
+                </label>
+                @if (days > reminderDays)
+                {
+                    <div class="warn">
+                        <Icon Name="warning" />
+                        <p><strong>Time for an Import.</strong> The last one was @DaysAgo(days), on @PrototypeData.Date(lastImport): older than @reminderDays days.</p>
+                    </div>
+                }
+                else
+                {
+                    <p class="good-line"><Icon Name="check" Size="20" /> <span>The last Import was @DaysAgo(days)@(days == 0 ? "" : $", on {PrototypeData.Date(lastImport)}"). The next reminder comes in @Plural(reminderDays - days, "day", "days").</span></p>
+                }
+            </section>
+
+            <section class="card" aria-labelledby="sa-history-h">
+                <h3 id="sa-history-h" class="card-h">Past Imports</h3>
+                <div class="scroll">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col" class="num">New Persons</th>
+                                <th scope="col" class="num">Changed</th>
+                                <th scope="col" class="num">No longer present</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in history)
+                            {
+                                <tr>
+                                    <th scope="row" class="row-name">@PrototypeData.Date(run.Date)</th>
+                                    <td class="num">@run.New</td>
+                                    <td class="num">@run.Changed</td>
+                                    <td class="num">@run.NoLongerPresent</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="small muted">Persons no longer present are kept and flagged, never deleted.</p>
+            </section>
+        </section>
+    };
+
+    // ======================================================================================================
+    // Prototype only (not part of the app)
+    // ======================================================================================================
+
+    private static readonly int[] StressChoices = [0, 25, 50, 100];
+
+    private RenderFragment PrototypeSection() => __builder =>
+    {
+        <section class="sec prototype-only" aria-labelledby="sa-sec-h">
+            <div class="sec-title">
+                <h2 id="sa-sec-h" tabindex="-1" @ref="sectionHeading">Prototype only</h2>
+                <p class="muted">Not part of the app. Here to try the design against harder data. Resets on reload.</p>
+            </div>
+            <fieldset class="choices">
+                <legend><h3 class="card-h">Pad every Care list to</h3></legend>
+                <p class="small muted">Adds invented Persons and Households, with made-up names, until each Team's Care list has this many rows. Shows what a meeting with a long list looks like.</p>
+                <div class="options">
+                    @foreach (var choice in StressChoices)
+                    {
+                        var padTo = choice;
+                        <label class="option">
+                            <input type="radio" name="sa-stress-rows" value="@padTo" checked="@(Prefs.StressRows == padTo)" @onchange="() => Prefs.SetStressRows(padTo)" />
+                            <span>@(padTo == 0 ? "Off" : $"{padTo} rows")</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+        </section>
+    };
+}
