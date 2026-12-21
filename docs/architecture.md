@@ -86,6 +86,8 @@ The computation is the **rules module** in `Domain`: pure functions over data al
 - Most tests are against the rules module and the Processors.
 - A smaller set runs against a real PostgreSQL: the church filter, the audit table, and Import matching.
 - Import tests use invented CSV files.
+- Tests are written with xUnit. Tests that need a database start PostgreSQL in a container for the test run.
+- Tests go through two seams: the `I...Service` interfaces with the real `Domain` implementation, and the rules module. There are no automated component, page or browser tests; pages are checked by eye.
 
 ## Delivery
 

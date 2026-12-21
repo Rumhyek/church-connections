@@ -31,7 +31,10 @@ The Person, or Persons, who receive a Connection.
 _Avoid:_ Recipient, Member.
 
 **Team**
-A group of Caregivers who share responsibility for some kind of care, for example Elders, We Care Committee, Pastor. A Team may have one member. Every Team has a Team type.
+A group of Caregivers who share responsibility for some kind of care, for example Elders, We Care Committee, Pastor. A Team may have one member. Every Team has a Team type and one Coordinator.
+
+**Coordinator**
+The one Caregiver on a Team who runs it. For that Team only, the Coordinator makes Assignments, sets Standing assignments, raises and closes Needs, logs Connections on its Caregivers' behalf, and corrects its Connections. Coordinator is a position on a Team, not a Role; a Person may coordinate more than one Team.
 
 **Team type**
 How a Team works, chosen by the Admin on the Team. A **Committee** decides who goes each time and plans from the Care list. In a **Standing** Team each Caregiver keeps their own Households and works from My visits.
@@ -44,7 +47,7 @@ One deliberate pastoral contact between a Caregiver and one or more Visitees. It
 _Avoid:_ Visit (as the general term), Contact, Touch.
 
 **Kind**
-How a Connection was made: visit, call, card, and so on. Configurable. Each Connection has one.
+How a Connection was made: visit, call, card, and so on. Configurable. Each Connection has one. Each Kind has a picture and a color, chosen from a fixed set, which is its mark on a Timeline.
 
 **Visit**
 The in-person Kind of Connection. Not a synonym for Connection.
@@ -56,7 +59,7 @@ Why a Connection was made: elder visit, We Care, hospital, bereavement, new memb
 What happened: **completed**, **attempted** (the Caregiver tried and did not reach the Visitee), or **declined**. Only a completed Connection counts toward a Rule.
 
 **Need**
-A one-off request for a Connection with a Person, raised by a Coordinator, for something not worth a Circumstance. A Need belongs to one Team, whose Care list or My visits it appears on, and carries a Reason, which may be Sensitive. It closes when a matching Connection is completed.
+A one-off request for a Connection with a Person, for something not worth a Circumstance. A Need belongs to one Team, whose Care list or My visits it appears on, and carries a Reason, which may be Sensitive. It is raised by that Team's Coordinator or an Admin. It closes when a Connection is logged from it, or when its Team's Coordinator or an Admin closes it by hand. No other Connection closes it.
 
 ## Rules
 
@@ -73,7 +76,7 @@ A Rule's choice about who should go: **same Caregiver**, **small set** (two or t
 How often a Rule expects a Connection.
 
 **Current / Due soon / Overdue**
-The three states of a Person or Household under one Rule. Current: a completed Connection falls inside the Interval. Due soon: the Interval is about to run out. Overdue: it has.
+The three states of a Person or Household under one Rule. Current: a completed Connection falls inside the Interval. Due soon: the Interval is about to run out. Overdue: it has. For someone never visited, the Interval is counted from the day the Rule began covering them. How early Due soon begins is a Fine tuning value.
 
 **Lateness**
 How far past due something is, as a proportion of the Rule's Interval. A monthly Connection two weeks late is later than a yearly one two weeks late.
@@ -82,10 +85,10 @@ How far past due something is, as a proportion of the Rule's Interval. A monthly
 A Person with an active Membership status whom no Rule covers. Always shown as a warning.
 
 **Standing assignment**
-A lasting pairing of a Caregiver with a Household (or, as an exception, a single Person) under a Rule. Elders have these. Set by the Team's Coordinator or an Admin.
+A lasting pairing of a Caregiver with a Household (or, as an exception, a single Person) on a Team. Elders have these. Set by the Team's Coordinator or an Admin.
 
 **Assignment**
-A decision that a particular Caregiver will make a particular due Connection. Made by people, usually in a meeting.
+A decision that a particular Caregiver will make a particular due Connection. Made by people, usually in a meeting. It lasts until that Connection is completed or someone changes it.
 
 **Suggestion**
 The app's proposal of which Caregiver should go next, from Continuity, history, and Preference. A person always confirms or overrides it.
@@ -131,16 +134,16 @@ Comparisons of Mood across Continuity patterns and Intervals, per Rule, for an A
 An account for someone who uses the app. Given by invitation. Independent of being a Caregiver.
 
 **Role**
-What a Login may see and do.
+What a Login may see and do. The built-in Roles are Admin and Viewer; a church can add its own. Two things do not depend on Role: a Caregiver with a Login can log and correct their own Connections, and a Team's Coordinator has the Coordinator's abilities on that Team.
 
 **Admin**
 The Role that can do everything, including Settings. Configures Rules, lists, and privacy, rarely.
 
-**Coordinator**
-The Role that logs Connections (often on a Caregiver's behalf), makes Assignments, raises Needs, and sets Circumstances.
-
 **Viewer**
 The read-only Role: Care lists and Timelines.
+
+**Fine tuning**
+The church-wide values an Admin can adjust in Settings: when Due soon begins, how large a small set is, how early a Circumstance shows as up for review, and how Insights groups and counts Connections.
 
 **Sensitive**
 A mark on a Reason or Circumstance that makes it display as a neutral label to Roles without access to it.

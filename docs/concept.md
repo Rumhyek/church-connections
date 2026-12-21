@@ -15,7 +15,7 @@ Church Connections holds the intention as Rules, holds what actually happened as
 | Who | What they do | How often |
 | --- | --- | --- |
 | **Admin** | Sets up Rules, lists, privacy, Logins, and Imports. | Rarely |
-| **Coordinator** | Logs Connections, often on a Caregiver's behalf. Makes Assignments, raises Needs, sets Circumstances. | Weekly, and at meetings |
+| **Coordinator** | The one Caregiver who runs a Team. For that Team: logs Connections, often on a Caregiver's behalf, makes Assignments, raises Needs. Also sets Circumstances and Preferences. | Weekly, and at meetings |
 | **Viewer** | Reads Care lists and Timelines. | At meetings |
 | **Caregiver** | Visits people. Not required to use the app at all; may log their own Connections if they have a Login. | Never, or on the move |
 
@@ -43,7 +43,7 @@ A Connection records:
 | Visitee (one or more Persons) | Yes | From the row it was logged from |
 | Caregiver | Yes | The signed-in user, if they are a Caregiver |
 | Date | | Today |
-| Kind | | The Caregiver's usual Kind |
+| Kind | | The Kind of the Rule being satisfied; Visit when there is none |
 | Reason | | From the Rule or Need being satisfied |
 | Outcome | | Completed |
 | Arrival face, Departure face | | Blank |
@@ -78,7 +78,7 @@ How Rules behave:
 - Rules are shown and edited as sentences, not as a logic builder.
 - The app ships with defaults that fit the first congregation, so it is useful before anyone configures anything.
 
-**Needs.** A Coordinator can raise a one-off Need on a Person for something not worth a Circumstance. It appears at the top of the relevant Care list and closes when a matching Connection is completed. Circumstances with Rules are the main path for events such as a hospital stay; Needs are the fallback.
+**Needs.** A Team's Coordinator, or an Admin, can raise a one-off Need on a Person for something not worth a Circumstance. It belongs to that Team, carries a Reason, and appears at the top of the Team's Care list or My visits. It closes when a Connection is logged from it, or when it is closed by hand; no other Connection closes it. Circumstances with Rules are the main path for events such as a hospital stay; Needs are the fallback.
 
 ### 4. Assignment and Suggestions
 
@@ -147,8 +147,11 @@ Mood exists to tune the Rules over time. The motivating question: is a Person be
 
 ### 9. Access and privacy
 
-- A Login is given by invitation only. Signing in uses no password: an emailed link or code.
-- Roles are Admin, Coordinator and Viewer. Custom Roles with finer permissions are part of the concept; permissions are designed so they can be added without rework.
+- A Login is given by invitation only. Signing in uses no password: a 6-digit emailed code, valid for 10 minutes. A device stays signed in for 90 days.
+- The built-in Roles are Admin and Viewer. Custom Roles with finer permissions are part of the concept; permissions are designed so they can be added without rework.
+- Coordinator is not a Role. It is a position on a Team, held by one of its Caregivers, and its abilities apply to that Team only. Circumstances and Preferences belong to a Person, so any Team's Coordinator or an Admin may set them. Membership status is set by Import, or by an Admin.
+- A Caregiver with a Login can log and correct their own Connections, whatever their Role.
+- The first Admin is named in the deployment's configuration.
 - What is private is configured, not fixed:
   - Each recordable field (note, Mood, Reason, Circumstance, each Custom field) has a setting for which Roles see it and whether it may appear in print.
   - A Reason or Circumstance can be marked Sensitive. Roles without access see a neutral label such as "care need".

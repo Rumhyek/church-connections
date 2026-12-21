@@ -12,10 +12,10 @@ Nothing here fixes visual design. Sections are listed in order of importance, wh
 | 2 | Care list | A committee Team decides who is going to whom | Large screen | All |
 | 2a | My visits | A Caregiver with Standing assignments sees whom to see next | Phone and large screen | All |
 | 2b | Care sheet | The printed agenda for a Team's meeting, or a Caregiver's own list | Print | All |
-| 2c | Households | The Coordinator gives each Household its Caregiver | Large screen | Coordinator, Admin |
+| 2c | Households | The Coordinator gives each Household its Caregiver | Large screen | The Team's Coordinator, Admin |
 | 3 | People | Find a Person or Household | Phone | All |
 | 4 | Person | Everything about one Person | Phone | All |
-| 5 | Log a Connection | Record a Connection in seconds | Phone | Coordinator, Admin, Caregivers with a Login |
+| 5 | Log a Connection | Record a Connection in seconds | Phone | A Team's Coordinator, Admin, Caregivers with a Login |
 | 6 | Timelines | Many Persons over time | Large screen | All |
 | 7 | Insights | Is the care working | Large screen | Admin |
 | 8 | Settings | Configure everything | Large screen | Admin |
@@ -44,7 +44,7 @@ Navigation is by task, not by area. Three verbs carry everything a person comes 
 
 This was chosen from four prototyped designs. A sidebar listing all eight areas was passable; a menu-free Home hub and Team tabs as primary navigation were rejected. The prototypes are on the `prototype` branch.
 
-**Signing in:** by invitation. The user enters their email and receives a link or code. There is no password and no self-registration.
+**Signing in:** by invitation. The user enters their email and receives a 6-digit code, valid for 10 minutes. A device stays signed in for 90 days. There is no password and no self-registration.
 
 ## Principles for every page
 
@@ -236,6 +236,8 @@ This was chosen from three prototyped designs. An A to Z directory by surname wi
 
 On a phone the chip row stays on one line and scrolls sideways; it does not wrap.
 
+Persons whose Membership status is not active (moved away, deceased) are left out unless the "Include inactive" chip is on. The "Flagged by Import" chip is shown to Admins only.
+
 ---
 
 ## 4. Person
@@ -291,7 +293,7 @@ This was chosen from three prototyped designs, then three variations of the winn
 
 1. **Visitee.** Pre-filled when coming from a Care list row or a Person page. Otherwise search. Offer the rest of the Household to include.
 2. **Caregiver.** Pre-filled with the signed-in user if they are a Caregiver, or with the assigned Caregiver. Otherwise pick from the Team.
-3. **Details, all pre-filled and changeable.** Date (today), Kind (the Caregiver's usual), Reason (from the Rule or Need being satisfied), Outcome (completed).
+3. **Details, all pre-filled and changeable.** Date (today), Kind (the Kind of the Rule being satisfied; Visit when there is none), Reason (from the Rule or Need being satisfied), Outcome (completed).
 4. **Mood.** Arrival face and Departure face, five faces each, skippable. Shown only for Kinds with real interaction.
 5. **Note.** Only if the Admin has enabled notes.
 6. **Save.**
@@ -343,6 +345,7 @@ This was chosen from three prototyped designs. The Connection written as one sen
 1. **Who and when.** Choose the set (a Team's Persons, a Caregiver's Standing assignments, a Household, a filter from People) and the span of time.
 2. **Rows.** One row per Person:
    - a mark per Connection: a round badge with a picture of its Kind (house for a Visit, phone for a Call, envelope for a Card, speech bubble for a Message), in that Kind's color with a white edge. Completed is filled, attempted is hollow, declined is hollow with a slash. No initials; who and when is shown on selecting the mark;
+   - a small dot on a mark when Mood was recorded, shown only to those allowed to see Mood;
    - all of a row's marks sit on one line and never stack;
    - a band per Circumstance;
    - empty space where nothing happened.
@@ -401,7 +404,7 @@ Insights shows one Rule at a time, with its Continuity and Interval comparisons 
 - **Arrival trend** is a line per pattern over the Timeline length, against the five faces. Each line is named at its right end and differs by dash as well as color.
 - **Not enough yet:** a pattern with fewer than 20 Connections with Mood shows a hatched placeholder and its count, never a bar or a line.
 - **A sentence under every chart** states the finding in plain words, so the page can be read without reading the charts.
-- **Coverage** runs along the bottom: the percent of covered Persons who were Current each month, and the count Uncovered each month, each with its sentence.
+- **Coverage** runs along the bottom: the percent of covered Persons who were Current each month, and the count Uncovered each month, each with its sentence. Past months cannot be rebuilt, because states are computed and not stored, so the app saves one small count per Rule each month (covered, Current, Uncovered) from the day it goes live. The charts start empty and fill in month by month.
 - **How to read this** is a card beside the charts: what Lift, Arrival trend, Continuity and Interval mean, the minimum count, and a reminder that one congregation produces small numbers and that a stated Preference outranks an inferred pattern.
 - Insights never changes a Rule. The only action is a link to that Rule in Settings.
 - Each chart has room to breathe; the page scrolls on a laptop instead of squeezing the charts to fit one screen.
@@ -424,6 +427,13 @@ This was chosen from three prototyped designs. A written report that could be re
 6. **Privacy.** Per field: which Roles see it, and whether it prints. Notes on or off.
 7. **Logins and Roles.** Invite, assign a Role, remove. Custom Roles.
 8. **Import.** Upload, column mapping, preview of changes, history of Imports, reminder age.
+9. **Fine tuning.** The church-wide values behind the lists and Insights. Each shows its default and a sentence on what it does.
+   - Due soon begins when a quarter of the Interval remains, never less than 2 days and never more than 30.
+   - A small set is at most 3 Caregivers.
+   - A Circumstance shows as up for review 7 days before its review date.
+   - Insights shows a comparison only from 20 Connections with Mood.
+   - Insights counts a Connection as a little late when it is up to half an Interval late, and very late beyond that.
+   - Insights judges Continuity over a Person's last 3 completed Connections under the Rule: one Caregiver is same Caregiver, two or three with someone repeating is small set, all different is rotating.
 
 **Workflow: Import**
 
@@ -447,7 +457,7 @@ Settings is the familiar settings layout: the eight sections in a list down the 
 
 **Teams.** One Team per row, down the page: its Team type, Coordinator and Caregivers, with links to its Standing assignments and its Rules. Edit changes the name, Team type, Coordinator and Caregivers. The Team type is chosen here and is not worked out from the Team's Rules: Committee (the Team decides who goes each time and plans from the Care list) or Standing (each Caregiver keeps their own Households and works from My visits). The Coordinator is one of the Team's Caregivers and cannot be removed while Coordinator.
 
-**Lists.** Kinds, Reasons, Membership statuses and Circumstances, one list per row, down the page. Each word shows its flags in words (Sensitive, Active, ongoing or temporary and its review period) and what uses it. Edit changes the flags, adds a word, and removes a word nothing uses yet.
+**Lists.** Kinds, Reasons, Membership statuses and Circumstances, one list per row, down the page. Adding a Kind means choosing its picture and color from a small fixed set, so it has a mark on a Timeline. Each word shows its flags in words (Sensitive, Active, ongoing or temporary and its review period) and what uses it. Edit changes the flags, adds a word, and removes a word nothing uses yet.
 
 **Import** is the four steps of the workflow above, in order, with the remembered column mapping as a two-column table, the names behind each count in the preview, and the history of Imports below.
 
