@@ -140,7 +140,7 @@ Mood exists to tune the Rules over time. The motivating question: is a Person be
 - Persons are matched on the Source system's own person ID, so a repeat Import updates and never duplicates.
 - Before anything is applied, the app shows what will change: new, changed, and no longer present.
 - A Person missing from a new export is kept with their full history and flagged for a leader to set the right Membership status. Nothing is deleted automatically.
-- The app reminds a Coordinator when the last Import is older than a set age (monthly by default).
+- The app reminds an Admin when the last Import is older than a set age (monthly by default). Import is the Admin's job, so Coordinators are not shown it.
 - Other Source systems are added as further mappings of the same Import.
 
 **Automatic sync** on a schedule is wanted. It is blocked on an open question; see below.

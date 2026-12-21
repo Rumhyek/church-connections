@@ -97,7 +97,7 @@ A Team's view of who needs a Connection and who is going. The center of the prod
 _Avoid:_ Dashboard, Meeting view, Report.
 
 **My visits**
-A Caregiver's own view of their Standing assignments, ranked by who to see next. A Team whose Team type is Standing gets this in place of a Care list. A working name.
+A Caregiver's own view of their Standing assignments, ranked by who to see next. A Team whose Team type is Standing gets this in place of a Care list. Opened for another Caregiver, its heading names them.
 
 **Care sheet**
 The printed agenda for a Team's meeting: one page, grouped by Needs, Overdue and Due soon, with room to write who is going. A Team whose Caregivers hold Standing assignments prints one sheet per Caregiver and a summary page.

@@ -109,6 +109,6 @@ Before the real application, a clickable prototype of the whole site is built fo
 
 ## Not yet decided
 
-- The transactional email provider.
-- Azure service tiers and their cost; check current prices before committing.
+- The transactional email provider. The leaning is Azure Communication Services Email, because everything else is on Azure and sign-in links are the only mail the app sends. Its current pricing and limits have not been checked; check them before this is settled.
+- Azure service tiers and their cost. These wait until the first deploy is being built; check current prices then.
 - Automatic sync with the Source system (see [concept.md](concept.md), open questions).

@@ -134,7 +134,7 @@ This was chosen from four prototyped designs. One long list, columns per Caregiv
 
 ### My visits (Standing Teams)
 
-Each Caregiver works their own list. Nobody decides who goes, and there is no plan to commit to: the Caregiver sees where they stand and logs visits as they happen. It does not depend on a meeting. "My visits" is a working name.
+Each Caregiver works their own list. Nobody decides who goes, and there is no plan to commit to: the Caregiver sees where they stand and logs visits as they happen. It does not depend on a meeting. When a Coordinator opens another Caregiver's list, the heading names that Caregiver ("Bernard's visits").
 
 **Sections**
 
@@ -174,7 +174,7 @@ This was chosen from three prototyped designs. A pace summary with "see next" ca
 
 **Rules:** one US Letter page for a committee Team's usual load, and one page per Caregiver for about a dozen due Households. Black and white safe. Fields not marked for print are omitted; Sensitive items show their neutral label.
 
-**Open:** whether a Need's text prints, or only that there is a Need.
+**A Need's text prints** on the Care sheet, so the Team can decide who goes. If the Need's Reason is Sensitive, the sheet shows only the neutral label.
 
 ### Households (Standing Teams)
 
@@ -330,7 +330,7 @@ This was chosen from three prototyped designs. The Connection written as one sen
 - After saving, the dialog confirms what was saved and offers Log another, the Person's page, or closing.
 - On a phone Log remains its own screen.
 
-**Open:** whether the Outcome tiles use plain words ("We met", "Tried, no answer", "They declined") beside the glossary terms.
+**The Outcome tiles** use the glossary words alone: Completed, Attempted, Declined. The picture on each tile carries the meaning, and the same three words appear on Timelines, the Care list and the Care sheet.
 
 ---
 
@@ -453,7 +453,6 @@ Settings is the familiar settings layout: the eight sections in a list down the 
 
 This was chosen from three prototyped designs. A front page of jobs in plain words, each opening a guided task, was not chosen. Nor was the whole configuration written out as one printable page of sentences, with a list of what needs attention at the top. The prototypes are on the `prototype` branch.
 
-**Open**
+**Renaming a word.** A word on a list can be renamed at any time, in use or not. The rename shows everywhere at once, history included, and the form says what it touches before saving ("This renames it on 83 Connections and 1 Rule"). A Membership status that the Import maps to keeps its mapping, so the Source system's value still lands on it.
 
-- Whether a word on a list can be renamed once it is in use.
-- Whether changing a Team's type is allowed while it has Standing assignments.
+**Changing a Team's type** is allowed while the Team has Standing assignments, with a warning, and deletes nothing. Standing to Committee: the Standing assignments are kept but no longer used, and the form says how many. Committee to Standing: every Household starts with no Caregiver yet, and the form says so. Changing back restores the earlier Standing assignments.
