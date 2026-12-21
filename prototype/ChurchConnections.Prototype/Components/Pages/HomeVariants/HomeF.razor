@@ -338,6 +338,11 @@
     private readonly Person me = PrototypeData.PersonById(Me);
 
     private bool isCoordinator;
+
+    // Import is the Admin's job: only an Admin sees who the last Import flagged and how old it is.
+    // PROTOTYPE: the signed-in user is a Coordinator; add ?as=admin to the address to see Home as an Admin.
+    [SupplyParameterFromQuery(Name = "as")] public string? ViewAs { get; set; }
+    private bool isAdmin;
     private List<Team> myTeams = [];
     private List<Team> coordinated = [];
 
@@ -365,6 +370,8 @@
         myTeams = PrototypeData.Teams.Where(t => t.CaregiverIds.Contains(Me)).ToList();
         coordinated = PrototypeData.Teams.Where(t => t.CoordinatorId == Me).ToList();
         isCoordinator = coordinated.Count > 0;
+        isAdmin = string.Equals(ViewAs, "admin", StringComparison.OrdinalIgnoreCase)
+            || PrototypeData.Logins.Any(l => l.PersonId == Me && l.Role == "Admin");
 
         // Mine: my Assignments on a committee Team, my Standing assignments on a same-Caregiver Team.
         var mine = myTeams
@@ -396,7 +403,7 @@
             .ToList();
 
         review = PrototypeData.UpForReview.ToList();
-        flags = PrototypeData.ImportFlags.ToList();
+        flags = isAdmin ? PrototypeData.ImportFlags.ToList() : [];
         uncovered = PrototypeData.Uncovered.ToList();
         sinceImport = PrototypeData.Today.DayNumber - PrototypeData.LastImport.DayNumber;
     }
@@ -429,11 +436,14 @@
 
             var stale = sinceImport > PrototypeData.ImportReminderDays;
             figs.Add(new(review.Count, "Circumstances up for review", "/people?filter=review", ReviewId));
-            figs.Add(new(flags.Count, "Flagged by the last Import", "/people?filter=import", ImportId));
             figs.Add(new(uncovered.Count, "Uncovered", "/people?filter=uncovered", UncoveredId));
-            figs.Add(new(sinceImport, "Days since the last Import", "/settings#import-h",
-                Sub: stale ? "Time for a new Import" : $"On {PrototypeData.Date(PrototypeData.LastImport)}",
-                Warn: stale));
+            if (isAdmin)
+            {
+                figs.Add(new(flags.Count, "Flagged by the last Import", "/people?filter=import", ImportId));
+                figs.Add(new(sinceImport, "Days since the last Import", "/settings?section=import",
+                    Sub: stale ? "Time for a new Import" : $"On {PrototypeData.Date(PrototypeData.LastImport)}",
+                    Warn: stale));
+            }
 
             yield return ("To decide", "hf-sum-decide", figs);
         }

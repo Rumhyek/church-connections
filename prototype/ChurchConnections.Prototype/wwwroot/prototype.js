@@ -31,5 +31,9 @@ window.prototypeHelpers = {
     },
     print() {
         window.print();
+    },
+    // Whether the window is wide enough for Log a Connection to open as a panel over the page.
+    isWide() {
+        return window.matchMedia('(min-width: 900px)').matches;
     }
 };

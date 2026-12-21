@@ -1,0 +1,98 @@
+@* PROTOTYPE: on a large screen, Log a Connection opens as a panel over the page you are on, so you keep your place.
+   Any link to /log is caught here: on a wide window the navigation is cancelled and the form opens in a dialog;
+   on a phone the link goes to the full /log page as before. Opening /log by its address still shows the full page. *@
+@using Microsoft.AspNetCore.WebUtilities
+@implements IDisposable
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (open)
+{
+    <div class="lo-scrim" @onclick="Close"></div>
+    <div class="lo-dialog" role="dialog" aria-modal="true" aria-label="Log a Connection" tabindex="-1" @ref="dialog" @onkeydown="OnKey">
+        <button type="button" class="btn btn-quiet lo-close" @onclick="Close">
+            <Icon Name="close" />
+            <span>Close</span>
+        </button>
+        <div class="lo-body">
+            <DynamicComponent @key="opened" Type="@variant.Component" Parameters="@(new Dictionary<string, object?> { ["PersonId"] = personId })" />
+        </div>
+    </div>
+}
+
+@code {
+    private bool open;
+    private bool focusDialog;
+    private int opened;
+    private int? personId;
+    private PageVariant variant = PageVariants.Default("/log")!;
+    private ElementReference dialog;
+    private IDisposable? registration;
+
+    protected override void OnInitialized()
+    {
+        registration = Nav.RegisterLocationChangingHandler(OnLocationChanging);
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private static bool IsLog(Uri uri) => string.Equals(uri.AbsolutePath.TrimEnd('/'), "/log", StringComparison.OrdinalIgnoreCase);
+
+    private async ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        var target = Nav.ToAbsoluteUri(context.TargetLocation);
+        if (!IsLog(target) || IsLog(new Uri(Nav.Uri))) return;
+
+        bool wide;
+        try
+        {
+            wide = await JS.InvokeAsync<bool>("prototypeHelpers.isWide");
+        }
+        catch (Exception)
+        {
+            return;
+        }
+        if (!wide) return;
+
+        context.PreventNavigation();
+        personId = QueryHelpers.ParseQuery(target.Query).TryGetValue("person", out var p) && int.TryParse(p, out var id) ? id : null;
+        variant = PageVariants.Default("/log")!;
+        opened++;
+        open = true;
+        focusDialog = true;
+        StateHasChanged();
+    }
+
+    // A link inside the panel (the Person's page, Home) leaves it.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (!open) return;
+        open = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Close() => open = false;
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Close();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusDialog) return;
+        focusDialog = false;
+        try
+        {
+            await dialog.FocusAsync();
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        registration?.Dispose();
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}
