@@ -1,0 +1,339 @@
+@* Home variant C, "Two hats": the page is split by what the signed-in Person is DOING, not by Team.
+   "People to see" is everything they are to do as a Caregiver, on all their Teams in one short list (Needs and Overdue
+   first, at most five, the rest one link away), under one row of their own counts by state.
+   "Things to decide" is everything waiting on them as a Coordinator: one row each, a number, a plain sentence and one
+   link, no names. A Person who is only a Caregiver sees only the first part (isCoordinator is false, no switch).
+   Wide: the two parts side by side, seeing wider, deciding narrower. Narrow: a two-button switch at the top flips
+   between them, so neither is buried under the other. The bet: visiting and organizing are different moments and
+   different moods; kept apart, each stays short. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page hc">
+    <header class="page-title hc-title">
+        <h1>Hello, @me.FirstName</h1>
+        <p>@SubtitleText()</p>
+    </header>
+
+    @if (isCoordinator)
+    {
+        <div class="switch" role="group" aria-label="Show">
+            <button type="button" class="seg" aria-pressed="@Pressed(Hat.See)" aria-controls="hc-see" @onclick="() => Show(Hat.See)">
+                <span>To see</span>
+                <span class="seg-count">@due.Count</span>
+                <span class="visually-hidden">@(due.Count == 1 ? "person" : "people")</span>
+            </button>
+            <button type="button" class="seg" aria-pressed="@Pressed(Hat.Decide)" aria-controls="hc-decide" @onclick="() => Show(Hat.Decide)">
+                <span>To decide</span>
+                <span class="seg-count">@decisions.Count</span>
+                <span class="visually-hidden">@(decisions.Count == 1 ? "thing" : "things")</span>
+            </button>
+        </div>
+    }
+
+    <div class="hats @(isCoordinator ? "hats-two" : "hats-one")">
+        @* ---------- Hat one: the Caregiver. Who to see, across every Team. ---------- *@
+        <section id="hc-see" class="hat @OffClass(Hat.See)" aria-labelledby="see-h">
+            <div class="hat-head">
+                <h2 id="see-h">People to see</h2>
+                @if (myTeams.Count > 0)
+                {
+                    <div class="load">
+                        <span class="small muted">Your lists:</span>
+                        <ul aria-label="Everyone on your lists, by state">
+                            @if (needs > 0)
+                            {
+                                <li><span class="chip chip-highlight">Need <span class="count">@needs</span></span></li>
+                            }
+                            <li><StateChip State="CareState.Overdue" Count="@overdue" /></li>
+                            <li><StateChip State="CareState.DueSoon" Count="@dueSoon" /></li>
+                            <li><StateChip State="CareState.Current" Count="@current" /></li>
+                        </ul>
+                    </div>
+                }
+            </div>
+
+            @if (myTeams.Count == 0)
+            {
+                <p class="muted">You are not a Caregiver on any Team.</p>
+            }
+            else if (due.Count == 0)
+            {
+                <p class="settled"><Icon Name="check" Size="20" /> <span>Nobody on your lists is due. Everyone is Current.</span></p>
+            }
+            else
+            {
+                <ol class="people">
+                    @foreach (var row in shown)
+                    {
+                        <li class="person">
+                            <div class="who">
+                                <p class="who-line">
+                                    <a class="name" href="@row.Href">@row.Who</a>
+                                    <span class="team small muted">@TeamLabel(row)</span>
+                                </p>
+                                <p class="why">
+                                    @if (row.IsNeed)
+                                    {
+                                        <span class="chip chip-highlight">Need</span>
+                                    }
+                                    else
+                                    {
+                                        <StateChip State="row.State" />
+                                    }
+                                    <span>@WhyText(row)</span>
+                                </p>
+                            </div>
+                            <a class="btn btn-quiet log" href="@LogHref(row)">Log<span class="visually-hidden"> a @KindWord(row) with @row.Who</span></a>
+                        </li>
+                    }
+                </ol>
+            }
+
+            @if (myTeams.Count > 0)
+            {
+                <ul class="onward" aria-label="Your full lists">
+                    @foreach (var t in myTeams)
+                    {
+                        var hidden = due.Count(r => r.TeamKey == t.Key) - shown.Count(r => r.TeamKey == t.Key);
+                        <li>
+                            <a class="onward-link" href="/care-list?team=@t.Key">
+                                <span>@OnwardText(t, hidden)</span>
+                                <Icon Name="forward" Size="20" />
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @* ---------- Hat two: the Coordinator. What is waiting on a decision; numbers, not names. ---------- *@
+        @if (isCoordinator)
+        {
+            <section id="hc-decide" class="hat @OffClass(Hat.Decide)" aria-labelledby="decide-h">
+                <div class="hat-head hat-head-stack">
+                    <h2 id="decide-h">Things to decide</h2>
+                    <p class="small muted">Waiting on you as Coordinator of @JoinNames(coordinated).</p>
+                </div>
+
+                @if (decisions.Count == 0)
+                {
+                    <p class="settled"><Icon Name="check" Size="20" /> <span>Nothing is waiting on you.</span></p>
+                }
+                else
+                {
+                    <ul class="decisions">
+                        @foreach (var d in decisions)
+                        {
+                            <li>
+                                <a class="decision" href="@d.Href">
+                                    <span class="num">@d.Count</span>
+                                    <span class="what">@d.Sentence</span>
+                                    <span class="go"><span>@d.Action</span> <Icon Name="forward" Size="20" /></span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @foreach (var t in settled)
+                {
+                    <p class="settled small"><Icon Name="check" Size="20" /> <span>Everyone due on @t.Name has someone going.</span></p>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private const int Me = PrototypeData.CurrentUserId;
+    private const int ShowAtMost = 5;
+
+    private enum Hat { See, Decide }
+
+    /// <summary>One thing waiting on the Coordinator: a number, a sentence that follows it, where to go and what to do there.</summary>
+    private sealed record Decision(int Count, string Sentence, string Href, string Action);
+
+    private readonly Person me = PrototypeData.PersonById(Me);
+
+    private Hat hat = Hat.See;
+    private bool isCoordinator;
+
+    // Teams the user is a Caregiver on, and Teams the user coordinates.
+    private List<Team> myTeams = [];
+    private List<Team> coordinated = [];
+
+    // The user's own rows, across every Team: counts by state, the due ones in order, and the few shown.
+    private int needs, overdue, dueSoon, current;
+    private List<CareListRow> due = [];
+    private List<CareListRow> shown = [];
+
+    private List<Decision> decisions = [];
+    // Committee Teams where everyone due already has someone going.
+    private List<Team> settled = [];
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Load();
+        // Nothing to see but something to decide: open on deciding.
+        if (due.Count == 0 && decisions.Count > 0) hat = Hat.Decide;
+    }
+
+    private void Load()
+    {
+        myTeams = PrototypeData.Teams.Where(t => t.CaregiverIds.Contains(Me)).ToList();
+        coordinated = PrototypeData.Teams.Where(t => t.CoordinatorId == Me).ToList();
+        isCoordinator = coordinated.Count > 0;
+
+        // Mine: my Assignments on a committee Team, my Standing assignments on a same-Caregiver Team.
+        var mine = myTeams
+            .SelectMany(t => Session.Rows(t))
+            .Where(r => r.AssignedId == Me || r.StandingCaregiverId == Me)
+            .ToList();
+
+        needs = mine.Count(r => r.IsNeed);
+        overdue = mine.Count(r => !r.IsNeed && r.State == CareState.Overdue);
+        dueSoon = mine.Count(r => !r.IsNeed && r.State == CareState.DueSoon);
+        current = mine.Count(r => !r.IsNeed && r.State == CareState.Current);
+
+        // Needs, then Overdue by Lateness, then Due soon: a week-late hospital visit outranks a month-late yearly one.
+        due = mine.Where(r => r.Rank <= 2).OrderBy(r => r.Rank).ThenByDescending(r => r.Lateness).ToList();
+        shown = due.Take(ShowAtMost).ToList();
+
+        BuildDecisions();
+    }
+
+    private void BuildDecisions()
+    {
+        var list = new List<Decision>();
+        settled = [];
+
+        foreach (var t in coordinated)
+        {
+            if (PrototypeData.IsStandingTeam(t))
+            {
+                var waiting = Session.Rows(t).Count(r => r.StandingCaregiverId is null && !r.IsNeed);
+                if (waiting > 0)
+                {
+                    list.Add(new(waiting,
+                        $"{(waiting == 1 ? "Household" : "Households")} on {t.Name} {(waiting == 1 ? "has" : "have")} no Caregiver yet",
+                        $"/care-list/households?team={t.Key}",
+                        "Assign Households"));
+                }
+            }
+            else
+            {
+                var notAssigned = Session.Counts(t).NotAssigned;
+                if (notAssigned > 0)
+                {
+                    list.Add(new(notAssigned,
+                        $"on {t.Name} {(notAssigned == 1 ? "is" : "are")} due with no one going",
+                        $"/care-list?team={t.Key}",
+                        "Open the Care list"));
+                }
+                else
+                {
+                    settled.Add(t);
+                }
+            }
+        }
+
+        var review = PrototypeData.UpForReview.Count();
+        if (review > 0)
+        {
+            list.Add(new(review,
+                review == 1 ? "Circumstance is up for review" : "Circumstances are up for review",
+                "/people?filter=review",
+                review == 1 ? "Review it" : "Review them"));
+        }
+
+        var flagged = PrototypeData.ImportFlags.Count;
+        if (flagged > 0)
+        {
+            list.Add(new(flagged,
+                flagged == 1 ? "Person was flagged by the last Import" : "Persons were flagged by the last Import",
+                "/people?filter=import",
+                flagged == 1 ? "Check it" : "Check them"));
+        }
+
+        var uncovered = PrototypeData.Uncovered.Count();
+        if (uncovered > 0)
+        {
+            list.Add(new(uncovered,
+                uncovered == 1 ? "Person is Uncovered: no Rule covers them" : "Persons are Uncovered: no Rule covers them",
+                "/people?filter=uncovered",
+                "See who"));
+        }
+
+        var sinceImport = PrototypeData.Today.DayNumber - PrototypeData.LastImport.DayNumber;
+        if (sinceImport > PrototypeData.ImportReminderDays)
+        {
+            list.Add(new(sinceImport,
+                $"days since the last Import, on {PrototypeData.Date(PrototypeData.LastImport)}. Time for a fresh export from the Source system.",
+                "/settings#import-h",
+                "Go to Import"));
+        }
+
+        decisions = list;
+    }
+
+    private void Show(Hat which) => hat = which;
+
+    private string Pressed(Hat which) => hat == which ? "true" : "false";
+
+    // Only narrow screens hide the part not chosen (see the CSS); wide screens show both.
+    private string OffClass(Hat which) => isCoordinator && hat != which ? "is-off" : "";
+
+    private string SubtitleText()
+    {
+        var parts = new List<string> { PrototypeData.LongDate(PrototypeData.Today) };
+        if (myTeams.Count > 0) parts.Add($"Caregiver on {JoinNames(myTeams)}");
+        if (coordinated.Count > 0) parts.Add($"Coordinator of {JoinNames(coordinated)}");
+        return string.Join(" · ", parts);
+    }
+
+    // "Elders", "Elders and We Care Committee", "A, B and C".
+    private static string JoinNames(IEnumerable<Team> teams)
+    {
+        var names = teams.Select(t => t.Name).ToArray();
+        return names.Length <= 1
+            ? string.Concat(names)
+            : string.Join(", ", names.Take(names.Length - 1)) + " and " + names[^1];
+    }
+
+    // The Team as a small label; on a committee Team the row is there because it is the user's Assignment.
+    private static string TeamLabel(CareListRow r) =>
+        PrototypeData.IsStandingTeam(r.Team) ? r.Team.Name : $"{r.Team.Name} · your Assignment";
+
+    // Why, in plain words: "Had a fall at home; asked for a call · raised 5 days ago", "Yearly Elder visit · 3 weeks late".
+    private static string WhyText(CareListRow r) =>
+        r.IsNeed ? $"{r.NeedText} · {r.LatenessText}" : $"{r.RuleName} · {r.LatenessText}";
+
+    // "12 more on My visits", "Open the We Care Committee Care list".
+    private static string OnwardText(Team t, int hidden)
+    {
+        var place = PrototypeData.IsStandingTeam(t) ? "My visits" : $"the {t.Name} Care list";
+        return hidden > 0 ? $"{hidden} more on {place}" : $"Open {place}";
+    }
+
+    private static string KindWord(CareListRow r) => r.Rule?.Kind switch
+    {
+        null => "Connection",
+        "Visit" => "visit",
+        "Card or Call" => "card or call",
+        var k => k.ToLowerInvariant(),
+    };
+
+    // The Log page pre-fills from a real Person; an invented (padded) row just opens it.
+    private static string LogHref(CareListRow r) =>
+        r.IsInvented || PrototypeData.FindPerson(r.PersonId) is null ? "/log" : $"/log?person={r.PersonId}";
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

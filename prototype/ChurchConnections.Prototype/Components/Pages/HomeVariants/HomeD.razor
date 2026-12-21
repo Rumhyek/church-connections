@@ -1,0 +1,462 @@
+@* Home variant D, "The numbers are the tabs": C's two hats, split into a summary and a detail, with one control for both.
+   The summary is a row of number tiles in two clusters: "Yours to see" (Need, Overdue, Due soon, with Current as a
+   plain figure beside the heading) and "To decide" (No one going, one tile per coordinated Team, then Circumstances up
+   for review, Flagged by Import, Uncovered and the days since the last Import). Each tile is a tab: pressing it fills
+   the detail area below with the rows behind that number. A zero tile stays visible but quiet and cannot be pressed.
+   The page opens on the most urgent non-zero tile. A Person who coordinates nothing sees only the first cluster.
+   The bet: the numbers ARE the navigation, so the summary is never a dead end and the detail never needs its own tabs. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page hd">
+    <header class="page-title hd-title">
+        <h1>Hello, @me.FirstName</h1>
+        <p>@SubtitleText()</p>
+    </header>
+
+    @* ---------- Summary: every number, no names ---------- *@
+    <section class="summary" aria-labelledby="hd-sum-h">
+        <h2 id="hd-sum-h" class="visually-hidden">At a glance</h2>
+
+        <div class="clusters">
+            @if (myTeams.Count > 0)
+            {
+                <div class="cluster" style="--tiles: @seeTiles.Count">
+                    <div class="cluster-head">
+                        <h3 id="hd-see-h">Yours to see</h3>
+                        <p class="current small">
+                            <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+                            <span><span class="count">@current</span> Current</span>
+                        </p>
+                    </div>
+                    <div class="tiles" role="tablist" aria-labelledby="hd-see-h">
+                        @foreach (var t in seeTiles)
+                        {
+                            @TileButton(t)
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (isCoordinator)
+            {
+                <div class="cluster" style="--tiles: @decideTiles.Count">
+                    <div class="cluster-head">
+                        <h3 id="hd-decide-h">To decide</h3>
+                        <p class="small muted">As Coordinator of @JoinNames(coordinated)</p>
+                    </div>
+                    <div class="tiles" role="tablist" aria-labelledby="hd-decide-h">
+                        @foreach (var t in decideTiles)
+                        {
+                            @TileButton(t)
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    @* ---------- Detail: the rows behind the chosen number ---------- *@
+    @if (Selected is { } sel)
+    {
+        <section id="hd-panel" class="detail" role="tabpanel" aria-labelledby="hd-tab-@sel.Id">
+            <div class="detail-head">
+                <h2>@PanelHeading(sel)</h2>
+                <p class="small muted">@PanelLead(sel)</p>
+            </div>
+
+            @switch (sel.Kind)
+            {
+                case Kind.Need:
+                case Kind.Overdue:
+                case Kind.DueSoon:
+                    var rank = sel.Kind == Kind.Need ? 0 : sel.Kind == Kind.Overdue ? 1 : 2;
+                    var rows = due.Where(r => r.Rank == rank).ToList();
+                    var shownRows = rows.Take(ShowAtMost).ToList();
+                    <ol class="panel rows">
+                        @foreach (var row in shownRows)
+                        {
+                            <li class="row">
+                                <p class="who">
+                                    <a class="name" href="@row.Href">@row.Who</a>
+                                    <span class="small muted">@TeamLabel(row)</span>
+                                </p>
+                                <p class="why">
+                                    @if (row.IsNeed)
+                                    {
+                                        <span class="chip chip-highlight">Need</span>
+                                    }
+                                    else
+                                    {
+                                        <StateChip State="row.State" />
+                                    }
+                                    <span>@WhyText(row)</span>
+                                </p>
+                                <a class="btn btn-quiet log" href="@LogHref(row)">Log<span class="visually-hidden"> a @KindWord(row) with @row.Who</span></a>
+                            </li>
+                        }
+                    </ol>
+                    <ul class="onward" aria-label="Your full lists">
+                        @foreach (var t in myTeams)
+                        {
+                            var hidden = rows.Count(r => r.TeamKey == t.Key) - shownRows.Count(r => r.TeamKey == t.Key);
+                            <li>
+                                <a class="onward-link" href="/care-list?team=@t.Key">
+                                    <span>@OnwardText(t, hidden)</span>
+                                    <Icon Name="forward" Size="20" />
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                    break;
+
+                case Kind.NoOneGoing:
+                    var team = sel.Team!;
+                    var standing = PrototypeData.IsStandingTeam(team);
+                    var waiting = Waiting(team);
+                    var firstWaiting = waiting.Take(ShowAtMost).ToList();
+                    <ol class="panel entries">
+                        @foreach (var row in firstWaiting)
+                        {
+                            <li class="entry">
+                                <a class="name" href="@row.Href">@row.Who</a>
+                                <span class="why">
+                                    @if (row.IsNeed)
+                                    {
+                                        <span class="chip chip-highlight">Need</span>
+                                    }
+                                    else
+                                    {
+                                        <StateChip State="row.State" />
+                                    }
+                                    <span class="muted">@WhyText(row)</span>
+                                </span>
+                            </li>
+                        }
+                    </ol>
+                    if (waiting.Count > firstWaiting.Count)
+                    {
+                        <p class="small muted">and @(waiting.Count - firstWaiting.Count) more.</p>
+                    }
+                    <p>
+                        <a class="btn btn-primary" href="@(standing ? $"/care-list/households?team={team.Key}" : $"/care-list?team={team.Key}")">
+                            <span>@(standing ? $"Assign Households on {team.Name}" : $"Open the {team.Name} Care list")</span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </p>
+                    break;
+
+                case Kind.Review:
+                case Kind.Flagged:
+                case Kind.Uncovered:
+                    var items = NameItems(sel.Kind);
+                    var firstItems = items.Take(ShowAtMost).ToList();
+                    <ul class="panel entries">
+                        @foreach (var item in firstItems)
+                        {
+                            <li class="entry">
+                                <a class="name" href="@item.Href">@item.Name</a>
+                                <span class="muted">@item.Note</span>
+                            </li>
+                        }
+                    </ul>
+                    <p>
+                        <a class="onward-link" href="@PeopleHref(sel.Kind)">
+                            <span>@PeopleLinkText(sel.Kind, items.Count - firstItems.Count)</span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </p>
+                    break;
+
+                case Kind.Import:
+                    <div class="panel import">
+                        <p>
+                            The last Import was @PrototypeData.Span(sinceImport) ago, on @PrototypeData.Date(PrototypeData.LastImport).
+                            @if (sel.Warn)
+                            {
+                                <span>Time for a fresh export from the Source system.</span>
+                            }
+                        </p>
+                        @if (PrototypeData.ImportHistory.FirstOrDefault() is { } run)
+                        {
+                            <p class="muted">It added @run.New, changed @run.Changed and found @run.NoLongerPresent no longer in the Source system.</p>
+                        }
+                    </div>
+                    <p>
+                        <a class="btn btn-primary" href="/settings#import-h">
+                            <span>Go to Import</span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </p>
+                    break;
+            }
+        </section>
+    }
+    else if (myTeams.Count == 0 && !isCoordinator)
+    {
+        <p class="muted">You are not a Caregiver on any Team.</p>
+    }
+    else
+    {
+        <p class="settled"><Icon Name="check" Size="20" /> <span>Nobody on your lists is due, and nothing is waiting on you.</span></p>
+    }
+</div>
+
+@code {
+    private const int Me = PrototypeData.CurrentUserId;
+    private const int ShowAtMost = 6;
+
+    private enum Kind { Need, Overdue, DueSoon, NoOneGoing, Review, Flagged, Uncovered, Import }
+
+    /// <summary>One number tile: its tab id, what it counts, the count, a short label, the Team it is about, whether it warns.</summary>
+    private sealed record Tile(string Id, Kind Kind, int Count, string Label, Team? Team = null, bool Warn = false);
+
+    /// <summary>A Person named in a Coordinator list: name, where they go, and a muted reason.</summary>
+    private sealed record NameItem(string Name, string Href, string Note);
+
+    private readonly Person me = PrototypeData.PersonById(Me);
+
+    private bool isCoordinator;
+    private List<Team> myTeams = [];
+    private List<Team> coordinated = [];
+
+    // The user's own rows across every Team: counts by state and the due ones in order.
+    private int needs, overdue, dueSoon, current;
+    private List<CareListRow> due = [];
+    private int sinceImport;
+
+    private List<Tile> seeTiles = [];
+    private List<Tile> decideTiles = [];
+    private string? selectedId;
+
+    private Tile? Selected => seeTiles.Concat(decideTiles).FirstOrDefault(t => t.Id == selectedId);
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Load();
+    }
+
+    private void Load()
+    {
+        myTeams = PrototypeData.Teams.Where(t => t.CaregiverIds.Contains(Me)).ToList();
+        coordinated = PrototypeData.Teams.Where(t => t.CoordinatorId == Me).ToList();
+        isCoordinator = coordinated.Count > 0;
+
+        // Mine: my Assignments on a committee Team, my Standing assignments on a same-Caregiver Team.
+        var mine = myTeams
+            .SelectMany(t => Session.Rows(t))
+            .Where(r => r.AssignedId == Me || r.StandingCaregiverId == Me)
+            .ToList();
+
+        needs = mine.Count(r => r.IsNeed);
+        overdue = mine.Count(r => !r.IsNeed && r.State == CareState.Overdue);
+        dueSoon = mine.Count(r => !r.IsNeed && r.State == CareState.DueSoon);
+        current = mine.Count(r => !r.IsNeed && r.State == CareState.Current);
+
+        // Needs, then Overdue by Lateness, then Due soon.
+        due = mine.Where(r => r.Rank <= 2).OrderBy(r => r.Rank).ThenByDescending(r => r.Lateness).ToList();
+
+        seeTiles =
+        [
+            new("need", Kind.Need, needs, needs == 1 ? "Need" : "Needs"),
+            new("overdue", Kind.Overdue, overdue, "Overdue"),
+            new("due-soon", Kind.DueSoon, dueSoon, "Due soon"),
+        ];
+
+        var decide = new List<Tile>();
+        if (isCoordinator)
+        {
+            foreach (var t in coordinated)
+            {
+                var standing = PrototypeData.IsStandingTeam(t);
+                decide.Add(new($"team-{t.Key}", Kind.NoOneGoing, Waiting(t).Count, standing ? "No Caregiver yet" : "No one going", t));
+            }
+
+            var uncovered = PrototypeData.Uncovered.Count();
+            sinceImport = PrototypeData.Today.DayNumber - PrototypeData.LastImport.DayNumber;
+            decide.Add(new("review", Kind.Review, PrototypeData.UpForReview.Count(), "Up for review"));
+            decide.Add(new("flagged", Kind.Flagged, PrototypeData.ImportFlags.Count, "Flagged by Import"));
+            decide.Add(new("uncovered", Kind.Uncovered, uncovered, "Uncovered", Warn: uncovered > 0));
+            decide.Add(new("import", Kind.Import, sinceImport, sinceImport == 1 ? "Day since Import" : "Days since Import",
+                Warn: sinceImport > PrototypeData.ImportReminderDays));
+        }
+        decideTiles = decide;
+
+        // Keep the chosen tile while it still has something behind it; otherwise move to the most urgent one.
+        if (Selected is not { Count: > 0 })
+        {
+            selectedId = seeTiles.Concat(decideTiles)
+                .FirstOrDefault(t => t.Count > 0 && (t.Kind != Kind.Import || t.Warn))?.Id;
+        }
+    }
+
+    // Due with no one going on a committee Team (matches TeamCounts.NotAssigned);
+    // Households with no Caregiver yet on a same-Caregiver Team.
+    private List<CareListRow> Waiting(Team t) => PrototypeData.IsStandingTeam(t)
+        ? Session.Rows(t).Where(r => r.StandingCaregiverId is null && !r.IsNeed).ToList()
+        : Session.Rows(t).Where(r => r.Rank <= 2 && r.AssignedId is null).ToList();
+
+    private void Select(Tile t)
+    {
+        if (t.Count > 0) selectedId = t.Id;
+    }
+
+    private string SelectedText(Tile t) => t.Id == selectedId ? "true" : "false";
+
+    private string TileClass(Tile t)
+    {
+        var css = t.Kind switch
+        {
+            Kind.Need => "tile-need",
+            Kind.Overdue => "tile-overdue",
+            Kind.DueSoon => "tile-due-soon",
+            _ => t.Warn ? "tile-warn" : "",
+        };
+        if (t.Count == 0) css += " is-zero";
+        return css;
+    }
+
+    private RenderFragment TileButton(Tile t) =>
+        @<button type="button" role="tab" id="hd-tab-@t.Id" class="tile @TileClass(t)"
+                 aria-selected="@SelectedText(t)" aria-controls="hd-panel" disabled="@(t.Count == 0)"
+                 @onclick="() => Select(t)">
+            <span class="tile-num">@t.Count</span>
+            <span class="tile-label">
+                @switch (t.Kind)
+                {
+                    case Kind.Need:
+                        <span class="need-mark">@t.Label</span>
+                        break;
+                    case Kind.Overdue:
+                        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                        <span>@t.Label</span>
+                        break;
+                    case Kind.DueSoon:
+                        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+                        <span>@t.Label</span>
+                        break;
+                    default:
+                        if (t.Warn)
+                        {
+                            <Icon Name="warning" Size="16" />
+                        }
+                        <span>@t.Label</span>
+                        break;
+                }
+            </span>
+            @if (t.Team is not null && coordinated.Count > 1)
+            {
+                <span class="tile-team"><span class="visually-hidden">on </span>@t.Team.Name</span>
+            }
+        </button>;
+
+    private string PanelHeading(Tile t) => t.Kind switch
+    {
+        Kind.Need => "Needs on your lists",
+        Kind.Overdue => "Overdue on your lists",
+        Kind.DueSoon => "Due soon on your lists",
+        Kind.NoOneGoing when PrototypeData.IsStandingTeam(t.Team!) => $"No Caregiver yet on {t.Team!.Name}",
+        Kind.NoOneGoing => $"No one going on {t.Team!.Name}",
+        Kind.Review => "Circumstances up for review",
+        Kind.Flagged => "Flagged by the last Import",
+        Kind.Uncovered => "Uncovered",
+        _ => "The last Import",
+    };
+
+    private string PanelLead(Tile t) => t.Kind switch
+    {
+        Kind.Need or Kind.Overdue or Kind.DueSoon =>
+            $"{t.Count} across {JoinNames(myTeams)}, most urgent first.",
+        Kind.NoOneGoing when PrototypeData.IsStandingTeam(t.Team!) =>
+            $"{t.Count} {(t.Count == 1 ? "Household has" : "Households have")} no Caregiver yet.",
+        Kind.NoOneGoing =>
+            $"{t.Count} {(t.Count == 1 ? "is" : "are")} due with no one going yet.",
+        Kind.Review =>
+            $"{t.Count} {(t.Count == 1 ? "Circumstance is" : "Circumstances are")} due for review within a week.",
+        Kind.Flagged =>
+            $"{t.Count} {(t.Count == 1 ? "Person" : "Persons")} to check after the last Import.",
+        Kind.Uncovered =>
+            $"{t.Count} {(t.Count == 1 ? "Person is" : "Persons are")} not covered by any Rule.",
+        _ => $"{t.Count} {(t.Count == 1 ? "day" : "days")} ago.",
+    };
+
+    private static List<NameItem> NameItems(Kind kind) => kind switch
+    {
+        Kind.Review => PrototypeData.UpForReview.Select(c =>
+        {
+            var p = PrototypeData.PersonById(c.PersonId);
+            var when = c.Review < PrototypeData.Today ? "was due" : "due";
+            return new NameItem(p.FullName, $"/people/{p.Id}", $"{c.Name} · review {when} {PrototypeData.Date(c.Review!.Value)}");
+        }).ToList(),
+        Kind.Flagged => PrototypeData.ImportFlags
+            .Select(f => new NameItem(PrototypeData.PersonById(f.PersonId).FullName, $"/people/{f.PersonId}", f.Reason))
+            .ToList(),
+        _ => PrototypeData.Uncovered
+            .Select(p => new NameItem(p.FullName, $"/people/{p.Id}", $"{p.Membership}; no Rule covers them"))
+            .ToList(),
+    };
+
+    private static string PeopleHref(Kind kind) => kind switch
+    {
+        Kind.Review => "/people?filter=review",
+        Kind.Flagged => "/people?filter=import",
+        _ => "/people?filter=uncovered",
+    };
+
+    // "See them on People", "4 more on People".
+    private static string PeopleLinkText(Kind kind, int hidden) =>
+        hidden > 0 ? $"{hidden} more on People" : kind == Kind.Review ? "Review them on People" : "See them on People";
+
+    private string SubtitleText()
+    {
+        var parts = new List<string> { PrototypeData.LongDate(PrototypeData.Today) };
+        if (myTeams.Count > 0) parts.Add($"Caregiver on {JoinNames(myTeams)}");
+        if (coordinated.Count > 0) parts.Add($"Coordinator of {JoinNames(coordinated)}");
+        return string.Join(" · ", parts);
+    }
+
+    // "Elders", "Elders and We Care Committee", "A, B and C".
+    private static string JoinNames(IEnumerable<Team> teams)
+    {
+        var names = teams.Select(t => t.Name).ToArray();
+        return names.Length <= 1
+            ? string.Concat(names)
+            : string.Join(", ", names.Take(names.Length - 1)) + " and " + names[^1];
+    }
+
+    // The Team as a small label; on a committee Team the row is there because it is the user's Assignment.
+    private static string TeamLabel(CareListRow r) =>
+        PrototypeData.IsStandingTeam(r.Team) ? r.Team.Name : $"{r.Team.Name} · your Assignment";
+
+    // "Had a fall at home; asked for a call · raised 5 days ago", "Yearly Elder visit · 3 weeks late".
+    private static string WhyText(CareListRow r) =>
+        r.IsNeed ? $"{r.NeedText} · {r.LatenessText}" : $"{r.RuleName} · {r.LatenessText}";
+
+    // "3 more on My visits", "Open the We Care Committee Care list".
+    private static string OnwardText(Team t, int hidden)
+    {
+        var place = PrototypeData.IsStandingTeam(t) ? "My visits" : $"the {t.Name} Care list";
+        return hidden > 0 ? $"{hidden} more on {place}" : $"Open {place}";
+    }
+
+    private static string KindWord(CareListRow r) => r.Rule?.Kind switch
+    {
+        null => "Connection",
+        "Visit" => "visit",
+        "Card or Call" => "card or call",
+        var k => k.ToLowerInvariant(),
+    };
+
+    // The Log page pre-fills from a real Person; an invented (padded) row just opens it.
+    private static string LogHref(CareListRow r) =>
+        r.IsInvented || PrototypeData.FindPerson(r.PersonId) is null ? "/log" : $"/log?person={r.PersonId}";
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

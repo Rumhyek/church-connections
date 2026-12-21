@@ -1,0 +1,447 @@
+@* Home variant A, "Next up": one ranked queue, like a short to-do list for today. Everything that wants the signed-in
+   user's attention, from every source, is merged into one list by urgency: open Needs assigned to them, their Overdue
+   Connections (committee Assignments and Elder Households together), a Coordinator's "due with no one going",
+   Circumstances up for review, Due soon, then Import and coverage housekeeping. Each item is who or what, why, and
+   exactly one action. Capped at eight, with an "and N more" link per source, so the page never grows long. Team counts
+   are a slim strip beside the queue (wide) or below it (phone). The bet: the user never chooses where to go; the page
+   tells them the next thing. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page home-a">
+    <header class="page-title head">
+        <h1 id="next-h">Next up</h1>
+        <p>Hello, @me.FirstName. Here is what is waiting on you, the most pressing first.</p>
+    </header>
+
+    <div class="layout">
+        <div class="main">
+            @if (shown.Count == 0)
+            {
+                <div class="calm">
+                    <span class="calm-mark"><Icon Name="check" Size="32" /></span>
+                    <div class="calm-text">
+                        <p class="calm-title">Nothing is waiting on you</p>
+                        <p class="muted">@CalmText</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <ol class="queue" aria-labelledby="next-h">
+                    @for (var n = 0; n < shown.Count; n++)
+                    {
+                        var item = shown[n];
+                        var first = n == 0;
+                        <li class="item" @key="item.Key">
+                            <p class="title">@item.Title</p>
+                            <p class="why">
+                                @if (item.IsNeed)
+                                {
+                                    <span class="chip chip-highlight">Need</span>
+                                }
+                                else if (item.State is { } state)
+                                {
+                                    <StateChip State="state" />
+                                }
+                                else if (item.TagText is not null)
+                                {
+                                    <span class="chip chip-line">
+                                        @if (item.TagIcon is not null)
+                                        {
+                                            <Icon Name="@item.TagIcon" Size="18" />
+                                        }
+                                        <span>@item.TagText</span>
+                                    </span>
+                                }
+                                <span class="why-text">
+                                    <span>@item.Why</span>
+                                    @if (item.Where is not null)
+                                    {
+                                        <span class="muted"> · @item.Where</span>
+                                    }
+                                </span>
+                            </p>
+                            <a class="btn @(first ? "btn-primary" : "btn-quiet") act" href="@item.Href">@item.Action<span class="visually-hidden">@item.ActionHidden</span></a>
+                        </li>
+                    }
+                </ol>
+            }
+
+            @if (more.Count > 0)
+            {
+                <ul class="more" aria-label="More waiting">
+                    @foreach (var line in more)
+                    {
+                        <li>
+                            <a class="more-link" href="@line.Href">
+                                <span>@line.Text</span>
+                                @if (line.Detail is not null)
+                                {
+                                    <span class="more-detail">(@line.Detail)</span>
+                                }
+                                <Icon Name="forward" Size="20" />
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <section class="teams" aria-labelledby="teams-h">
+            <h2 id="teams-h" class="teams-h">Your Teams</h2>
+            @if (teams.Count == 0)
+            {
+                <p class="muted">You are not on any Team.</p>
+            }
+            else
+            {
+                <ul class="team-list">
+                    @foreach (var t in teams)
+                    {
+                        <li>
+                            <a class="team" href="/care-list?team=@t.Team.Key">
+                                <span class="team-head">
+                                    <span class="team-name">@t.Team.Name</span>
+                                    <span class="small muted">@t.Dest · @t.Role</span>
+                                </span>
+                                <span class="team-counts">
+                                    @if (t.Needs > 0)
+                                    {
+                                        <span class="chip chip-highlight">Needs @t.Needs</span>
+                                    }
+                                    <StateChip State="CareState.Overdue" Count="@t.Overdue" />
+                                    <StateChip State="CareState.DueSoon" Count="@t.DueSoon" />
+                                </span>
+                                <span class="team-go"><Icon Name="forward" Size="20" /></span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+            <a class="all" href="/care-list">All Care lists</a>
+        </section>
+    </div>
+</div>
+
+@code {
+    private const int Me = PrototypeData.CurrentUserId;
+
+    // The queue never shows more than this; the rest is one "and N more" line per source.
+    private const int MaxShown = 8;
+
+    private readonly Person me = PrototypeData.PersonById(PrototypeData.CurrentUserId);
+
+    private List<Item> shown = [];
+    private List<MoreLine> more = [];
+    private List<TeamLine> teams = [];
+
+    // A Coordinator or Admin also sees the housekeeping: Circumstances up for review, Import, Uncovered.
+    private bool leads;
+
+    // One line of the queue. Group says which "and N more" line it falls into when it does not fit.
+    // TeamKey spreads a tier across Teams so one long list cannot crowd out the other.
+    private sealed record Item(
+        string Key, string Group, string? TeamKey, double Sort,
+        string Title, string Why, string? Where,
+        CareState? State, bool IsNeed, string? TagIcon, string? TagText,
+        string Action, string ActionHidden, string Href);
+
+    private sealed record Tier(List<Item> Items, int Cap);
+
+    private sealed record MoreLine(string Text, string? Detail, string Href);
+
+    private sealed record TeamLine(Team Team, string Dest, string Role, int Needs, int Overdue, int DueSoon);
+
+    private string CalmText => leads
+        ? "Every Connection you are to make is Current, and nothing on your Teams needs deciding."
+        : "Every Connection you are to make is Current.";
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Load();
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+
+    private void Load()
+    {
+        var myTeams = PrototypeData.Teams
+            .Where(t => t.CoordinatorId == Me || t.CaregiverIds.Contains(Me))
+            .OrderBy(t => t.CoordinatorId == Me ? 0 : 1)
+            .ToList();
+        leads = myTeams.Any(t => t.CoordinatorId == Me)
+            || PrototypeData.Logins.Any(l => l.PersonId == Me && (l.Role == "Admin" || l.Role == "Coordinator"));
+
+        // My rows: Assignments on a committee Team, and my Standing assignments on a "same Caregiver" Team.
+        var mine = myTeams
+            .SelectMany(t => Session.Rows(t))
+            .Where(r => r.AssignedId == Me || r.StandingCaregiverId == Me)
+            .ToList();
+
+        var needs = mine.Where(r => r.IsNeed).Select(RowItem).OrderByDescending(i => i.Sort).ToList();
+        var overdue = mine.Where(r => !r.IsNeed && r.State == CareState.Overdue).Select(RowItem).OrderByDescending(i => i.Sort).ToList();
+        var dueSoon = mine.Where(r => !r.IsNeed && r.State == CareState.DueSoon).Select(RowItem).OrderByDescending(i => i.Sort).ToList();
+
+        var coord = new List<Item>();
+        var reviews = new List<Item>();
+        var house = new List<Item>();
+        if (leads)
+        {
+            foreach (var team in myTeams.Where(t => t.CoordinatorId == Me))
+            {
+                if (CoordinatorItem(team) is { } item) coord.Add(item);
+            }
+            reviews = PrototypeData.UpForReview.Select(ReviewItem).OrderByDescending(i => i.Sort).ToList();
+            house = HousekeepingItems();
+        }
+
+        // Most urgent first; each source has a cap so one long list cannot push the others off the page.
+        var tiers = new List<Tier>
+        {
+            new(Fair(needs), 3),
+            new(Fair(overdue), 3),
+            new(coord, 3),
+            new(reviews, 2),
+            new(Fair(dueSoon), 2),
+            new(house, 3),
+        };
+
+        shown = [];
+        foreach (var tier in tiers)
+        {
+            var room = MaxShown - shown.Count;
+            if (room <= 0) break;
+            shown.AddRange(tier.Items.Take(Math.Min(room, tier.Cap)).OrderByDescending(i => i.Sort));
+        }
+
+        var shownKeys = shown.Select(i => i.Key).ToHashSet();
+        more = tiers
+            .SelectMany(t => t.Items)
+            .Where(i => !shownKeys.Contains(i.Key))
+            .GroupBy(i => i.Group)
+            .Select(g => MoreFor(g.Key, g.ToList()))
+            .ToList();
+
+        teams = myTeams.Select(t => TeamLineFor(t, mine)).ToList();
+    }
+
+    // The most urgent item of each Team first, then the rest by urgency: taking the first few is fair to every Team.
+    private static List<Item> Fair(List<Item> items)
+    {
+        var heads = items.GroupBy(i => i.TeamKey ?? i.Key).Select(g => g.First()).ToList();
+        var headKeys = heads.Select(i => i.Key).ToHashSet();
+        return heads.Concat(items.Where(i => !headKeys.Contains(i.Key))).ToList();
+    }
+
+    // ---------- The sources ----------
+
+    private static Item RowItem(CareListRow r)
+    {
+        var today = PrototypeData.Today;
+        double sort = r.IsNeed
+            ? today.DayNumber - (r.NeedRaised ?? today).DayNumber
+            : r.State == CareState.DueSoon ? -r.DaysToDue : r.Lateness;
+        return new Item(
+            Key: $"row-{r.TeamKey}-{r.Id}",
+            Group: "team:" + r.TeamKey,
+            TeamKey: r.TeamKey,
+            Sort: sort,
+            Title: r.Who,
+            Why: r.IsNeed ? r.NeedText ?? "" : Cap(r.LatenessText),
+            Where: r.Team.Name,
+            State: r.IsNeed ? (CareState?)null : r.State,
+            IsNeed: r.IsNeed,
+            TagIcon: null,
+            TagText: null,
+            Action: "Log",
+            ActionHidden: $" a {KindWord(r)} with {r.Who}",
+            Href: LogHref(r));
+    }
+
+    private Item? CoordinatorItem(Team team)
+    {
+        var counts = Session.Counts(team);
+        if (counts.NotAssigned == 0) return null;
+        var suggested = Session.Rows(team).Count(r => r.Rank <= 2 && r.AssignedId is null && r.SuggestedId is not null);
+        return new Item(
+            Key: "coord-" + team.Key,
+            Group: "coord:" + team.Key,
+            TeamKey: null,
+            Sort: counts.NotAssigned,
+            Title: $"{counts.NotAssigned} due with no one going",
+            Why: suggested == 0 ? "Choose who goes" : $"The app has suggested a Caregiver for {suggested} of them",
+            Where: team.Name,
+            State: null,
+            IsNeed: false,
+            TagIcon: "team",
+            TagText: "Care list",
+            Action: "Open",
+            ActionHidden: $" the {team.Name} Care list",
+            Href: $"/care-list?team={team.Key}");
+    }
+
+    private static Item ReviewItem(PersonCircumstance c)
+    {
+        var person = PrototypeData.PersonById(c.PersonId);
+        var review = c.Review ?? PrototypeData.Today;
+        var when = review < PrototypeData.Today ? "review was due" : "review due";
+        return new Item(
+            Key: $"review-{c.PersonId}-{c.Name}",
+            Group: "review",
+            TeamKey: null,
+            Sort: -review.DayNumber,
+            Title: person.FullName,
+            Why: $"{c.Name}: {when} {PrototypeData.Date(review)}",
+            Where: null,
+            State: null,
+            IsNeed: false,
+            TagIcon: "person",
+            TagText: "Circumstance",
+            Action: "Review",
+            ActionHidden: $" {c.Name} for {person.FullName}",
+            Href: $"/people/{person.Id}");
+    }
+
+    // Uncovered Persons, Persons flagged by the last Import, and a stale Import, in that order.
+    private static List<Item> HousekeepingItems()
+    {
+        var list = new List<Item>();
+
+        var uncovered = PrototypeData.Uncovered.ToList();
+        if (uncovered.Count > 0)
+        {
+            var first = uncovered[0];
+            list.Add(new Item(
+                Key: "uncovered", Group: "uncovered", TeamKey: null, Sort: 3,
+                Title: NamesTitle(first, uncovered.Count),
+                Why: uncovered.Count == 1 ? $"No Rule covers {first.FirstName} yet" : "No Rule covers them yet",
+                Where: null, State: null, IsNeed: false,
+                TagIcon: "warning", TagText: "Uncovered",
+                Action: "Review",
+                ActionHidden: uncovered.Count == 1 ? $" {first.FullName}" : $" {PersonsWord(uncovered.Count)} who are Uncovered",
+                Href: uncovered.Count == 1 ? $"/people/{first.Id}" : "/people?filter=uncovered"));
+        }
+
+        var flags = PrototypeData.ImportFlags;
+        if (flags.Count > 0)
+        {
+            var first = PrototypeData.PersonById(flags[0].PersonId);
+            list.Add(new Item(
+                Key: "flagged", Group: "flagged", TeamKey: null, Sort: 2,
+                Title: NamesTitle(first, flags.Count),
+                Why: flags.Count == 1 ? flags[0].Reason : "Flagged by the last Import; check their details",
+                Where: null, State: null, IsNeed: false,
+                TagIcon: "warning", TagText: "Import",
+                Action: "Review",
+                ActionHidden: flags.Count == 1 ? $" {first.FullName}" : $" {PersonsWord(flags.Count)} flagged by the last Import",
+                Href: flags.Count == 1 ? $"/people/{first.Id}" : "/people?filter=import"));
+        }
+
+        var age = ImportAge;
+        if (age > PrototypeData.ImportReminderDays)
+        {
+            list.Add(new Item(
+                Key: "stale", Group: "stale", TeamKey: null, Sort: 1,
+                Title: "Time for a fresh Import",
+                Why: $"The last Import was {PrototypeData.Span(age)} ago, on {PrototypeData.Date(PrototypeData.LastImport)}",
+                Where: null, State: null, IsNeed: false,
+                TagIcon: "warning", TagText: "Import",
+                Action: "Open",
+                ActionHidden: " Import in Settings",
+                Href: "/settings"));
+        }
+
+        return list;
+    }
+
+    // ---------- What did not fit: one line per source ----------
+
+    private MoreLine MoreFor(string group, List<Item> items)
+    {
+        var n = items.Count;
+        if (group.StartsWith("team:", StringComparison.Ordinal))
+        {
+            var team = PrototypeData.TeamByKey(group["team:".Length..]);
+            var parts = new List<string>();
+            var needs = items.Count(i => i.IsNeed);
+            var overdue = items.Count(i => !i.IsNeed && i.State == CareState.Overdue);
+            var dueSoon = items.Count(i => !i.IsNeed && i.State == CareState.DueSoon);
+            if (needs > 0) parts.Add(needs == 1 ? "1 Need" : $"{needs} Needs");
+            if (overdue > 0) parts.Add($"{overdue} Overdue");
+            if (dueSoon > 0) parts.Add($"{dueSoon} Due soon");
+            var detail = string.Join(", ", parts);
+            return IsStanding(team)
+                ? new MoreLine($"and {n} more on My visits", $"{team.Name}: {detail}", $"/care-list?team={team.Key}")
+                : new MoreLine($"and {n} more of yours on the {team.Name} Care list", detail, $"/care-list?team={team.Key}");
+        }
+
+        if (group.StartsWith("coord:", StringComparison.Ordinal))
+        {
+            var team = PrototypeData.TeamByKey(group["coord:".Length..]);
+            return new MoreLine($"and {items[0].Title} on the {team.Name} Care list", null, $"/care-list?team={team.Key}");
+        }
+
+        return group switch
+        {
+            "review" => new MoreLine($"and {n} more {(n == 1 ? "Circumstance" : "Circumstances")} up for review", null, "/people?filter=review"),
+            "uncovered" => new MoreLine($"and {PersonsWord(PrototypeData.Uncovered.Count())} Uncovered", null, "/people?filter=uncovered"),
+            "flagged" => new MoreLine($"and {PersonsWord(PrototypeData.ImportFlags.Count)} flagged by the last Import", null, "/people?filter=import"),
+            _ => new MoreLine($"and a reminder: the last Import was {PrototypeData.Span(ImportAge)} ago", null, "/settings"),
+        };
+    }
+
+    // ---------- The Team strip ----------
+
+    // A "same Caregiver" Team I am on opens My visits with my own counts; any other Team its Care list with the Team's counts.
+    private TeamLine TeamLineFor(Team team, List<CareListRow> mine)
+    {
+        if (IsStanding(team))
+        {
+            var rows = mine.Where(r => r.TeamKey == team.Key).ToList();
+            var noun = rows.All(r => r.IsHousehold)
+                ? (rows.Count == 1 ? "Household" : "Households")
+                : (rows.Count == 1 ? "Person" : "Persons");
+            return new TeamLine(team, "My visits", $"{rows.Count} {noun}",
+                rows.Count(r => r.IsNeed),
+                rows.Count(r => !r.IsNeed && r.State == CareState.Overdue),
+                rows.Count(r => !r.IsNeed && r.State == CareState.DueSoon));
+        }
+
+        var counts = Session.Counts(team);
+        var role = team.CoordinatorId == Me ? "You coordinate" : "You are a Caregiver";
+        return new TeamLine(team, "Care list", role, counts.Needs, counts.Overdue, counts.DueSoon);
+    }
+
+    // ---------- Small helpers ----------
+
+    private static bool IsStanding(Team team) => PrototypeData.IsStandingTeam(team) && team.CaregiverIds.Contains(Me);
+
+    private static int ImportAge => PrototypeData.Today.DayNumber - PrototypeData.LastImport.DayNumber;
+
+    private static string PersonsWord(int n) => n == 1 ? "1 Person" : $"{n} Persons";
+
+    private static string NamesTitle(Person first, int count) =>
+        count == 1 ? first.FullName : $"{first.FullName} and {count - 1} more";
+
+    private static string KindWord(CareListRow r) => r.Rule?.Kind switch
+    {
+        null => "Connection",
+        "Visit" => "visit",
+        "Card or Call" => "card or call",
+        var k => k.ToLowerInvariant(),
+    };
+
+    // The Log page pre-fills from a real Person; an invented (padded) row just opens it.
+    private static string LogHref(CareListRow r) =>
+        r.IsInvented || PrototypeData.FindPerson(r.PersonId) is null ? "/log" : $"/log?person={r.PersonId}";
+
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+}

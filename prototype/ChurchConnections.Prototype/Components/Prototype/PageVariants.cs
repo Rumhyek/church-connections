@@ -1,4 +1,5 @@
 using ChurchConnections.Prototype.Components.Pages.CareListVariants;
+using ChurchConnections.Prototype.Components.Pages.HomeVariants;
 using ChurchConnections.Prototype.Components.Pages.HouseholdsVariants;
 using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
 using ChurchConnections.Prototype.Data;
@@ -13,6 +14,7 @@ public static class PageVariants
 {
     private static readonly Dictionary<string, string> defaults = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["/"] = "F",
         ["/care-list"] = "C",
         ["/care-list/households"] = "C",
     };
@@ -22,6 +24,15 @@ public static class PageVariants
 
     private static readonly Dictionary<string, IReadOnlyList<PageVariant>> byPath = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["/"] =
+        [
+            new("A", "Next up", typeof(HomeA)),
+            new("B", "Team by Team", typeof(HomeB)),
+            new("C", "Two hats", typeof(HomeC)),
+            new("D", "Numbers are the tabs", typeof(HomeD)),
+            new("E", "A tab for each Team", typeof(HomeE)),
+            new("F", "Groups, no tabs", typeof(HomeF)),
+        ],
         ["/care-list"] =
         [
             new("A", "One list", typeof(CareListA)),

@@ -1,0 +1,386 @@
+@* Home variant B, "Team by Team": the page is organized by Team, because people think in Teams ("my We Care work",
+   "my Elder Households"). Each of my Teams gets one panel that is a picture first: one proportional bar of the Team's
+   whole load (Needs, Overdue, Due soon, Current, each with its own texture as well as its color, and a written key),
+   then "Yours in this Team": my own next few rows with a one-tap Log, then one button into the Team's screen. A Team I
+   coordinate also says how many are due with no one going. Panels sit side by side on a laptop and stack on a phone,
+   the one waiting most on me first. Attention (Coordinators) is a quiet block after the Teams: counts, folded names. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page hb-page">
+    <header class="page-title hb-head">
+        <h1>Hello, @me.FirstName</h1>
+        <p>@PrototypeData.LongDate(PrototypeData.Today)</p>
+    </header>
+
+    <div class="hb-layout">
+        <section class="hb-teams" aria-labelledby="hb-teams-h">
+            <h2 id="hb-teams-h" class="visually-hidden">My Teams</h2>
+
+            @if (panels.Count == 0)
+            {
+                <p class="muted">You are not on any Team yet.</p>
+            }
+
+            <ul class="hb-panels">
+                @foreach (var p in panels)
+                {
+                    var segs = Segments(p.Counts);
+                    var manyRules = PrototypeData.Rules.Count(r => r.TeamKey == p.Team.Key) > 1;
+                    var more = p.MineDue.Count - p.Next.Count(r => r.Rank <= 2);
+                    var screen = p.Standing ? "My visits" : "Care list";
+
+                    <li class="card hb-panel">
+                        <div class="hb-panel-head">
+                            <h3 class="hb-team">@p.Team.Name</h3>
+                            <p class="small muted">@RoleText(p.Team)</p>
+                        </div>
+
+                        @* The picture: the whole Team's load in one bar, then the key in words. *@
+                        <div class="hb-load">
+                            <p class="small hb-load-h">The whole Team: <strong>@p.Counts.Total</strong> @p.Noun</p>
+                            @if (p.Counts.Total == 0)
+                            {
+                                <p class="muted">Nobody is on this Team's list yet.</p>
+                            }
+                            else
+                            {
+                                <div class="hb-bar" role="img" aria-label="@BarLabel(p, segs)">
+                                    @foreach (var seg in segs)
+                                    {
+                                        if (seg.Count > 0)
+                                        {
+                                            <span class="hb-seg @seg.Css" style="flex-grow: @seg.Count" title="@($"{seg.Word}: {seg.Count}")"></span>
+                                        }
+                                    }
+                                </div>
+                                <ul class="hb-legend">
+                                    @foreach (var seg in segs)
+                                    {
+                                        <li class="@(seg.Count == 0 ? "is-zero" : null)">
+                                            <span class="hb-swatch @seg.Css" aria-hidden="true"></span>
+                                            <span>@seg.Word <strong class="hb-n">@seg.Count</strong></span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+
+                        @if (p.Coordinates)
+                        {
+                            <p class="hb-coord">
+                                @if (p.Counts.NotAssigned == 0)
+                                {
+                                    <span class="text-current hb-coord-icon"><Icon Name="check" Size="20" /></span>
+                                    <span>As Coordinator: everyone due has someone going</span>
+                                }
+                                else
+                                {
+                                    <span class="hb-coord-icon"><Icon Name="people" Size="20" /></span>
+                                    <span>As Coordinator: <strong>@p.Counts.NotAssigned</strong> due with no one going</span>
+                                }
+                            </p>
+                        }
+
+                        <div class="hb-yours">
+                            <h4 class="hb-yours-h">Yours in this Team</h4>
+                            <p class="small muted">@YoursText(p)</p>
+
+                            @if (p.Next.Count > 0)
+                            {
+                                <ol class="hb-rows">
+                                    @foreach (var row in p.Next)
+                                    {
+                                        <li class="hb-row">
+                                            <div class="hb-who">
+                                                <div class="hb-who-line">
+                                                    @if (row.IsNeed)
+                                                    {
+                                                        <span class="chip chip-highlight">Need</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <StateChip State="row.State" />
+                                                    }
+                                                    <a class="hb-name" href="@row.Href">@row.Who</a>
+                                                </div>
+                                                <p class="small hb-facts">
+                                                    <strong class="@(row.IsNeed ? null : StateChip.TextClass(row.State))">@Cap(row.LatenessText)</strong>
+                                                    @if (Detail(row, manyRules) is { } detail)
+                                                    {
+                                                        <span class="muted"> · @detail</span>
+                                                    }
+                                                </p>
+                                            </div>
+                                            @if (row.LoggedToday)
+                                            {
+                                                <p class="hb-done"><Icon Name="check" Size="20" /> <span>Logged today</span></p>
+                                            }
+                                            else
+                                            {
+                                                <a class="btn btn-quiet hb-log" href="@LogHref(row)">Log<span class="visually-hidden"> a @KindWord(row) with @row.Who</span></a>
+                                            }
+                                        </li>
+                                    }
+                                </ol>
+                            }
+
+                            @if (more > 0)
+                            {
+                                <p class="small muted">@more more @(p.Standing ? "in My visits" : "on the Care list")</p>
+                            }
+                        </div>
+
+                        <a class="btn btn-primary hb-open" href="/care-list?team=@p.Team.Key">
+                            <span>Open @screen<span class="visually-hidden">: @p.Team.Name</span></span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        @if (IsCoordinator)
+        {
+            var review = PrototypeData.UpForReview.ToList();
+            var flags = PrototypeData.ImportFlags;
+            var uncovered = PrototypeData.Uncovered.ToList();
+
+            <section class="hb-attention" aria-labelledby="hb-att-h">
+                <h2 id="hb-att-h" class="hb-att-h">Attention</h2>
+
+                @if (review.Count == 0 && flags.Count == 0 && uncovered.Count == 0 && !ImportStale)
+                {
+                    <p class="muted">Nothing needs your attention.</p>
+                }
+                else
+                {
+                    <ul class="hb-att">
+                        @if (review.Count > 0)
+                        {
+                            <li>
+                                <details>
+                                    <summary>
+                                        <span class="hb-chev" aria-hidden="true"><Icon Name="forward" Size="20" /></span>
+                                        <span><span class="hb-n">@review.Count</span> @(review.Count == 1 ? "Circumstance" : "Circumstances") up for review</span>
+                                    </summary>
+                                    <ul class="hb-names">
+                                        @foreach (var c in review)
+                                        {
+                                            var person = PrototypeData.PersonById(c.PersonId);
+                                            <li>
+                                                <a href="/people/@person.Id">@person.FullName</a>
+                                                <span class="small muted">@c.Name · review @(c.Review!.Value < PrototypeData.Today ? "was due" : "due") @PrototypeData.Date(c.Review!.Value)</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            </li>
+                        }
+
+                        @if (flags.Count > 0)
+                        {
+                            <li>
+                                <details>
+                                    <summary>
+                                        <span class="hb-chev" aria-hidden="true"><Icon Name="forward" Size="20" /></span>
+                                        <span><span class="hb-n">@flags.Count</span> flagged by the last Import</span>
+                                    </summary>
+                                    <ul class="hb-names">
+                                        @foreach (var (pid, reason) in flags)
+                                        {
+                                            var person = PrototypeData.PersonById(pid);
+                                            <li>
+                                                <a href="/people/@person.Id">@person.FullName</a>
+                                                <span class="small muted">@reason</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            </li>
+                        }
+
+                        @if (uncovered.Count > 0)
+                        {
+                            <li>
+                                <details>
+                                    <summary>
+                                        <span class="hb-chev" aria-hidden="true"><Icon Name="forward" Size="20" /></span>
+                                        <span><span class="hb-n">@uncovered.Count</span> Uncovered: no Rule covers them</span>
+                                    </summary>
+                                    <ul class="hb-names">
+                                        @foreach (var person in uncovered)
+                                        {
+                                            <li>
+                                                <a href="/people/@person.Id">@person.FullName</a>
+                                                <span class="small muted">@person.Membership</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            </li>
+                        }
+
+                        @if (ImportStale)
+                        {
+                            <li class="hb-stale">
+                                <span class="hb-stale-icon"><Icon Name="warning" Size="20" /></span>
+                                <span>
+                                    The last Import was @PrototypeData.Span(ImportAge) ago (@PrototypeData.Date(PrototypeData.LastImport)).
+                                    <a class="hb-att-link" href="/settings#import-h">Go to Import</a>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private const int Me = PrototypeData.CurrentUserId;
+
+    // How many of my own rows each Team panel shows before "N more".
+    private const int ShowMine = 3;
+
+    private readonly Person me = PrototypeData.PersonById(PrototypeData.CurrentUserId);
+    private List<TeamPanel> panels = [];
+
+    private sealed record Segment(string Css, string Word, int Count);
+
+    // One Team as Home shows it. Mine: my Standing Households (a same-Caregiver Team) or my Assignments (a committee).
+    // MineDue: the Needs, Overdue and Due soon among them, most pressing first. Next: what the panel lists.
+    // Pressing: what waits on me here (my Needs and Overdue, plus, where I coordinate, those due with no one going).
+    private sealed record TeamPanel(Team Team, TeamCounts Counts, bool Standing, bool Coordinates, bool IsCaregiver,
+        string Noun, int MineTotal, string MineNoun, List<CareListRow> MineDue, int LoggedToday, List<CareListRow> Next, int Pressing);
+
+    private static bool IsCoordinator => PrototypeData.Teams.Any(t => t.CoordinatorId == Me);
+    private static int ImportAge => PrototypeData.Today.DayNumber - PrototypeData.LastImport.DayNumber;
+    private static bool ImportStale => ImportAge > PrototypeData.ImportReminderDays;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Load();
+    }
+
+    private void Load()
+    {
+        panels = PrototypeData.Teams
+            .Where(t => t.CoordinatorId == Me || t.CaregiverIds.Contains(Me))
+            .Select(Build)
+            .OrderByDescending(p => p.Pressing)
+            .ThenByDescending(p => p.Counts.Needs + p.Counts.Overdue)
+            .ToList();
+    }
+
+    private TeamPanel Build(Team team)
+    {
+        var rows = Session.Rows(team);
+        var counts = Session.Counts(team);
+        var standing = PrototypeData.IsStandingTeam(team);
+        var coordinates = team.CoordinatorId == Me;
+        var mine = rows.Where(r => standing ? r.StandingCaregiverId == Me : r.AssignedId == Me).ToList();
+        var due = mine.Where(r => r.Rank <= 2).ToList();
+        var doneToday = mine.Where(r => r.Rank == 3 && r.LoggedToday).ToList();
+        var next = due.Concat(doneToday).Take(ShowMine).ToList();
+        var pressing = due.Count(r => r.Rank <= 1) + (coordinates ? counts.NotAssigned : 0);
+        return new TeamPanel(team, counts, standing, coordinates, team.CaregiverIds.Contains(Me),
+            NounFor(rows), mine.Count, NounFor(mine), due, doneToday.Count, next, pressing);
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+
+    // Left to right in the bar, in the Care list's order. Each has its own texture (see the .css), so no segment
+    // depends on color alone; the key under the bar names each in words.
+    private static List<Segment> Segments(TeamCounts c) =>
+    [
+        new("seg-need", c.Needs == 1 ? "Need" : "Needs", c.Needs),
+        new("seg-overdue", "Overdue", c.Overdue),
+        new("seg-due-soon", "Due soon", c.DueSoon),
+        new("seg-current", "Current", c.Current),
+    ];
+
+    private static string BarLabel(TeamPanel p, List<Segment> segs) =>
+        $"The whole Team, {p.Counts.Total} {p.Noun}: {string.Join(", ", segs.Select(s => $"{s.Count} {s.Word}"))}.";
+
+    private static string NounFor(IEnumerable<CareListRow> rows)
+    {
+        var list = rows.ToList();
+        if (list.Count > 0 && list.All(r => r.IsHousehold)) return list.Count == 1 ? "Household" : "Households";
+        if (list.All(r => !r.IsHousehold)) return list.Count == 1 ? "Person" : "Persons";
+        return "Persons and Households";
+    }
+
+    private static string RoleText(Team team)
+    {
+        var coordinates = team.CoordinatorId == Me;
+        var caregiver = team.CaregiverIds.Contains(Me);
+        if (coordinates && caregiver) return "You coordinate it and are one of its Caregivers";
+        if (coordinates) return "You coordinate it";
+        return $"You are one of its Caregivers · Coordinator: {PrototypeData.PersonById(team.CoordinatorId).FullName}";
+    }
+
+    // "50 Households are yours: 5 Overdue, 4 Due soon." or "3 Assignments to make: 1 Need, 2 Overdue."
+    private static string YoursText(TeamPanel p)
+    {
+        if (!p.IsCaregiver) return "You are not a Caregiver in this Team.";
+
+        var needs = p.MineDue.Count(r => r.Rank == 0);
+        var overdue = p.MineDue.Count(r => r.Rank == 1);
+        var soon = p.MineDue.Count(r => r.Rank == 2);
+        var parts = new List<string>();
+        if (needs > 0) parts.Add(needs == 1 ? "1 Need" : $"{needs} Needs");
+        if (overdue > 0) parts.Add($"{overdue} Overdue");
+        if (soon > 0) parts.Add($"{soon} Due soon");
+        var split = string.Join(", ", parts);
+
+        string text;
+        if (p.Standing)
+        {
+            var verb = p.MineTotal == 1 ? "is" : "are";
+            text = p.MineTotal == 0 ? "Nobody is on your list yet."
+                : parts.Count == 0 ? $"{p.MineTotal} {p.MineNoun} {verb} yours. None is due."
+                : $"{p.MineTotal} {p.MineNoun} {verb} yours: {split}.";
+        }
+        else
+        {
+            var n = p.MineDue.Count;
+            text = n == 0 ? "No Assignments waiting for you."
+                : $"{n} {(n == 1 ? "Assignment" : "Assignments")} to make: {split}.";
+        }
+
+        if (p.LoggedToday > 0) text += $" {p.LoggedToday} logged today.";
+        return text;
+    }
+
+    // The second line's extra: the Need itself, else which Rule (when the Team has several), else the last Connection.
+    private static string? Detail(CareListRow r, bool manyRules)
+    {
+        if (r.IsNeed) return r.NeedText;
+        if (manyRules && r.Rule is not null) return r.RuleName;
+        if (r.LastDate is { } d && !r.LoggedToday) return $"Last {(r.Rule?.Kind == "Visit" ? "visit" : "Connection")} {PrototypeData.Date(d)}";
+        return null;
+    }
+
+    private static string KindWord(CareListRow r) => r.Rule?.Kind switch
+    {
+        null => "Connection",
+        "Visit" => "visit",
+        "Card or Call" => "card or call",
+        var k => k.ToLowerInvariant(),
+    };
+
+    // The Log page pre-fills from a real Person; an invented (padded) row just opens it.
+    private static string LogHref(CareListRow r) =>
+        r.IsInvented || PrototypeData.FindPerson(r.PersonId) is null ? "/log" : $"/log?person={r.PersonId}";
+
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+}

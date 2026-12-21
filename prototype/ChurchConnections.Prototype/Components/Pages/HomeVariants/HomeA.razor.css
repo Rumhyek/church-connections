@@ -1,0 +1,241 @@
+/* Home variant A, "Next up": one short ranked queue, one action per line, the Team counts as a slim strip.
+   Phone: one column, queue first, each line two rows of text with its action on the right (thumb side).
+   Laptop: the Team strip moves beside the queue, and each line becomes one row: who | why | action. */
+
+.home-a {
+    gap: var(--space-5);
+}
+
+.head h1 {
+    font-size: var(--font-size-h2);
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+/* ---------- The queue: one panel, lines between ---------- */
+
+.queue {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "title act"
+        "why act";
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+}
+
+.item + .item {
+    border-top: var(--border);
+}
+
+.title {
+    grid-area: title;
+    font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+.why {
+    grid-area: why;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-width: 0;
+}
+
+.why-text {
+    overflow-wrap: anywhere;
+}
+
+.act {
+    grid-area: act;
+    min-width: 5.5em;
+    padding: var(--space-2) var(--space-4);
+}
+
+/* ---------- What did not fit ---------- */
+
+.more {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.more-link {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-1) 0;
+}
+
+.more-detail {
+    color: var(--color-muted);
+    font-weight: var(--font-weight-normal);
+}
+
+/* ---------- Nothing waiting ---------- */
+
+.calm {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.calm-mark {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--target-min) + var(--space-4));
+    height: calc(var(--target-min) + var(--space-4));
+    border-radius: var(--radius-pill);
+    background: var(--state-current-tint);
+    color: var(--state-current);
+}
+
+.calm-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.calm-title {
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- The Team strip ---------- */
+
+.teams {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.teams-h {
+    font-size: var(--font-size-h3);
+}
+
+.team-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.team-list li + li {
+    border-top: var(--border);
+}
+
+.team {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-3) var(--space-4);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    text-decoration: none;
+    border-radius: var(--radius-card);
+}
+
+.team:hover .team-name {
+    text-decoration: underline;
+}
+
+.team-head {
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.team-name {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+}
+
+.team-counts {
+    grid-column: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.team-go {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: inline-flex;
+    color: var(--color-primary);
+}
+
+.all {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+/* ---------- Laptop: the strip beside the queue ---------- */
+
+@media (min-width: 1000px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+    }
+}
+
+/* ---------- Wide enough: each queue line on one row ---------- */
+
+@media (min-width: 1200px) {
+    .item {
+        grid-template-columns: minmax(10em, 14em) minmax(0, 1fr) auto;
+        grid-template-areas: "title why act";
+        gap: var(--space-2) var(--space-4);
+        padding: var(--space-2) var(--space-4);
+    }
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 699px) {
+    .item {
+        padding: var(--space-3);
+    }
+
+    .calm {
+        padding: var(--space-4);
+    }
+}

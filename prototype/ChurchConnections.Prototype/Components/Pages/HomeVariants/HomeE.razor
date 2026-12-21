@@ -1,0 +1,485 @@
+@* Home variant E, "A tab for each Team": C's two hats, cut into a summary and a tab set.
+   The summary is a calm band, like the top of a bank statement: "Yours" (the signed-in Person's own Need, Overdue,
+   Due soon and Current counts across every Team) and, for a Coordinator, "As Coordinator" (due with no one going on
+   each Team they coordinate, then the whole church: Circumstances up for review, flagged by the last Import,
+   Uncovered, days since the last Import). Every figure is a small link to where it is handled. No names.
+   Below, a real tab set: one tab per Team the Person is on or coordinates, each with a count of what is waiting on
+   them there, plus "Whole church" for a Coordinator. The tab with the most waiting opens first. A Team tab says the
+   Coordinator line first (if they coordinate it), then their own rows there with one-tap Log, then one button into
+   the Team's screen. This is the answer to "what if I chair two things": each Team chaired is one more tab with its
+   own Coordinator line, and one more figure in the summary. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page he">
+    <header class="page-title he-title">
+        <h1>Hello, @me.FirstName</h1>
+        <p>@SubtitleText()</p>
+    </header>
+
+    @* ---------- Summary: numbers only, nothing to choose ---------- *@
+    <section class="summary" aria-labelledby="he-sum-h">
+        <h2 id="he-sum-h" class="visually-hidden">At a glance</h2>
+
+        <div class="sum-line">
+            <h3 class="sum-label">Yours</h3>
+            @if (myTeams.Count == 0)
+            {
+                <p class="muted">You are not a Caregiver on any Team.</p>
+            }
+            else
+            {
+                <ul class="sum-items" aria-label="Everyone on your lists, by state">
+                    <li><span class="chip chip-highlight">Need <span class="count">@needs</span></span></li>
+                    <li><StateChip State="CareState.Overdue" Count="@overdue" /></li>
+                    <li><StateChip State="CareState.DueSoon" Count="@dueSoon" /></li>
+                    <li><StateChip State="CareState.Current" Count="@current" /></li>
+                </ul>
+            }
+        </div>
+
+        @if (isCoordinator)
+        {
+            <div class="sum-line">
+                <h3 class="sum-label">As Coordinator</h3>
+                <ul class="sum-items figs">
+                    @foreach (var f in figures)
+                    {
+                        <li>
+                            <a class="fig @(f.Warn ? "fig-warn" : "")" href="@f.Href">
+                                @if (f.Warn)
+                                {
+                                    <Icon Name="warning" Size="20" />
+                                }
+                                <span class="fig-num">@f.Count</span>
+                                <span class="fig-words">@f.Words</span>
+                                @if (f.Warn)
+                                {
+                                    <span class="visually-hidden">. Time for a fresh Import.</span>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </section>
+
+    @* ---------- Detail: one tab per Team, and the whole church ---------- *@
+    @if (tabs.Count == 0)
+    {
+        <p class="muted">You are not on any Team yet.</p>
+    }
+    else
+    {
+        var sel = SelectedTab;
+        <div class="detail">
+            <div class="tabs" role="tablist" aria-label="What is waiting, by Team">
+                @for (var i = 0; i < tabs.Count; i++)
+                {
+                    var index = i;
+                    var tab = tabs[i];
+                    var isOn = tab.Key == sel.Key;
+                    <button type="button" role="tab" id="he-tab-@tab.Key" class="tab"
+                            aria-selected="@(isOn ? "true" : "false")" aria-controls="he-panel"
+                            tabindex="@(isOn ? 0 : -1)"
+                            @ref="tabRefs[tab.Key]"
+                            @onclick="() => Select(tab.Key)"
+                            @onkeydown="e => OnTabKey(e, index)">
+                        <span class="tab-name">@tab.Label</span>
+                        <span class="badge">@tab.Waiting</span>
+                        <span class="visually-hidden"> waiting on you</span>
+                    </button>
+                }
+            </div>
+
+            <div class="panel" id="he-panel" role="tabpanel" aria-labelledby="he-tab-@sel.Key">
+                @if (sel.View is { } v)
+                {
+                    <h2 class="visually-hidden">@v.Team.Name</h2>
+
+                    @if (v.IsCoordinator)
+                    {
+                        <div class="group">
+                            <h3 class="group-h">As Coordinator</h3>
+                            @if (v.NoOneGoing > 0)
+                            {
+                                <div class="coord">
+                                    <p class="coord-what">
+                                        <span class="coord-num">@v.NoOneGoing</span>
+                                        <span>@CoordSentence(v)</span>
+                                    </p>
+                                    <a class="btn btn-primary" href="@CoordHref(v)">@CoordAction(v)</a>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="settled"><Icon Name="check" Size="20" /> <span>@SettledSentence(v)</span></p>
+                            }
+                        </div>
+                    }
+
+                    @if (v.IsCaregiver)
+                    {
+                        var shown = v.Due.Take(ShowAtMost).ToList();
+                        var hidden = v.Due.Count - shown.Count;
+                        <div class="group">
+                            <h3 class="group-h">People to see</h3>
+                            @if (shown.Count == 0)
+                            {
+                                <p class="settled"><Icon Name="check" Size="20" /> <span>Nobody on your @v.Team.Name list is due. Everyone is Current.</span></p>
+                            }
+                            else
+                            {
+                                <ol class="people">
+                                    @foreach (var row in shown)
+                                    {
+                                        <li class="person">
+                                            <a class="name" href="@row.Href">@row.Who</a>
+                                            <p class="why">
+                                                @if (row.IsNeed)
+                                                {
+                                                    <span class="chip chip-highlight">Need</span>
+                                                }
+                                                else
+                                                {
+                                                    <StateChip State="row.State" />
+                                                }
+                                                <span>@WhyText(row)</span>
+                                            </p>
+                                            <a class="btn btn-quiet log" href="@LogHref(row)">Log<span class="visually-hidden"> a @KindWord(row) with @row.Who</span></a>
+                                        </li>
+                                    }
+                                </ol>
+                            }
+
+                            <div class="onward">
+                                @if (hidden > 0)
+                                {
+                                    <p class="small muted">@hidden more on @PlaceName(v)</p>
+                                }
+                                @* A committee Team the Person coordinates already has "Open Care list" in its Coordinator line. *@
+                                @if (!(v.IsCoordinator && !v.IsStanding && v.NoOneGoing > 0))
+                                {
+                                    <a class="btn btn-quiet" href="/care-list?team=@v.Team.Key">@OpenText(v) <Icon Name="forward" Size="20" /></a>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="small muted">You coordinate @v.Team.Name but are not a Caregiver on it, so nobody there is yours to see.</p>
+                    }
+                }
+                else
+                {
+                    <h2 class="visually-hidden">Whole church</h2>
+
+                    <div class="church">
+                        <div class="group">
+                            <h3 class="group-h">Circumstances up for review</h3>
+                            @if (review.Count == 0)
+                            {
+                                <p class="small muted">None.</p>
+                            }
+                            else
+                            {
+                                <ul class="names">
+                                    @foreach (var c in review.Take(NamesAtMost))
+                                    {
+                                        var p = PrototypeData.PersonById(c.PersonId);
+                                        <li><a href="/people/@p.Id">@p.FullName</a> <span class="small muted">@ReviewText(c)</span></li>
+                                    }
+                                </ul>
+                                @if (review.Count > NamesAtMost)
+                                {
+                                    <a class="more" href="/people?filter=review">and @(review.Count - NamesAtMost) more on People</a>
+                                }
+                            }
+                        </div>
+
+                        <div class="group">
+                            <h3 class="group-h">Flagged by the last Import</h3>
+                            @if (flagged.Count == 0)
+                            {
+                                <p class="small muted">None.</p>
+                            }
+                            else
+                            {
+                                <ul class="names">
+                                    @foreach (var (pid, reason) in flagged.Take(NamesAtMost))
+                                    {
+                                        var p = PrototypeData.PersonById(pid);
+                                        <li><a href="/people/@p.Id">@p.FullName</a> <span class="small muted">@reason</span></li>
+                                    }
+                                </ul>
+                                @if (flagged.Count > NamesAtMost)
+                                {
+                                    <a class="more" href="/people?filter=import">and @(flagged.Count - NamesAtMost) more on People</a>
+                                }
+                            }
+                        </div>
+
+                        <div class="group">
+                            <h3 class="group-h">Uncovered</h3>
+                            @if (uncovered.Count == 0)
+                            {
+                                <p class="small muted">None. Every Person is covered by a Rule.</p>
+                            }
+                            else
+                            {
+                                <ul class="names">
+                                    @foreach (var p in uncovered.Take(NamesAtMost))
+                                    {
+                                        <li><a href="/people/@p.Id">@p.FullName</a> <span class="small muted">@p.Membership; no Rule covers them</span></li>
+                                    }
+                                </ul>
+                                @if (uncovered.Count > NamesAtMost)
+                                {
+                                    <a class="more" href="/people?filter=uncovered">and @(uncovered.Count - NamesAtMost) more on People</a>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    @if (stale)
+                    {
+                        <div class="stale">
+                            <p>
+                                <Icon Name="warning" Size="20" />
+                                <span>The last Import was @sinceImport days ago, on @PrototypeData.Date(PrototypeData.LastImport). Time for a fresh export from the Source system.</span>
+                            </p>
+                            <a class="btn btn-primary" href="/settings#import-h">Go to Import</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="small muted">The last Import was @sinceImport days ago, on @PrototypeData.Date(PrototypeData.LastImport).</p>
+                    }
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private const int Me = PrototypeData.CurrentUserId;
+    private const int ShowAtMost = 6;
+    private const int NamesAtMost = 6;
+    private const string ChurchKey = "church";
+
+    /// <summary>One Team as the signed-in Person sees it: their own due rows there, and, if they coordinate it, how many wait on them.</summary>
+    private sealed record TeamView(Team Team, bool IsCaregiver, bool IsCoordinator, bool IsStanding, List<CareListRow> Due, int NoOneGoing)
+    {
+        // Their own Needs and Overdue here, plus what waits on them as Coordinator.
+        public int Waiting => Due.Count(r => r.Rank <= 1) + (IsCoordinator ? NoOneGoing : 0);
+    }
+
+    /// <summary>One tab: a Team (View set) or the whole church (View null).</summary>
+    private sealed record TabItem(string Key, string Label, int Waiting, TeamView? View);
+
+    /// <summary>One figure in the summary: a number, the words after it, where it is handled.</summary>
+    private sealed record Figure(int Count, string Words, string Href, bool Warn);
+
+    private readonly Person me = PrototypeData.PersonById(Me);
+    private readonly Dictionary<string, ElementReference> tabRefs = [];
+
+    private bool isCoordinator;
+    private List<Team> myTeams = [];
+    private List<Team> coordinated = [];
+
+    // The user's own counts by state, across every Team.
+    private int needs, overdue, dueSoon, current;
+
+    private List<TabItem> tabs = [];
+    private string selected = "";
+    private List<Figure> figures = [];
+
+    // Whole church.
+    private List<PersonCircumstance> review = [];
+    private List<(int PersonId, string Reason)> flagged = [];
+    private List<Person> uncovered = [];
+    private int sinceImport;
+    private bool stale;
+
+    private TabItem SelectedTab => tabs.FirstOrDefault(t => t.Key == selected) ?? tabs[0];
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Load();
+        // Open on the tab with the most waiting; on a tie, the earlier tab.
+        // Open on the Team with the most waiting; "Whole church" only when no Team has anything.
+        if (tabs.Count > 0) selected = tabs.OrderByDescending(t => t.View is not null && t.Waiting > 0).ThenByDescending(t => t.Waiting).First().Key;
+    }
+
+    private void Load()
+    {
+        myTeams = PrototypeData.Teams.Where(t => t.CaregiverIds.Contains(Me)).ToList();
+        coordinated = PrototypeData.Teams.Where(t => t.CoordinatorId == Me).ToList();
+        isCoordinator = coordinated.Count > 0;
+
+        // Mine: my Assignments on a committee Team, my Standing assignments on a same-Caregiver Team.
+        var mine = myTeams
+            .SelectMany(t => Session.Rows(t))
+            .Where(r => r.AssignedId == Me || r.StandingCaregiverId == Me)
+            .ToList();
+
+        needs = mine.Count(r => r.IsNeed);
+        overdue = mine.Count(r => !r.IsNeed && r.State == CareState.Overdue);
+        dueSoon = mine.Count(r => !r.IsNeed && r.State == CareState.DueSoon);
+        current = mine.Count(r => !r.IsNeed && r.State == CareState.Current);
+
+        // Every Team the Person is on or coordinates, in the Teams' own order, so tabs never jump about.
+        var views = PrototypeData.Teams
+            .Where(t => t.CaregiverIds.Contains(Me) || t.CoordinatorId == Me)
+            .Select(t =>
+            {
+                var isStanding = PrototypeData.IsStandingTeam(t);
+                var isCoord = t.CoordinatorId == Me;
+                // Needs, then Overdue by Lateness, then Due soon.
+                var due = mine
+                    .Where(r => r.TeamKey == t.Key && r.Rank <= 2)
+                    .OrderBy(r => r.Rank)
+                    .ThenByDescending(r => r.Lateness)
+                    .ToList();
+                var noOneGoing = !isCoord ? 0
+                    : isStanding ? Session.Rows(t).Count(r => r.StandingCaregiverId is null && !r.IsNeed)
+                    : Session.Counts(t).NotAssigned;
+                return new TeamView(t, t.CaregiverIds.Contains(Me), isCoord, isStanding, due, noOneGoing);
+            })
+            .ToList();
+
+        review = PrototypeData.UpForReview.ToList();
+        flagged = PrototypeData.ImportFlags.ToList();
+        uncovered = PrototypeData.Uncovered.ToList();
+        sinceImport = PrototypeData.Today.DayNumber - PrototypeData.LastImport.DayNumber;
+        stale = sinceImport > PrototypeData.ImportReminderDays;
+
+        tabs = views.Select(v => new TabItem(v.Team.Key, v.Team.Name, v.Waiting, v)).ToList();
+        if (isCoordinator)
+        {
+            // The stale Import reminder counts as one thing waiting.
+            tabs.Add(new TabItem(ChurchKey, "Whole church", review.Count + flagged.Count + uncovered.Count + (stale ? 1 : 0), null));
+        }
+
+        BuildFigures(views);
+    }
+
+    private void BuildFigures(List<TeamView> views)
+    {
+        var list = new List<Figure>();
+
+        foreach (var v in views.Where(v => v.IsCoordinator))
+        {
+            list.Add(v.IsStanding
+                ? new Figure(v.NoOneGoing,
+                    $"{(v.NoOneGoing == 1 ? "Household" : "Households")} on {v.Team.Name} with no Caregiver",
+                    $"/care-list/households?team={v.Team.Key}", false)
+                : new Figure(v.NoOneGoing,
+                    $"due with no one going on {v.Team.Name}",
+                    $"/care-list?team={v.Team.Key}", false));
+        }
+
+        list.Add(new Figure(review.Count,
+            review.Count == 1 ? "Circumstance up for review" : "Circumstances up for review",
+            "/people?filter=review", false));
+        list.Add(new Figure(flagged.Count, "flagged by the last Import", "/people?filter=import", false));
+        list.Add(new Figure(uncovered.Count, "Uncovered", "/people?filter=uncovered", false));
+        list.Add(new Figure(sinceImport,
+            sinceImport == 1 ? "day since the last Import" : "days since the last Import",
+            "/settings#import-h", stale));
+
+        figures = list;
+    }
+
+    private void Select(string key) => selected = key;
+
+    // Arrow keys move along the tabs (and select, as the tab set is cheap to show); Home and End jump to the ends.
+    private async Task OnTabKey(KeyboardEventArgs e, int index)
+    {
+        var next = e.Key switch
+        {
+            "ArrowRight" => (index + 1) % tabs.Count,
+            "ArrowLeft" => (index - 1 + tabs.Count) % tabs.Count,
+            "Home" => 0,
+            "End" => tabs.Count - 1,
+            _ => (int?)null,
+        };
+        if (next is not { } i) return;
+
+        selected = tabs[i].Key;
+        if (tabRefs.TryGetValue(selected, out var element))
+        {
+            await element.FocusAsync();
+        }
+    }
+
+    private string SubtitleText()
+    {
+        var parts = new List<string> { PrototypeData.LongDate(PrototypeData.Today) };
+        if (myTeams.Count > 0) parts.Add($"Caregiver on {JoinNames(myTeams)}");
+        if (coordinated.Count > 0) parts.Add($"Coordinator of {JoinNames(coordinated)}");
+        return string.Join(" · ", parts);
+    }
+
+    // "Elders", "Elders and We Care Committee", "A, B and C".
+    private static string JoinNames(IEnumerable<Team> teams)
+    {
+        var names = teams.Select(t => t.Name).ToArray();
+        return names.Length <= 1
+            ? string.Concat(names)
+            : string.Join(", ", names.Take(names.Length - 1)) + " and " + names[^1];
+    }
+
+    // The Coordinator line of a Team tab.
+    private static string CoordSentence(TeamView v) => v.IsStanding
+        ? (v.NoOneGoing == 1 ? "Household has no Caregiver" : "Households have no Caregiver")
+        : (v.NoOneGoing == 1 ? "is due with no one going" : "are due with no one going");
+
+    private static string CoordHref(TeamView v) => v.IsStanding
+        ? $"/care-list/households?team={v.Team.Key}"
+        : $"/care-list?team={v.Team.Key}";
+
+    private static string CoordAction(TeamView v) => v.IsStanding ? "Assign Households" : "Open Care list";
+
+    private static string SettledSentence(TeamView v) => v.IsStanding
+        ? $"Every Household on {v.Team.Name} has a Caregiver."
+        : $"Everyone due on {v.Team.Name} has someone going.";
+
+    // A same-Caregiver Team's screen is My visits; a committee's is the Care list.
+    private static string PlaceName(TeamView v) => v.IsStanding ? "My visits" : "the Care list";
+
+    private static string OpenText(TeamView v) => v.IsStanding ? "Open My visits" : "Open Care list";
+
+    // Why, in plain words: "Had a fall at home; asked for a call · raised 5 days ago", "Yearly Elder visit · 3 weeks late".
+    private static string WhyText(CareListRow r) =>
+        r.IsNeed ? $"{r.NeedText} · {r.LatenessText}" : $"{r.RuleName} · {r.LatenessText}";
+
+    private static string KindWord(CareListRow r) => r.Rule?.Kind switch
+    {
+        null => "Connection",
+        "Visit" => "visit",
+        "Card or Call" => "card or call",
+        var k => k.ToLowerInvariant(),
+    };
+
+    // The Log page pre-fills from a real Person; an invented (padded) row just opens it.
+    private static string LogHref(CareListRow r) =>
+        r.IsInvented || PrototypeData.FindPerson(r.PersonId) is null ? "/log" : $"/log?person={r.PersonId}";
+
+    // "In hospital · review was due 18 Dec".
+    private static string ReviewText(PersonCircumstance c)
+    {
+        var when = c.Review ?? PrototypeData.Today;
+        return $"{c.Name} · review {(when < PrototypeData.Today ? "was due" : "due")} {PrototypeData.Date(when)}";
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

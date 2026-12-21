@@ -1,0 +1,358 @@
+/* Home variant B, "Team by Team": one panel per Team, a load bar first, then my own next rows, then one button.
+   Phone: one column, panels stacked, Attention last. Laptop: panels side by side, Attention a narrow column on the right. */
+
+.hb-page {
+    gap: var(--space-5);
+}
+
+.hb-head {
+    gap: var(--space-1);
+}
+
+.hb-head h1 {
+    font-size: var(--font-size-h2);
+}
+
+/* ---------- Layout: Teams, then Attention ---------- */
+
+.hb-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.hb-panels {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    gap: var(--space-5);
+    align-items: start;
+}
+
+/* ---------- One Team panel ---------- */
+
+.hb-panel {
+    gap: var(--space-4);
+}
+
+.hb-panel-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.hb-team {
+    font-size: var(--font-size-h3);
+}
+
+.hb-n {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The load bar: one row of segments, each as wide as its share. Textures carry the meaning without color:
+   Needs dotted, Overdue striped, Due soon half filled (like its half circle), Current plain. */
+
+.hb-load {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.hb-bar {
+    display: flex;
+    height: var(--space-5);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    overflow: hidden;
+    background: var(--color-surface);
+}
+
+.hb-seg {
+    flex: 1 1 0;
+    min-width: var(--space-3);
+}
+
+.hb-seg + .hb-seg {
+    border-left: var(--space-1) solid var(--color-surface);
+}
+
+.seg-need {
+    background-color: var(--color-highlight);
+    background-image: radial-gradient(var(--color-on-highlight) 1.5px, transparent 2px);
+    background-size: 6px 6px;
+}
+
+.seg-overdue {
+    background: repeating-linear-gradient(135deg, var(--state-overdue) 0 3px, var(--state-overdue-tint) 3px 7px);
+}
+
+.seg-due-soon {
+    background: linear-gradient(to bottom, var(--state-due-soon) 0 50%, var(--state-due-soon-tint) 50% 100%);
+}
+
+.seg-current {
+    background: var(--state-current-tint);
+}
+
+.hb-legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    font-size: var(--font-size-small);
+}
+
+.hb-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.hb-legend .is-zero {
+    color: var(--color-muted);
+}
+
+.hb-swatch {
+    display: inline-block;
+    flex: none;
+    width: var(--space-5);
+    height: var(--space-4);
+    border: var(--border);
+    border-radius: var(--space-1);
+}
+
+/* The Coordinator's line. */
+
+.hb-coord {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.hb-coord-icon {
+    display: inline-flex;
+    flex: none;
+    padding-top: var(--space-1);
+}
+
+/* ---------- Yours in this Team ---------- */
+
+.hb-yours {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: var(--border);
+}
+
+.hb-yours-h {
+    margin: 0;
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-heading);
+}
+
+.hb-rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.hb-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+}
+
+.hb-row + .hb-row {
+    border-top: var(--border);
+}
+
+.hb-who {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.hb-who-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+}
+
+.hb-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-heading);
+    color: var(--color-ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.hb-name:hover {
+    text-decoration: underline;
+}
+
+.hb-facts {
+    overflow-wrap: anywhere;
+}
+
+.hb-log {
+    flex: none;
+    padding-inline: var(--space-4);
+}
+
+.hb-done {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--state-current);
+}
+
+.hb-open {
+    align-self: flex-start;
+}
+
+/* ---------- Attention: quiet, no box, folded names ---------- */
+
+.hb-attention {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.hb-att-h {
+    font-size: var(--font-size-h3);
+}
+
+.hb-att {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.hb-att > li {
+    border-top: var(--border);
+}
+
+.hb-att > li:last-child {
+    border-bottom: var(--border);
+}
+
+.hb-att summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-1) 0;
+    list-style: none;
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.hb-att summary::-webkit-details-marker {
+    display: none;
+}
+
+.hb-att summary:hover > span:last-child {
+    text-decoration: underline;
+}
+
+.hb-chev {
+    display: inline-flex;
+    flex: none;
+    transition: transform 0.15s;
+}
+
+.hb-att details[open] .hb-chev {
+    transform: rotate(90deg);
+}
+
+.hb-names {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 var(--space-3) var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.hb-names li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+}
+
+.hb-names a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+.hb-stale {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+}
+
+.hb-stale-icon {
+    display: inline-flex;
+    flex: none;
+    padding-top: var(--space-1);
+}
+
+.hb-att-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+/* ---------- Laptop: Attention moves to a narrow column beside the Teams ---------- */
+
+@media (min-width: 1200px) {
+    .hb-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+        gap: var(--space-5);
+    }
+}
+
+/* ---------- Phone: full-width button, room above the bottom bar ---------- */
+
+@media (max-width: 700px) {
+    .hb-page {
+        padding-bottom: calc(var(--space-6) * 3);
+    }
+
+    .hb-head h1 {
+        font-size: var(--font-size-h3);
+    }
+
+    .hb-open {
+        align-self: stretch;
+    }
+
+    .hb-names {
+        padding-left: var(--space-5);
+    }
+}
