@@ -198,6 +198,25 @@ This was chosen from three prototyped designs. One table of every Household, and
 
 **Phone:** search first, results as a list. **Large screen:** filters beside the results.
 
+### The page: Households, with chips
+
+The list is the Households. There is no separate search-results mode: one list, narrowed by typing or by pressing chips.
+
+- **Search** is one large field at the top; the list narrows as you type.
+- **Each Household is one card:** its name, its address quietly, and its members inside as rows. Each member opens their own page and shows their worst state by shape and word (or Uncovered), their current Circumstances, and their Membership status when it is not Member.
+- **A member who matches is emphasized; the rest of the Household stays visible, quieter.** You find a wife by her husband's name. The Household says "1 of 4 matches".
+- **One row of chips under the search field:** the three attention filters with their counts (Uncovered, Up for review, Flagged by Import), then the three states with their shapes, then More filters: Membership status, Circumstance, and Team (as Caregiver).
+- **Chips combine:** within a group, any pressed chip counts; across groups, all must hold. A pressed chip shows by more than color.
+- **A line always states the result** ("12 Households, 19 Persons"), with Clear filters when anything is on.
+- **An attention chip adds its reason to each row:** the review date, or what the Import flagged.
+- **Long lists:** Households are shown 15 at a time, with a button for more.
+
+**Phone:** the chip row scrolls sideways; More filters opens a panel under it. **Large screen:** the More filters groups sit in a panel on the left, always open.
+
+This was chosen from three prototyped designs. An A to Z directory by surname with a letter rail, and a page that opens on ready-made questions instead of a list, were not chosen. The prototypes are on the `prototype` branch.
+
+**Open:** whether the chip row wraps onto a second line on a phone, so the state chips are not off-screen.
+
 ---
 
 ## 4. Person
