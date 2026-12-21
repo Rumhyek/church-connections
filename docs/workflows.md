@@ -11,7 +11,8 @@ Nothing here fixes visual design. Sections are listed in order of importance, wh
 | 1 | Home | What needs my attention | Phone | All |
 | 2 | Care list | A committee Team decides who is going to whom | Large screen | All |
 | 2a | My visits | A Caregiver with Standing assignments sees whom to see next | Phone and large screen | All |
-| 2b | Care sheet | The one-page printed agenda for a Team's meeting | Print | All |
+| 2b | Care sheet | The printed agenda for a Team's meeting, or a Caregiver's own list | Print | All |
+| 2c | Households | The Coordinator gives each Household its Caregiver | Large screen | Coordinator, Admin |
 | 3 | People | Find a Person or Household | Phone | All |
 | 4 | Person | Everything about one Person | Phone | All |
 | 5 | Log a Connection | Record a Connection in seconds | Phone | Coordinator, Admin, Caregivers with a Login |
@@ -125,6 +126,8 @@ Each Caregiver works their own list. Nobody decides who goes, and there is no pl
 
 A user who is not a Caregiver on the Team sees the Team's Caregivers' lists directly.
 
+The header has Print Care sheets, and for the Team's Coordinator and Admins, Assign Households.
+
 An Elder may hold around fifty Households, so the list must stay readable at that length.
 
 This was chosen from three prototyped designs. A pace summary with "see next" cards, and columns by the month each Household falls due, were set aside.
@@ -143,9 +146,43 @@ This was chosen from three prototyped designs. A pace summary with "see next" ca
    - The Timeline for the last months, across the full width.
 5. **Footer.** A legend for the marks.
 
-**Rules:** one US Letter page for a committee Team's usual load. Black and white safe. Fields not marked for print are omitted; Sensitive items show their neutral label.
+**Same-Caregiver Teams** print a set, not one sheet:
 
-**Open:** whether a Need's text prints, or only that there is a Need. The Elders need their own sheet, grouped by Elder; the committee sheet does not suit fifty Households each.
+- **One sheet per Caregiver**, headed with their name, listing only their own Overdue and Due soon Households. There is no Going column, because the Caregiver is the one going.
+- **A summary page** last: each Caregiver with their total Households and counts of Overdue, Due soon and Current, and a line for Households with no Caregiver yet. Counts only; nothing ranks the Caregivers.
+
+**What the entries show:** Last visit is the last Connection that counted toward the Rule. The Timeline shows every Connection with the Household, from any Team.
+
+**Rules:** one US Letter page for a committee Team's usual load, and one page per Caregiver for about a dozen due Households. Black and white safe. Fields not marked for print are omitted; Sensitive items show their neutral label.
+
+**Open:** whether a Need's text prints, or only that there is a Need.
+
+### Households (same-Caregiver Teams)
+
+**Purpose:** the Team's Coordinator (for the Elders, the head Elder) gives each Household its Caregiver. The Rule sets how often; this page sets who, as Standing assignments. Coordinators and Admins only. Caregivers do not assign for themselves.
+
+The Coordinator comes here rarely and for a reason, so the page leads with the reasons.
+
+**Sections**
+
+1. **Overview.** Each Caregiver in Team order with the number of Households they hold. When any Households have no Caregiver yet, that count comes first and is the most prominent thing on the page.
+2. **What needs doing?** Four tasks, each a short guided flow with one step in view at a time:
+   - **Give new Households a Caregiver.** One Household at a time. The Suggestion is the Caregiver holding the fewest, as one large button; the others are smaller buttons with their counts. "Accept all suggestions" shows what it would do before doing it.
+   - **A Caregiver is stepping down.** Choose who; send all their Households to one Caregiver or spread them among the others.
+   - **A new Caregiver is joining, or even out the load.** Choose who receives and how many; the app proposes which Households come from whom, taking from the largest loads, and the Coordinator can untick any.
+   - **Move one Household.** Search by name, see its current Caregiver, choose the new one.
+3. **See every Household.** Collapsed: every Household with its Caregiver, filterable, for reference.
+
+**Rules**
+
+- Every flow that moves more than one Household shows each Caregiver's count before and after, and waits for Confirm.
+- Every change can be undone straight away.
+- A Household keeps its visit history and its due date when its Caregiver changes.
+- The app suggests; the Coordinator decides. It never assigns on its own.
+- Counts of Households held are shown; nothing ranks or scores the Caregivers.
+- Assignment is by Household. There are no districts or zones.
+
+This was chosen from three prototyped designs. One table of every Household, and a board with a column per Caregiver, were set aside.
 
 ---
 
@@ -224,7 +261,9 @@ This was chosen from three prototyped designs. A pace summary with "see next" ca
 
 **Length:** a Timeline shows the last 12 months unless the Admin changes the Timeline length in Settings (6, 12, 18 or 24 months). The same length applies wherever a Timeline appears, including the Care list, My visits and the Care sheet.
 
-**Open:** whether a Timeline on My visits shows every Team's Connections or only that Team's, and how a yearly Rule's last visit stays visible when it is older than the Timeline length.
+**Scope:** a Timeline shows every Connection with the Person or Household, from any Team, wherever it appears.
+
+**Open:** how a yearly Rule's last visit stays visible when it is older than the Timeline length.
 
 **Large screen:** many rows, a year or more wide. **Phone:** a few rows, scrolling sideways; mainly reached per Person from page 4.
 
@@ -255,7 +294,7 @@ This was chosen from three prototyped designs. A pace summary with "see next" ca
 **Sections**
 
 1. **Rules.** Each Rule shown and edited as its sentence. Unit, covered Membership statuses and Circumstances, accepted Kinds and Reasons, Team, Continuity, Interval. A preview of who the Rule covers and who would be Uncovered.
-2. **Teams.** Teams, their Caregivers, Standing assignments.
+2. **Teams.** Teams, their Caregivers and Coordinator. Standing assignments are set on the Team's Households page (page 2c).
 3. **Lists.** Kinds, Reasons, Membership statuses, Circumstances (ongoing or temporary, default review period, Sensitive or not).
 4. **Mood.** Anchor wording; which Kinds offer Mood.
 5. **Timeline length.** How many months a Timeline shows: 6, 12, 18 or 24. Default 12.

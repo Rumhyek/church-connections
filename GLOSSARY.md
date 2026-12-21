@@ -79,7 +79,7 @@ How far past due something is, as a proportion of the Rule's Interval. A monthly
 A Person with an active Membership status whom no Rule covers. Always shown as a warning.
 
 **Standing assignment**
-A lasting pairing of a Caregiver with a Household (or, as an exception, a single Person) under a Rule. Elders have these.
+A lasting pairing of a Caregiver with a Household (or, as an exception, a single Person) under a Rule. Elders have these. Set by the Team's Coordinator or an Admin.
 
 **Assignment**
 A decision that a particular Caregiver will make a particular due Connection. Made by people, usually in a meeting.
@@ -97,7 +97,7 @@ _Avoid:_ Dashboard, Meeting view, Report.
 A Caregiver's own view of their Standing assignments, ranked by who to see next. Teams whose Rules all name the same Caregiver get this in place of a Care list. A working name.
 
 **Care sheet**
-The printed agenda for a Team's meeting: one page, grouped by Needs, Overdue and Due soon, with room to write who is going.
+The printed agenda for a Team's meeting: one page, grouped by Needs, Overdue and Due soon, with room to write who is going. A Team whose Caregivers hold Standing assignments prints one sheet per Caregiver and a summary page.
 
 **Timeline**
 A picture of Connections over time: one row per Person, a mark per Connection showing its Kind, a band per Circumstance, and empty space where nothing happened.
