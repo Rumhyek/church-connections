@@ -1,0 +1,433 @@
+@* Timelines variant C, "Summary, then groups": the page pattern the user chose for Home (F) and the Person page (F),
+   applied to Timelines.
+   Top: who, as pressable chips with a count of Persons on each (the Teams, "My Households", "Everyone"), with the
+   other sets of the plain page (a Caregiver's Standing assignments, a Household, Home bound) in one quiet select beside
+   them; the span as chips (the Timeline length setting is the default). A line under them always states the result.
+   Then one compact summary card of figures for the chosen set: Overdue, Due soon, Current (each with its state shape),
+   Uncovered, and "Nothing in N months" (no completed Connection in the span). Each figure jumps to its group and opens it.
+   Then the Timelines as collapsible groups in that same order (native details/summary, a 48px summary line with a
+   chevron, the group's shape, its name and a count). Overdue and "Nothing in N months" open, the rest closed. Inside
+   each group, the continuous Timeline rows for just those Persons (the shared TimelineChart), quietest first; every
+   group's chart has the same span and width so the months line up down the page, and each opens on the newest months.
+   A Person is in exactly one group: Nothing in the span first, then Uncovered, then their worst state.
+   One legend above the groups; one Connection detail: a side column at 1366px and up, a sticky strip above the groups
+   below that. Sets list Persons with an active Membership status only (so "no Rule covers them" means Uncovered).
+   The bet: 250 rows are unreadable as one wall; grouped by what needs doing, with the calm majority (Current) folded
+   away, the page shows the rows that matter and behaves like the pages already chosen. *@
+@implements IDisposable
+@inject PrototypeSettings Settings
+@inject NavigationManager Nav
+
+<div class="page tc">
+    <header class="page-title tc-title">
+        <h1 class="tc-h1">Timelines</h1>
+        <p>Many Persons over time. Empty space is where nothing happened.</p>
+    </header>
+
+    @* ---------- Who and when: chips ---------- *@
+    <section class="choose" aria-labelledby="tc-choose-h">
+        <h2 id="tc-choose-h" class="visually-hidden">Who and when</h2>
+
+        <div class="pick-row">
+            <p class="label" id="tc-who">Who</p>
+            <div class="pick">
+                <ul class="chip-row" aria-labelledby="tc-who">
+                    @foreach (var c in setChips)
+                    {
+                        var key = c.Key;
+                        var on = set == key;
+                        <li>
+                            <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => ChooseSet(key)">
+                                @if (on)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                <span>@c.Label</span>
+                                <span class="n">@c.Count</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+                <label class="other">
+                    <span class="small muted">Or another set</span>
+                    <select value="@(IsChipSet ? "" : set)" @onchange="PickOther">
+                        <option value="">Choose a set</option>
+                        <optgroup label="A Caregiver's Standing assignments">
+                            @foreach (var id in PrototypeData.TeamByKey("elders").CaregiverIds.Where(i => i != PrototypeData.CurrentUserId))
+                            {
+                                <option value="standing:@id">@PrototypeData.PersonById(id).FullName</option>
+                            }
+                        </optgroup>
+                        <optgroup label="A Household">
+                            @foreach (var h in PrototypeData.Households.Where(h => PrototypeData.Members(h.Id).Count() > 1))
+                            {
+                                <option value="household:@h.Id">The @h.Name household</option>
+                            }
+                        </optgroup>
+                        <optgroup label="From People">
+                            <option value="filter:home-bound">Home bound</option>
+                        </optgroup>
+                    </select>
+                </label>
+            </div>
+        </div>
+
+        <div class="pick-row">
+            <p class="label" id="tc-span">Span</p>
+            <ul class="chip-row" aria-labelledby="tc-span">
+                @foreach (var m in PrototypeSettings.TimelineMonthChoices)
+                {
+                    var months = m;
+                    var on = spanMonths == months;
+                    <li>
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => ChooseSpan(months)">
+                            @if (on)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@months months</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <p class="result" role="status">
+            <span>
+                <strong>@SetLabel: @ids.Count @(ids.Count == 1 ? "Person" : "Persons")</strong>, the last @spanMonths months.
+                @if (leftOut > 0)
+                {
+                    <span class="muted"> @leftOut without an active Membership status not shown.</span>
+                }
+            </span>
+        </p>
+    </section>
+
+    @* ---------- Summary: the figures, each jumping to its group ---------- *@
+    <section class="card sum" aria-labelledby="tc-sum-h">
+        <h2 id="tc-sum-h" class="visually-hidden">At a glance</h2>
+        <ul class="figs">
+            @foreach (var g in groups)
+            {
+                var gid = g.Id;
+                <li>
+                    @if (g.Ids.Count > 0)
+                    {
+                        <a class="fig" href="@Jump(gid)" @onclick="() => Reveal(gid)">
+                            <span class="fig-num">@g.Ids.Count</span>
+                            <span class="fig-word">@Shape(g.Kind)<span class="fig-label">@g.Name</span></span>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="fig fig-zero">
+                            <span class="fig-num">0</span>
+                            <span class="fig-word">@Shape(g.Kind)<span class="fig-label">@g.Name</span></span>
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+        <p class="sum-note small muted">Each Person is counted once: first Nothing in @spanMonths months, then Uncovered, then their worst state.</p>
+    </section>
+
+    @* ---------- The Timelines, grouped; the selected Connection beside or above them ---------- *@
+    <div class="board">
+        <aside class="side @(selected is not null ? "side-open" : "")" aria-labelledby="tc-sel-h">
+            <h2 id="tc-sel-h" class="visually-hidden">Selected Connection</h2>
+            @if (selected is not null)
+            {
+                <ConnectionDetail Connection="selected" OnClose="() => selected = null" />
+            }
+            else
+            {
+                <p class="side-empty small muted">Select a mark to see that Connection. Select a name to open the Person.</p>
+            }
+        </aside>
+
+        <section class="main" aria-labelledby="tc-rows-h">
+            <div class="main-head">
+                <h2 id="tc-rows-h" class="rows-h">@SetLabel</h2>
+                <p class="hint small muted">
+                    <Icon Name="back" Size="16" />
+                    <span>Newest on the right. Scroll left for earlier months.</span>
+                </p>
+            </div>
+
+            <ul class="legend" aria-label="What the marks mean">
+                @foreach (var k in PrototypeData.Kinds)
+                {
+                    <li class="key"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@k" /></svg> @k</li>
+                }
+                <li class="key"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Attempted" /></svg> Hollow: attempted</li>
+                <li class="key"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Declined" /></svg> Slash: declined</li>
+                <li class="key"><svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="5" class="mood-key" /></svg> Mood recorded</li>
+                <li class="key"><svg width="32" height="24" aria-hidden="true"><rect x="0" y="6" width="32" height="12" rx="3" class="band-key" /></svg> Circumstance</li>
+                <li class="key"><svg width="16" height="24" aria-hidden="true"><line x1="8" x2="8" y1="1" y2="23" class="today-key" /></svg> Today</li>
+            </ul>
+
+            @if (ids.Count == 0)
+            {
+                <p class="muted">No Persons in this set.</p>
+            }
+            else
+            {
+                <div class="groups">
+                    @foreach (var g in groups.Where(x => x.Ids.Count > 0))
+                    {
+                        var gid = g.Id;
+                        var hidden = expanded.Contains(gid) ? 0 : Math.Max(0, g.Ids.Count - RowsAtFirst);
+                        <details @key="KeyOf(gid)" id="@gid" class="group" open="@IsOpen(gid, g.OpenByDefault)">
+                            <summary>
+                                <span class="chev"><Icon Name="forward" Size="20" /></span>
+                                <h3 class="g-h">
+                                    @Shape(g.Kind)
+                                    <span class="g-name">@g.Name</span>
+                                    <span class="g-count">@g.Ids.Count<span class="visually-hidden"> @(g.Ids.Count == 1 ? "Person" : "Persons")</span></span>
+                                </h3>
+                                <span class="g-note">@g.Note</span>
+                            </summary>
+
+                            <div class="g-body">
+                                <div class="tl-wrap">
+                                    <TimelineChart PersonIds="@Shown(g)" From="@SpanFrom" To="@SpanTo" Width="@ChartWidth" HeaderLabel="Quietest first"
+                                                   SelectedId="@selected?.Id" OnSelect="SelectConnection" />
+                                </div>
+                                @if (hidden > 0)
+                                {
+                                    <button type="button" class="btn btn-quiet more-rows" @onclick="() => Expand(gid)">
+                                        Show the other @hidden @(hidden == 1 ? "Person" : "Persons")
+                                    </button>
+                                }
+                            </div>
+                        </details>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    // A real Team is up to 250 Persons: a group shows this many rows, then a button for the rest.
+    private const int RowsAtFirst = 25;
+
+    // Width of one month on every chart, so 12 months fit beside the detail column at 1366px.
+    private const int PxPerMonth = 60;
+
+    private static readonly string MySet = $"standing:{PrototypeData.CurrentUserId}";
+    private const string EveryoneSet = "filter:all";
+
+    /// <summary>The five groups, in page order.</summary>
+    private enum GroupKind { Overdue, DueSoon, Current, Uncovered, Quiet }
+
+    /// <summary>One group: its anchor id, its name, a short note on the summary line, its Persons (quietest first).</summary>
+    private sealed record Group(GroupKind Kind, string Id, string Name, string Note, List<int> Ids, bool OpenByDefault);
+
+    /// <summary>One chip in the set chooser, with the number of Persons in that set.</summary>
+    private sealed record SetChip(string Key, string Label, int Count);
+
+    private string set = "team:we-care";
+    private int spanMonths = 12;
+    private Connection? selected;
+
+    private List<int> ids = [];
+    private int leftOut;
+    private List<Group> groups = [];
+    private List<SetChip> setChips = [];
+
+    // Open state of each group as last rendered, and a version bumped to re-create a group so a figure can open it
+    // even after the reader closed it by hand (Blazor does not see a native details toggle). As Home variant F.
+    private readonly Dictionary<string, bool> openState = [];
+    private readonly Dictionary<string, int> keyVersion = [];
+    private readonly HashSet<string> expanded = [];
+    private int generation;
+
+    private DateOnly SpanFrom => PrototypeData.Today.AddMonths(-spanMonths);
+    private DateOnly SpanTo => PrototypeData.Today.AddDays(14);
+    private int ChartWidth => Math.Max(360, spanMonths * PxPerMonth);
+
+    private bool IsChipSet => setChips.Any(c => c.Key == set);
+
+    protected override void OnInitialized()
+    {
+        // The Timeline length setting is the default span; the chips change it for this page only.
+        spanMonths = Settings.TimelineMonths;
+        Settings.Changed += OnSettingsChanged;
+
+        setChips = PrototypeData.Teams
+            .Select(t => new SetChip($"team:{t.Key}", t.Name, Resolve($"team:{t.Key}").Ids.Count))
+            .Append(new SetChip(MySet, "My Households", Resolve(MySet).Ids.Count))
+            .Append(new SetChip(EveryoneSet, "Everyone", Resolve(EveryoneSet).Ids.Count))
+            .ToList();
+
+        Load();
+    }
+
+    // Resolve the set, then sort each Person into exactly one group.
+    private void Load()
+    {
+        (ids, leftOut) = Resolve(set);
+        var start = SpanFrom;
+        var today = PrototypeData.Today;
+
+        // The newest completed Connection with each Person, from any Team.
+        var lastCompleted = ids.ToDictionary(
+            id => id,
+            id => PrototypeData.ConnectionsWith(id)
+                .Where(c => c.Outcome == "Completed" && c.Date <= today)
+                .Select(c => (DateOnly?)c.Date)
+                .FirstOrDefault());
+
+        GroupKind KindOf(int id)
+        {
+            if (lastCompleted[id] is not { } last || last < start) return GroupKind.Quiet;
+            return PrototypeData.WorstState(id) switch
+            {
+                null => GroupKind.Uncovered,
+                CareState.Overdue => GroupKind.Overdue,
+                CareState.DueSoon => GroupKind.DueSoon,
+                _ => GroupKind.Current,
+            };
+        }
+
+        // Quietest first: the longest since a completed Connection (never first), then by name.
+        var ordered = ids
+            .OrderBy(id => lastCompleted[id] ?? DateOnly.MinValue)
+            .ThenBy(id => PrototypeData.PersonById(id).LastName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(id => PrototypeData.PersonById(id).FirstName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var byKind = ordered.GroupBy(id => KindOf(id)).ToDictionary(g => g.Key, g => g.ToList());
+        List<int> Of(GroupKind k) => byKind.TryGetValue(k, out var list) ? list : new List<int>();
+
+        groups =
+        [
+            new(GroupKind.Overdue, "tc-overdue", "Overdue", "At least one Rule's Interval has run out", Of(GroupKind.Overdue), true),
+            new(GroupKind.DueSoon, "tc-due-soon", "Due soon", "A Rule's Interval is about to run out", Of(GroupKind.DueSoon), false),
+            new(GroupKind.Current, "tc-current", "Current", "Every Rule is Current", Of(GroupKind.Current), false),
+            new(GroupKind.Uncovered, "tc-uncovered", "Uncovered", "No Rule covers them", Of(GroupKind.Uncovered), false),
+            new(GroupKind.Quiet, "tc-quiet", $"Nothing in {spanMonths} months", $"No completed Connection since {PrototypeData.Date(start)}", Of(GroupKind.Quiet), true),
+        ];
+    }
+
+    private string SetLabel
+    {
+        get
+        {
+            var parts = set.Split(':');
+            return parts[0] switch
+            {
+                "team" => $"{PrototypeData.TeamByKey(parts[1]).Name}'s Persons",
+                "standing" when parts[1] == PrototypeData.CurrentUserId.ToString() => "My Households",
+                "standing" => $"{PrototypeData.PersonById(int.Parse(parts[1])).FullName}'s Standing assignments",
+                "household" => $"The {PrototypeData.HouseholdById(int.Parse(parts[1])).Name} household",
+                _ => parts[1] == "home-bound" ? "Home bound" : "Everyone",
+            };
+        }
+    }
+
+    // As the plain page, then only Persons with an active Membership status.
+    private static (List<int> Ids, int LeftOut) Resolve(string set)
+    {
+        var parts = set.Split(':');
+        IEnumerable<int> result = parts[0] switch
+        {
+            "team" => PrototypeData.RowsFor(parts[1]).Where(r => !r.IsNeed).SelectMany(r => r.IsHousehold ? r.VisiteeIds.Where(id => !PrototypeData.PersonById(id).IsChild) : r.VisiteeIds),
+            "standing" => PrototypeData.StandingAssignments.Where(s => s.CaregiverId == int.Parse(parts[1]))
+                .SelectMany(s => PrototypeData.Members(s.HouseholdId).Where(p => !p.IsChild).Select(p => p.Id)),
+            "household" => PrototypeData.Members(int.Parse(parts[1])).Select(p => p.Id),
+            _ => parts[1] == "home-bound"
+                ? PrototypeData.Circumstances.Where(c => c.Name == "Home bound").Select(c => c.PersonId)
+                : PrototypeData.People.Where(p => !p.IsChild).Select(p => p.Id),
+        };
+        var all = result.Distinct().ToList();
+        var active = all.Where(id => PrototypeData.ActiveStatuses.Contains(PrototypeData.PersonById(id).Membership)).ToList();
+        return (active, all.Count - active.Count);
+    }
+
+    private void ChooseSet(string key)
+    {
+        if (set == key) return;
+        set = key;
+        selected = null;
+        openState.Clear();
+        expanded.Clear();
+        generation++;
+        Load();
+    }
+
+    private void PickOther(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() is { Length: > 0 } key) ChooseSet(key);
+    }
+
+    private void ChooseSpan(int months)
+    {
+        spanMonths = months;
+        Load();
+    }
+
+    private void SelectConnection(Connection c) => selected = c;
+
+    private void Expand(string id) => expanded.Add(id);
+
+    private IReadOnlyList<int> Shown(Group g) =>
+        expanded.Contains(g.Id) || g.Ids.Count <= RowsAtFirst ? g.Ids : g.Ids.Take(RowsAtFirst).ToList();
+
+    // Same page, same query (the ?variant= stays), new fragment: Blazor scrolls to the element without navigating.
+    private string Jump(string id) => $"{Nav.Uri.Split('#')[0]}#{id}";
+
+    // Open the group the figure points at, re-creating it so it opens even if the reader closed it by hand.
+    private void Reveal(string id)
+    {
+        openState[id] = true;
+        keyVersion[id] = (keyVersion.TryGetValue(id, out var v) ? v : 0) + 1;
+    }
+
+    private bool IsOpen(string id, bool byDefault) => openState.TryGetValue(id, out var open) ? open : byDefault;
+
+    private string KeyOf(string id) => $"{id}-{generation}-{(keyVersion.TryGetValue(id, out var v) ? v : 0)}";
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private static string MarkClass(GroupKind k) => k switch
+    {
+        GroupKind.Overdue => "text-overdue",
+        GroupKind.DueSoon => "text-due-soon",
+        GroupKind.Current => "text-current",
+        _ => "",
+    };
+
+    // A group's picture: the state shapes (open ring Overdue, half circle Due soon, filled circle Current), a warning
+    // for Uncovered, an empty dashed line for Nothing in the span. Always beside its word.
+    private RenderFragment Shape(GroupKind k) => @<span class="g-mark @MarkClass(k)" aria-hidden="true">
+        @switch (k)
+        {
+            case GroupKind.Overdue:
+                <svg width="20" height="20" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                break;
+            case GroupKind.DueSoon:
+                <svg width="20" height="20" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+                break;
+            case GroupKind.Current:
+                <svg width="20" height="20" viewBox="0 0 20 20" focusable="false"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+                break;
+            case GroupKind.Uncovered:
+                <Icon Name="warning" Size="20" />
+                break;
+            default:
+                <svg width="20" height="20" viewBox="0 0 20 20" focusable="false"><line x1="1" x2="19" y1="10" y2="10" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3" /></svg>
+                break;
+        }
+    </span>;
+
+    private void OnSettingsChanged() => InvokeAsync(() =>
+    {
+        spanMonths = Settings.TimelineMonths;
+        Load();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Settings.Changed -= OnSettingsChanged;
+}

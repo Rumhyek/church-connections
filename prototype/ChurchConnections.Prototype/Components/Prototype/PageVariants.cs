@@ -5,6 +5,7 @@ using ChurchConnections.Prototype.Components.Pages.LogVariants;
 using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
 using ChurchConnections.Prototype.Components.Pages.PeopleVariants;
 using ChurchConnections.Prototype.Components.Pages.PersonVariants;
+using ChurchConnections.Prototype.Components.Pages.TimelinesVariants;
 using ChurchConnections.Prototype.Data;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -20,6 +21,7 @@ public static class PageVariants
         ["/"] = "F",
         ["/log"] = "C",
         [PersonSlot] = "F",
+        ["/timelines"] = "B",
         ["/care-list"] = "C",
         ["/care-list/households"] = "C",
     };
@@ -52,6 +54,12 @@ public static class PageVariants
             new("A", "Households, with chips", typeof(PeopleA)),
             new("B", "The church directory", typeof(PeopleB)),
             new("C", "Start from a question", typeof(PeopleC)),
+        ],
+        ["/timelines"] =
+        [
+            new("A", "Quietest first", typeof(TimelinesA)),
+            new("B", "A square for each month", typeof(TimelinesB)),
+            new("C", "Summary, then groups", typeof(TimelinesC)),
         ],
         [PersonSlot] =
         [

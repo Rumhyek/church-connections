@@ -1,117 +1,16 @@
 @page "/timelines"
-@inject PrototypeSettings Settings
+@* PROTOTYPE host: renders Timelines in the current variant (Pages/TimelinesVariants). *@
+@inject NavigationManager Nav
+@inject PrototypeVariantState VariantState
 
 <PageTitle>Timelines</PageTitle>
 
-<div class="page">
-    <div class="page-title">
-        <h1>Timelines</h1>
-        <p>Many Persons over time. Empty space is where nothing happened.</p>
-    </div>
-
-    <section class="card controls" aria-label="Who and when">
-        <label class="field">
-            <span>Who</span>
-            <select @bind="set">
-                <optgroup label="A Team's Persons">
-                    @foreach (var t in PrototypeData.Teams)
-                    {
-                        <option value="team:@t.Key">@t.Name</option>
-                    }
-                </optgroup>
-                <optgroup label="A Caregiver's Standing assignments">
-                    @foreach (var id in PrototypeData.TeamByKey("elders").CaregiverIds)
-                    {
-                        <option value="standing:@id">@PrototypeData.PersonById(id).FullName</option>
-                    }
-                </optgroup>
-                <optgroup label="A Household">
-                    @foreach (var h in PrototypeData.Households.Where(h => PrototypeData.Members(h.Id).Count() > 1))
-                    {
-                        <option value="household:@h.Id">The @h.Name household</option>
-                    }
-                </optgroup>
-                <optgroup label="From People">
-                    <option value="filter:home-bound">Home bound</option>
-                    <option value="filter:all">Everyone</option>
-                </optgroup>
-            </select>
-        </label>
-        <fieldset class="span">
-            <legend class="small muted">Span</legend>
-            @foreach (var (months, label) in spans)
-            {
-                var m = months;
-                <button type="button" class="btn btn-quiet" aria-pressed="@(spanMonths == m ? "true" : "false")" @onclick="() => spanMonths = m">@label</button>
-            }
-        </fieldset>
-    </section>
-
-    <div class="legend" aria-label="Legend">
-        @foreach (var k in PrototypeData.Kinds)
-        {
-            <span class="key"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@k" /></svg> @k</span>
-        }
-        <span class="key"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Attempted" /></svg> Hollow: attempted</span>
-        <span class="key"><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Declined" /></svg> Slash: declined</span>
-        <span class="key"><svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="6" class="dot" /></svg> Mood recorded</span>
-        <span class="key"><svg width="32" height="24" aria-hidden="true"><rect x="0" y="6" width="32" height="12" rx="3" class="band" /></svg> Circumstance</span>
-    </div>
-
-    <section class="stack" aria-labelledby="rows-h">
-        <h2 id="rows-h" class="rows-h">@SetLabel <span class="small muted">@ids.Count Persons</span></h2>
-        <TimelineChart PersonIds="ids" From="@PrototypeData.Today.AddMonths(-spanMonths)" Width="@Math.Max(1140, spanMonths * 95)"
-                       SelectedId="@selected?.Id" OnSelect="c => selected = c" />
-        @if (selected is not null)
-        {
-            <ConnectionDetail Connection="selected" OnClose="() => selected = null" />
-        }
-        else
-        {
-            <p class="small muted">Select a mark to see that Connection. Select a name to open the Person.</p>
-        }
-    </section>
-</div>
+<DynamicComponent Type="@variant.Component" />
 
 @code {
-    private string set = "team:we-care";
-    private int spanMonths = 12;
-    private Connection? selected;
-    private readonly (int Months, string Label)[] spans = PrototypeSettings.TimelineMonthChoices.Select(m => (m, $"{m} months")).ToArray();
+    [SupplyParameterFromQuery(Name = "variant")] public string? VariantKey { get; set; }
 
-    // The Timeline length setting is the default span; the buttons change it for this page only.
-    protected override void OnInitialized() => spanMonths = Settings.TimelineMonths;
+    private PageVariant variant = PageVariants.Default("/timelines")!;
 
-    private List<int> ids => Resolve(set);
-
-    private string SetLabel
-    {
-        get
-        {
-            var (kind, value) = (set.Split(':')[0], set.Split(':')[1]);
-            return kind switch
-            {
-                "team" => $"{PrototypeData.TeamByKey(value).Name}'s Persons",
-                "standing" => $"{PrototypeData.PersonById(int.Parse(value)).FullName}'s Standing assignments",
-                "household" => $"The {PrototypeData.HouseholdById(int.Parse(value)).Name} household",
-                _ => value == "home-bound" ? "Home bound" : "Everyone",
-            };
-        }
-    }
-
-    private static List<int> Resolve(string set)
-    {
-        var parts = set.Split(':');
-        IEnumerable<int> result = parts[0] switch
-        {
-            "team" => PrototypeData.RowsFor(parts[1]).Where(r => !r.IsNeed).SelectMany(r => r.IsHousehold ? r.VisiteeIds.Where(id => !PrototypeData.PersonById(id).IsChild) : r.VisiteeIds),
-            "standing" => PrototypeData.StandingAssignments.Where(s => s.CaregiverId == int.Parse(parts[1]))
-                .SelectMany(s => PrototypeData.Members(s.HouseholdId).Where(p => !p.IsChild).Select(p => p.Id)),
-            "household" => PrototypeData.Members(int.Parse(parts[1])).Select(p => p.Id),
-            _ => parts[1] == "home-bound"
-                ? PrototypeData.Circumstances.Where(c => c.Name == "Home bound").Select(c => c.PersonId)
-                : PrototypeData.People.Where(p => !p.IsChild).Select(p => p.Id),
-        };
-        return result.Distinct().ToList();
-    }
+    protected override void OnParametersSet() => variant = VariantState.Current(Nav.Uri) ?? variant;
 }

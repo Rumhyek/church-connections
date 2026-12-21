@@ -1,0 +1,529 @@
+@* Timelines variant A, "Quietest first": the page's whole job is to notice who has been quiet. Rows are ordered by
+   silence, the longest-quiet Person at the top, and the silence itself is drawn: from the last completed Connection
+   to today a thin dotted run on the row's line, ending at the today line, with its length in words just past it
+   ("5 months", "3 weeks"; "nothing in this period" when there is none). Persons with no completed Connection in the
+   span are gathered at the very top under a small collapsible heading with their count, whatever the order.
+   Top: a row of pressable chips for the set (the Teams, "My Households", "Everyone", and a select for any other set:
+   another Caregiver's Standing assignments, a Household, Home bound), a second row for the order ("Quietest first",
+   "A to Z", "Most recent first") and the span, then a line that always states the result.
+   The chart: its own scroll box, the month axis sticky at its top, the names sticky at its left; it fits the width at
+   1366px for 12 months and scrolls sideways for 18 and 24 (and on phones, where it opens at today's end).
+   Selecting a mark shows that Connection in a side panel (laptop) that takes the key's place, so rows never move.
+   The bet: sorted and measured silence answers "who has been missed" at a glance ("No one missed"). *@
+@using System.Globalization
+@implements IDisposable
+@inject PrototypeSettings Settings
+
+@{
+    var rows = BuildRows();
+    var quiet = rows.Where(r => r.NothingCompleted).ToList();
+    var rest = rows.Where(r => !r.NothingCompleted).ToList();
+}
+
+<div class="page qa">
+    <h1 class="qa-h1">Timelines</h1>
+
+    @* ---------- Who, in what order, how far back ---------- *@
+    <div class="controls">
+        <div class="grp">
+            <p class="label" id="qa-who">Who</p>
+            <ul class="chips" aria-labelledby="qa-who">
+                @foreach (var chip in setChips)
+                {
+                    var value = chip.Value;
+                    var on = set == value;
+                    <li>
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => ChooseSet(value)">
+                            @if (on)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@chip.Label</span>
+                            <span class="n">@chip.Count</span>
+                        </button>
+                    </li>
+                }
+                <li>
+                    <label class="visually-hidden" for="qa-other">Another set</label>
+                    <select id="qa-other" class="other @(IsChip(set) ? "" : "other-on")" value="@(IsChip(set) ? "" : set)" @onchange="ChooseOther">
+                        <option value="">Another set…</option>
+                        <optgroup label="A Caregiver's Standing assignments">
+                            @foreach (var id in PrototypeData.TeamByKey("elders").CaregiverIds.Where(x => x != Me))
+                            {
+                                <option value="standing:@id">@PrototypeData.PersonById(id).FullName</option>
+                            }
+                        </optgroup>
+                        <optgroup label="A Household">
+                            @foreach (var h in PrototypeData.Households.Where(x => PrototypeData.Members(x.Id).Count() > 1))
+                            {
+                                <option value="household:@h.Id">The @h.Name household</option>
+                            }
+                        </optgroup>
+                        <optgroup label="From People">
+                            <option value="filter:home-bound">Home bound</option>
+                        </optgroup>
+                    </select>
+                </li>
+            </ul>
+        </div>
+
+        <div class="ctl-row">
+            <div class="grp">
+                <p class="label" id="qa-order">Order</p>
+                <ul class="chips" aria-labelledby="qa-order">
+                    @foreach (var o in Orders)
+                    {
+                        var key = o.Key;
+                        var on = order == key;
+                        <li>
+                            <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => order = key">
+                                @if (on)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                <span>@o.Label</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <div class="grp">
+                <p class="label" id="qa-span">Span</p>
+                <ul class="chips" aria-labelledby="qa-span">
+                    @foreach (var m in PrototypeSettings.TimelineMonthChoices)
+                    {
+                        var months = m;
+                        var on = spanMonths == months;
+                        <li>
+                            <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => ChooseSpan(months)">
+                                @if (on)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                <span>@months months</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+
+        <p class="result" role="status">
+            <span class="muted">@SetLabel:</span>
+            <strong>@rows.Count @(rows.Count == 1 ? "Person" : "Persons"), @QuietText(quiet.Count, rows.Count)</strong>
+        </p>
+    </div>
+
+    <div class="qa-body">
+        @* ---------- The chart ---------- *@
+        <section class="chart" aria-labelledby="qa-chart-h">
+            <h2 id="qa-chart-h" class="visually-hidden">Timelines: @SetLabel</h2>
+            <div class="scroll" tabindex="0" aria-label="Timelines, scrolls down and sideways">
+                <div class="rows" style="min-width: @(MinWidth)px">
+                    <div class="tl-row axis">
+                        <div class="name-cell axis-cell">Person</div>
+                        <div class="track">
+                            <svg class="track-svg" width="100%" height="44" aria-hidden="true">
+                                @foreach (var (m, i) in Months().Select((d, n) => (d, n)))
+                                {
+                                    var x = P(Frac(m));
+                                    <g>
+                                        <line class="gl" x1="@x" x2="@x" y1="0" y2="44" />
+                                        <text class="month" x="@x" dx="4" y="19">@(m.ToString("MMM", CultureInfo.InvariantCulture))</text>
+                                        @if (i == 0 || m.Month == 1)
+                                        {
+                                            <g><text class="year" x="@x" dx="4" y="38">@m.Year</text></g>
+                                        }
+                                    </g>
+                                }
+                                <g>
+                                    <line class="today" x1="@TodayX" x2="@TodayX" y1="0" y2="44" />
+                                    <text class="today-label" x="@TodayX" dx="-4" y="38" text-anchor="end">Today</text>
+                                </g>
+                            </svg>
+                        </div>
+                        <div class="quiet-cell axis-cell">Quiet for</div>
+                    </div>
+
+                    @if (rows.Count == 0)
+                    {
+                        <p class="empty">No Persons in this set.</p>
+                    }
+                    else if (quiet.Count > 0)
+                    {
+                        @(GroupHead($"Nothing completed in {spanMonths} months", quiet.Count, openQuiet, () => openQuiet = !openQuiet))
+                        @if (openQuiet)
+                        {
+                            @foreach (var r in quiet)
+                            {
+                                @(RowView(r))
+                            }
+                        }
+                        @if (rest.Count > 0)
+                        {
+                            @(GroupHead(RestHeading, rest.Count, openRest, () => openRest = !openRest))
+                            @if (openRest)
+                            {
+                                @foreach (var r in rest)
+                                {
+                                    @(RowView(r))
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        @foreach (var r in rest)
+                        {
+                            @(RowView(r))
+                        }
+                    }
+                </div>
+            </div>
+        </section>
+
+        @* ---------- The side: the selected Connection, else the key ---------- *@
+        <aside class="side @(selected is not null ? "side-detail" : "")" aria-labelledby="qa-side-h">
+            @if (selected is not null)
+            {
+                <h2 id="qa-side-h" class="visually-hidden">Selected Connection</h2>
+                <ConnectionDetail Connection="selected" OnClose="() => selected = null" />
+            }
+            else
+            {
+                <h2 id="qa-side-h" class="side-h">Key</h2>
+                <ul class="key">
+                    @foreach (var k in PrototypeData.Kinds)
+                    {
+                        <li><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@k" /></svg><span>@k</span></li>
+                    }
+                    <li><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Attempted" /></svg><span>Hollow: attempted</span></li>
+                    <li><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Declined" /></svg><span>Slash: declined</span></li>
+                    <li><svg width="26" height="26" aria-hidden="true"><circle class="mood" cx="13" cy="13" r="5" /></svg><span>Mood recorded</span></li>
+                    <li><svg width="36" height="26" aria-hidden="true"><rect class="band" x="0" y="5" width="36" height="16" rx="4" /></svg><span>Circumstance</span></li>
+                    <li><svg width="36" height="26" aria-hidden="true"><line class="silence" x1="3" x2="29" y1="13" y2="13" /><line class="today" x1="33" x2="33" y1="1" y2="25" /></svg><span>Quiet: from the last completed Connection to today</span></li>
+                </ul>
+                <p class="hint small muted">Select a mark to see that Connection. Select a name to open the Person.</p>
+            }
+        </aside>
+    </div>
+</div>
+
+@code {
+    private const int Me = PrototypeData.CurrentUserId;
+
+    // Widths in px, matching the CSS (--name-w, --quiet-w). A month never gets narrower than PerMonth: 12 months fit a
+    // 1366px laptop beside the side panel; 18 and 24 scroll sideways.
+    private const int NameWidth = 208;
+    private const int QuietWidth = 112;
+    private const int PerMonth = 52;
+
+    private const int RowHeight = 52;
+    private const int LineY = 19;
+    private const string LineYText = "19";
+
+    /// <summary>A set chip: the set's value, its label and how many Persons are in it.</summary>
+    private sealed record SetChip(string Value, string Label, int Count);
+
+    /// <summary>One Circumstance drawn on a row, as fractions of the track's width.</summary>
+    private sealed record Band(double X, double Width, string Name);
+
+    /// <summary>One Person's row: the marks in the span, the silence since the last completed Connection, the key lines.</summary>
+    private sealed record TimelineRow(
+        Person Person,
+        List<Connection> Marks,
+        Connection? LastEver,
+        bool NothingCompleted,
+        double SilenceFrom,
+        string SilenceText,
+        string SilenceSuffix,
+        string LastText,
+        string AriaLabel,
+        List<Band> Bands);
+
+    private static readonly (string Key, string Label)[] Orders =
+        [("quiet", "Quietest first"), ("az", "A to Z"), ("recent", "Most recent first")];
+
+    private string set = "team:we-care";
+    private string order = "quiet";
+    private int spanMonths = 12;
+    private Connection? selected;
+    private bool openQuiet = true;
+    private bool openRest = true;
+    private List<SetChip> setChips = [];
+
+    // The span being drawn: from is the start of the span; start and end add a little room so edge marks are whole.
+    private DateOnly from;
+    private DateOnly start;
+    private DateOnly end;
+
+    protected override void OnInitialized()
+    {
+        // The Timeline length setting is the default span; the chips change it for this page only.
+        spanMonths = Settings.TimelineMonths;
+        Settings.Changed += OnSettingsChanged;
+
+        var values = PrototypeData.Teams.Select(t => ($"team:{t.Key}", t.Name))
+            .Append(($"standing:{Me}", "My Households"))
+            .Append(("filter:all", "Everyone"));
+        setChips = values.Select(v => new SetChip(v.Item1, v.Item2, Resolve(v.Item1).Count)).ToList();
+    }
+
+    private void OnSettingsChanged()
+    {
+        spanMonths = Settings.TimelineMonths;
+        selected = null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Settings.Changed -= OnSettingsChanged;
+
+    private int MinWidth => NameWidth + QuietWidth + spanMonths * PerMonth;
+
+    private string TodayX => P(Frac(PrototypeData.Today));
+
+    private string RestHeading => order switch
+    {
+        "az" => "The rest, A to Z",
+        "recent" => "The rest, most recent first",
+        _ => "The rest, quietest first",
+    };
+
+    private string QuietText(int quiet, int total) =>
+        total == 0 ? "nobody to show"
+        : quiet == 0 ? $"every one with a completed Connection in {spanMonths} months"
+        : $"{quiet} with nothing completed in {spanMonths} months";
+
+    // ---------- Choosing ----------
+
+    private bool IsChip(string value) => setChips.Any(c => c.Value == value);
+
+    private void ChooseSet(string value)
+    {
+        set = value;
+        selected = null;
+        openQuiet = true;
+        openRest = true;
+    }
+
+    private void ChooseOther(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        if (!string.IsNullOrEmpty(value)) ChooseSet(value);
+    }
+
+    private void ChooseSpan(int months)
+    {
+        spanMonths = months;
+        selected = null;
+    }
+
+    // Selecting the selected mark again closes its detail.
+    private void SelectMark(Connection c) => selected = selected?.Id == c.Id ? null : c;
+
+    private void MarkKey(KeyboardEventArgs e, Connection c)
+    {
+        if (e.Key is "Enter" or " ") SelectMark(c);
+    }
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private string SetLabel
+    {
+        get
+        {
+            var parts = set.Split(':');
+            return parts[0] switch
+            {
+                "team" => $"{PrototypeData.TeamByKey(parts[1]).Name}'s Persons",
+                "standing" => int.Parse(parts[1], CultureInfo.InvariantCulture) == Me
+                    ? "My Households"
+                    : $"{PrototypeData.PersonById(int.Parse(parts[1], CultureInfo.InvariantCulture)).FullName}'s Standing assignments",
+                "household" => $"The {PrototypeData.HouseholdById(int.Parse(parts[1], CultureInfo.InvariantCulture)).Name} household",
+                _ => parts[1] == "home-bound" ? "Home bound" : "Everyone",
+            };
+        }
+    }
+
+    // The same sets as the plain Timelines page.
+    private static List<int> Resolve(string set)
+    {
+        var parts = set.Split(':');
+        IEnumerable<int> result = parts[0] switch
+        {
+            "team" => PrototypeData.RowsFor(parts[1]).Where(r => !r.IsNeed).SelectMany(r => r.IsHousehold ? r.VisiteeIds.Where(id => !PrototypeData.PersonById(id).IsChild) : r.VisiteeIds),
+            "standing" => PrototypeData.StandingAssignments.Where(s => s.CaregiverId == int.Parse(parts[1], CultureInfo.InvariantCulture))
+                .SelectMany(s => PrototypeData.Members(s.HouseholdId).Where(p => !p.IsChild).Select(p => p.Id)),
+            "household" => PrototypeData.Members(int.Parse(parts[1], CultureInfo.InvariantCulture)).Select(p => p.Id),
+            _ => parts[1] == "home-bound"
+                ? PrototypeData.Circumstances.Where(c => c.Name == "Home bound").Select(c => c.PersonId)
+                : PrototypeData.People.Where(p => !p.IsChild).Select(p => p.Id),
+        };
+        return result.Distinct().ToList();
+    }
+
+    // ---------- The rows ----------
+
+    private List<TimelineRow> BuildRows()
+    {
+        var today = PrototypeData.Today;
+        from = today.AddMonths(-spanMonths);
+        var pad = spanMonths / 2 + 3;
+        start = from.AddDays(-pad);
+        end = today.AddDays(pad);
+
+        var rows = Resolve(set).Select(BuildRow).ToList();
+        IEnumerable<TimelineRow> ordered = order switch
+        {
+            "az" => rows.OrderBy(r => r.Person.LastName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(r => r.Person.FirstName, StringComparer.OrdinalIgnoreCase),
+            "recent" => rows.OrderByDescending(LastDay)
+                .ThenBy(r => r.Person.LastName, StringComparer.OrdinalIgnoreCase),
+            _ => rows.OrderBy(LastDay)
+                .ThenBy(r => r.Person.LastName, StringComparer.OrdinalIgnoreCase),
+        };
+        return ordered.ToList();
+    }
+
+    // The last completed Connection ever, as a day number; never comes first when quietest first.
+    private static int LastDay(TimelineRow r) => r.LastEver?.Date.DayNumber ?? -1;
+
+    private TimelineRow BuildRow(int pid)
+    {
+        var today = PrototypeData.Today;
+        var person = PrototypeData.PersonById(pid);
+
+        // Every Connection with the Person, from any Team; newest first.
+        var all = PrototypeData.ConnectionsWith(pid).Where(c => c.Date <= today).ToList();
+        var marks = all.Where(c => c.Date >= from).OrderBy(c => c.Date).ThenBy(c => c.Id).ToList();
+        var lastEver = all.FirstOrDefault(c => c.Outcome == "Completed");
+        var lastInSpan = lastEver is not null && lastEver.Date >= from ? lastEver : null;
+
+        string silence;
+        string suffix;
+        string sentence;
+        if (lastInSpan is not null)
+        {
+            var days = today.DayNumber - lastInSpan.Date.DayNumber;
+            silence = days == 0 ? "completed today" : PrototypeData.Span(days);
+            suffix = days == 0 ? "" : " since the last completed Connection";
+            sentence = days == 0 ? "a Connection completed today" : $"{silence} since the last completed Connection";
+        }
+        else if (marks.Count == 0)
+        {
+            silence = "nothing in this period";
+            suffix = "";
+            sentence = $"nothing in {spanMonths} months";
+        }
+        else
+        {
+            silence = "none completed";
+            suffix = " in this period";
+            sentence = $"none completed in {spanMonths} months";
+        }
+
+        var lastText = lastEver is null ? "Last: none" : $"Last: {lastEver.Kind}, {PrototypeData.Date(lastEver.Date)}";
+        var aria = $"Timeline for {person.FullName}: {marks.Count} {(marks.Count == 1 ? "Connection" : "Connections")}, {sentence}";
+
+        var bands = new List<Band>();
+        foreach (var pc in PrototypeData.Circumstances.Where(x => x.PersonId == pid))
+        {
+            var type = PrototypeData.CircumstanceTypes.FirstOrDefault(t => t.Name == pc.Name);
+            var bandStart = pc.Since < from ? from : pc.Since;
+            var bandEnd = type is not null && type.Temporary && pc.Review is { } review && review > today ? review : today;
+            if (bandEnd > end) bandEnd = end;
+            if (bandEnd > bandStart) bands.Add(new Band(Frac(bandStart), Frac(bandEnd) - Frac(bandStart), pc.Name));
+        }
+
+        var silenceFrom = lastInSpan is not null ? Frac(lastInSpan.Date) : Frac(from);
+        return new TimelineRow(person, marks, lastEver, lastInSpan is null, silenceFrom, silence, suffix, lastText, aria, bands);
+    }
+
+    private IEnumerable<DateOnly> Months()
+    {
+        var m = new DateOnly(from.Year, from.Month, 1);
+        if (m < from) m = m.AddMonths(1);
+        for (; m <= PrototypeData.Today; m = m.AddMonths(1)) yield return m;
+    }
+
+    private double Frac(DateOnly d) =>
+        Math.Clamp((d.DayNumber - start.DayNumber) / (double)Math.Max(1, end.DayNumber - start.DayNumber), 0, 1);
+
+    // Positions are percentages of the track, so marks and text keep their true size at any width.
+    private static string P(double frac) => (frac * 100).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+
+    private static string MarkLabel(Connection c) =>
+        $"{c.Kind} by {PrototypeData.PersonById(c.CaregiverId).FullName}, {PrototypeData.Date(c.Date)}, {c.Outcome.ToLowerInvariant()}";
+
+    // A group's heading: a 48px toggle with a turning chevron and the count. It stays at the left when scrolled sideways.
+    private RenderFragment GroupHead(string text, int count, bool open, Action toggle) => @<div class="tl-row group-row">
+        <h3 class="g-h">
+            <button type="button" class="group-btn" aria-expanded="@Pressed(open)" @onclick="toggle">
+                <span class="chev"><Icon Name="forward" Size="20" /></span>
+                <span>@text</span>
+                <span class="g-count">@count</span>
+            </button>
+        </h3>
+    </div>;
+
+    // One Person: the name (a link) and "Last: ..." at the left; the marks, Circumstances and the measured silence;
+    // the silence in words past the today line.
+    private RenderFragment RowView(TimelineRow r) => @<div class="tl-row person" @key="r.Person.Id">
+        <div class="name-cell">
+            <a class="who" href="/people/@r.Person.Id" title="@r.Person.FullName">
+                <span class="nm">@r.Person.FullName</span>
+                <span class="last">@r.LastText</span>
+            </a>
+        </div>
+        <div class="track">
+            <svg class="track-svg" width="100%" height="@RowHeight" role="group" aria-label="@r.AriaLabel">
+                @foreach (var m in Months())
+                {
+                    <line class="gl" x1="@P(Frac(m))" x2="@P(Frac(m))" y1="0" y2="@RowHeight" />
+                }
+                <line class="base" x1="@P(Frac(from))" x2="@TodayX" y1="@LineY" y2="@LineY" />
+
+                @foreach (var b in r.Bands)
+                {
+                    var labelAtEnd = b.X > 0.6;
+                    <g>
+                        <title>@b.Name</title>
+                        <rect class="band" x="@P(b.X)" y="32" width="@P(b.Width)" height="18" rx="4" />
+                        <text class="band-label" x="@P(labelAtEnd ? b.X + b.Width : b.X)" dx="@(labelAtEnd ? "-6" : "6")" y="46" text-anchor="@(labelAtEnd ? "end" : "start")">@b.Name</text>
+                    </g>
+                }
+
+                @if (Frac(PrototypeData.Today) - r.SilenceFrom > 0)
+                {
+                    <line class="silence" x1="@P(r.SilenceFrom)" x2="@TodayX" y1="@LineY" y2="@LineY" />
+                }
+                <line class="today" x1="@TodayX" x2="@TodayX" y1="0" y2="@RowHeight" />
+
+                @* All of a row's marks on one line, oldest first so the newest sits on top. *@
+                @foreach (var c in r.Marks)
+                {
+                    var conn = c;
+                    var x = P(Frac(c.Date));
+                    var label = MarkLabel(c);
+                    var isSelected = selected?.Id == c.Id;
+                    <g class="mark" tabindex="0" role="button" aria-label="@label" aria-pressed="@Pressed(isSelected)"
+                       @onclick="() => SelectMark(conn)" @onkeydown="e => MarkKey(e, conn)">
+                        <title>@label</title>
+                        @if (isSelected)
+                        {
+                            <circle class="sel" cx="@x" cy="@LineY" r="14" />
+                        }
+                        <KindMark Kind="@c.Kind" Outcome="@c.Outcome" X="@x" Y="@LineYText" Scale="0.8" />
+                        @if (c.Arrival is not null)
+                        {
+                            <svg x="@x" y="@LineY" overflow="visible" style="overflow: visible"><circle class="mood" cx="8" cy="-8" r="4" /></svg>
+                        }
+                    </g>
+                }
+            </svg>
+        </div>
+        <div class="quiet-cell">
+            <span>@r.SilenceText<span class="visually-hidden">@r.SilenceSuffix</span></span>
+        </div>
+    </div>;
+}

@@ -1,0 +1,525 @@
+@* Timelines variant B, "A square for each month": a wall planner. A real table: one row per Person, one column per
+   month (the last Settings.TimelineMonths months, 12 by default), a sticky header row of month names with the current
+   month marked "now", a sticky first column (the name as a link to the Person, the Household quietly) and a final
+   column "Last" that gives the plain answer in words ("3 weeks ago", "nothing in 12 months").
+   Each cell holds that month's Connections as small Kind badges side by side on one line (two at most, then "+2",
+   which opens the rest on one line over the row). An empty month is a blank square with a faint dot, so a quiet
+   stretch reads as a blank run along the row, and a quiet season across several Households as a blank block.
+   A Circumstance is a thin band along the bottom of the cells it spans, labelled once at its first cell.
+   Above: the set as pressable chips with counts (each Team, My Households, Everyone; a select for any other set), the
+   order ("Quietest first", "A to Z", "Most recent first", as variant A), the span, a "Quiet 3 months or more" toggle
+   chip and a line that always states the result. Beside the table (1200px and wider) a sticky card holds the Key;
+   selecting a mark shows that Connection in the card instead, so the rows never move. Below 1200px the card sits
+   under the table. Phone: the name column stays put and the months scroll sideways, opening on the most recent.
+   The bet: a grid of months is how church people already think ("we saw her in March"); the cells line up exactly
+   down the page, and it works as a real table for screen readers. *@
+@using System.Globalization
+@implements IDisposable
+@inject PrototypeSettings Settings
+
+<div class="page tb">
+    <header class="tb-head">
+        <h1 class="tb-h1">Timelines</h1>
+        <p class="muted">One square for each month. A blank stretch along a row is a quiet time.</p>
+    </header>
+
+    @{
+        var months = Months();
+        var everyRow = BuildRows(months);
+        var rows = quietOnly ? everyRow.Where(r => r.Quiet).ToList() : everyRow;
+        var withNothing = everyRow.Count(r => r.Last is null);
+        var quietCount = everyRow.Count(r => r.Quiet);
+    }
+
+    @* ---------- Who and when ---------- *@
+    <section class="tb-controls" aria-labelledby="tb-who-h">
+        <h2 id="tb-who-h" class="visually-hidden">Who and when</h2>
+
+        <div class="ctl-row">
+            <p class="label" id="tb-set-l">Who</p>
+            <ul class="chips" aria-labelledby="tb-set-l">
+                @foreach (var chip in chips)
+                {
+                    var chipKey = chip.Key;
+                    var on = set == chipKey;
+                    <li>
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => Choose(chipKey)">
+                            @if (on)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@chip.Label</span>
+                            <span class="n">@chip.Count</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+            <label class="other">
+                <span class="label">Or another set</span>
+                <select @bind="other" @bind:after="ApplyOther">
+                    <option value="">Choose</option>
+                    <optgroup label="A Caregiver's Standing assignments">
+                        @foreach (var cid in PrototypeData.TeamByKey("elders").CaregiverIds.Where(x => x != PrototypeData.CurrentUserId))
+                        {
+                            <option value="standing:@cid">@PrototypeData.PersonById(cid).FullName</option>
+                        }
+                    </optgroup>
+                    <optgroup label="A Household">
+                        @foreach (var h in PrototypeData.Households.Where(x => PrototypeData.Members(x.Id).Count() > 1))
+                        {
+                            <option value="household:@h.Id">The @h.Name household</option>
+                        }
+                    </optgroup>
+                    <optgroup label="From People">
+                        <option value="filter:home-bound">Home bound</option>
+                    </optgroup>
+                </select>
+            </label>
+        </div>
+
+        <div class="ctl-row ctl-row-spread">
+            <div class="grp">
+                <p class="label" id="tb-order-l">Order</p>
+                <ul class="chips" aria-labelledby="tb-order-l">
+                    @foreach (var o in Orders)
+                    {
+                        var orderKey = o.Key;
+                        var on = order == orderKey;
+                        <li>
+                            <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => order = orderKey">
+                                @if (on)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                <span>@o.Label</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <div class="grp">
+                <p class="label" id="tb-span-l">Span</p>
+                <ul class="chips" aria-labelledby="tb-span-l">
+                    @foreach (var choice in spans)
+                    {
+                        var sm = choice;
+                        var on = spanMonths == sm;
+                        <li>
+                            <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => SetSpan(sm)">
+                                @if (on)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                <span>@sm months</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <button type="button" class="chip-btn" aria-pressed="@Pressed(quietOnly)" @onclick="ToggleQuiet">
+                @if (quietOnly)
+                {
+                    <Icon Name="check" Size="18" />
+                }
+                <span>Quiet @QuietMonths months or more</span>
+                <span class="n">@quietCount</span>
+            </button>
+        </div>
+
+        <p class="result" role="status"><strong>@ResultText(everyRow.Count, rows.Count, withNothing)</strong></p>
+    </section>
+
+    <div class="tb-main">
+        @* ---------- The planner ---------- *@
+        <section class="tb-table-sec" aria-labelledby="tb-rows-h">
+            <h2 id="tb-rows-h" class="rows-h">@SetLabel</h2>
+
+            @if (rows.Count == 0)
+            {
+                <div class="empty">
+                    @if (quietOnly)
+                    {
+                        <p>Everyone in this set has had a Connection in the last @QuietMonths months.</p>
+                        <button type="button" class="btn btn-quiet" @onclick="ToggleQuiet">Show everyone in the set</button>
+                    }
+                    else
+                    {
+                        <p>No Persons in this set.</p>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="tb-scroll" tabindex="0" role="region" aria-labelledby="tb-rows-h">
+                    <table class="planner" style="--months: @months.Count">
+                        <caption class="visually-hidden">Connections each month with @SetLabel, @MonthName(months[0]) to @MonthName(months[^1])</caption>
+                        <colgroup>
+                            <col class="c-name" />
+                            @foreach (var m in months)
+                            {
+                                <col />
+                            }
+                            <col class="c-last" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope="col" class="h-name">Person</th>
+                                @for (var i = 0; i < months.Count; i++)
+                                {
+                                    var m = months[i];
+                                    var isNow = i == months.Count - 1;
+                                    <th scope="col" class="h-month @(isNow ? "now" : "")">
+                                        <span class="visually-hidden">@MonthName(m)@(isNow ? ", this month" : "")</span>
+                                        <span class="mn" aria-hidden="true">@m.ToString("MMM", CultureInfo.InvariantCulture)</span>
+                                        <span class="yr" aria-hidden="true">@(isNow ? "now" : i == 0 || m.Month == 1 ? m.Year.ToString(CultureInfo.InvariantCulture) : "")</span>
+                                    </th>
+                                }
+                                <th scope="col" class="h-last">Last<span class="visually-hidden"> Connection</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in rows)
+                            {
+                                <tr style="--bands: @row.Bands.Count">
+                                    <th scope="row" class="name">
+                                        <a class="who" href="/people/@row.Person.Id" title="@row.Person.FullName">
+                                            <span class="nm">@row.Person.FullName</span>
+                                            <span class="hh">@row.Household.Name household</span>
+                                        </a>
+                                    </th>
+                                    @for (var i = 0; i < months.Count; i++)
+                                    {
+                                        var idx = i;
+                                        var cell = row.Cells[i];
+                                        var cellKey = (row.Person.Id, idx);
+                                        var open = expanded.Contains(cellKey);
+                                        var crowded = cell.Count > MaxShown;
+                                        var extra = cell.Count - MaxShown;
+                                        <td class="cell @(idx == months.Count - 1 ? "now" : "")">
+                                            @if (cell.Count == 0)
+                                            {
+                                                <span class="none" aria-hidden="true"></span>
+                                                <span class="visually-hidden">None</span>
+                                            }
+                                            else
+                                            {
+                                                <div class="marks @(crowded && !open ? "crowded" : "") @(open ? "open" : "") @(open && idx >= months.Count - 4 ? "to-left" : "")">
+                                                    @foreach (var c in open ? cell : cell.Take(MaxShown))
+                                                    {
+                                                        var conn = c;
+                                                        var label = MarkLabel(c);
+                                                        <button type="button" class="mk" aria-pressed="@Pressed(selected?.Id == c.Id)" aria-label="@label" title="@label" @onclick="() => Pick(conn)">
+                                                            <svg width="20" height="20" viewBox="-14 -14 28 28" aria-hidden="true" focusable="false">
+                                                                <KindMark Kind="@c.Kind" Outcome="@c.Outcome" />
+                                                                @if (c.Arrival is not null)
+                                                                {
+                                                                    <circle class="mood" cx="9" cy="-9" r="3.5" />
+                                                                }
+                                                            </svg>
+                                                        </button>
+                                                    }
+                                                    @if (crowded)
+                                                    {
+                                                        <button type="button" class="more" aria-expanded="@Pressed(open)" @onclick="() => Toggle(cellKey)">
+                                                            @if (open)
+                                                            {
+                                                                <Icon Name="close" Size="16" />
+                                                                <span class="visually-hidden">Show fewer for @MonthName(months[idx])</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span aria-hidden="true">+@extra</span>
+                                                                <span class="visually-hidden">Show @extra more in @MonthName(months[idx])</span>
+                                                            }
+                                                        </button>
+                                                    }
+                                                </div>
+                                            }
+                                            @foreach (var b in row.Bands)
+                                            {
+                                                if (idx >= b.StartIdx)
+                                                {
+                                                    var first = idx == b.StartIdx;
+                                                    <span class="band @(first ? "band-start" : "")" style="left: @(first ? Pct(b.StartFrac) : "0%"); --lvl: @b.Level" aria-hidden="true"></span>
+                                                    if (first)
+                                                    {
+                                                        <span class="band-label" style="left: @Pct(b.StartFrac); width: calc(@Pct(months.Count - idx - b.StartFrac) - var(--space-1)); --lvl: @b.Level">
+                                                            <span class="visually-hidden">Circumstance: </span>@b.Label
+                                                        </span>
+                                                    }
+                                                }
+                                            }
+                                        </td>
+                                    }
+                                    <td class="last @(row.Quiet ? "is-quiet" : "")">
+                                        <span class="last-in" title="@LastTitle(row)">@LastText(row)</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        @* ---------- The side card: the Key until a mark is selected, then that Connection ---------- *@
+        <aside class="side @(selected is not null ? "side-detail" : "")" aria-labelledby="tb-side-h">
+            @if (selected is not null)
+            {
+                <h2 id="tb-side-h" class="visually-hidden">Selected Connection</h2>
+                <ConnectionDetail Connection="selected" OnClose="() => selected = null" />
+            }
+            else
+            {
+                <h2 id="tb-side-h" class="side-h">Key</h2>
+                <ul class="key">
+                    @foreach (var k in PrototypeData.Kinds)
+                    {
+                        <li><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><KindMark Kind="@k" /></svg><span>@k</span></li>
+                    }
+                    <li><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><KindMark Kind="Visit" Outcome="Attempted" /></svg><span>Hollow: attempted</span></li>
+                    <li><svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false"><KindMark Kind="Visit" Outcome="Declined" /></svg><span>Slash: declined</span></li>
+                    <li><svg width="26" height="26" aria-hidden="true" focusable="false"><circle class="mood" cx="13" cy="13" r="5" /></svg><span>Mood recorded</span></li>
+                    <li><svg width="26" height="26" aria-hidden="true" focusable="false"><rect class="key-band" x="0" y="10" width="26" height="6" rx="3" /></svg><span>Circumstance</span></li>
+                    <li><svg width="26" height="26" aria-hidden="true" focusable="false"><circle class="key-none" cx="13" cy="13" r="2" /></svg><span>No Connection that month</span></li>
+                </ul>
+                <p class="hint small muted">Select a mark to see that Connection. Select a name to open the Person.</p>
+            }
+        </aside>
+    </div>
+</div>
+
+@code {
+    // Two marks fit a month's square beside the side card at 1366px; more show as "+1", "+2".
+    private const int MaxShown = 3;
+
+    // "Quiet": no Connection in the last three month columns (the current one included).
+    private const int QuietMonths = 3;
+
+    private static readonly string MySet = $"standing:{PrototypeData.CurrentUserId}";
+
+    /// <summary>A Circumstance's band in a row: its label, the month column it starts in, where in that month, and its line.</summary>
+    private sealed record Band(string Label, int StartIdx, double StartFrac, int Level);
+
+    /// <summary>
+    /// One Person's row: their Connections per month column (oldest first), the latest in the span (the "Last" column),
+    /// the last completed Connection ever (the order, as variant A), whether quiet, the bands.
+    /// </summary>
+    private sealed record RowView(Person Person, Household Household, List<Connection>[] Cells, Connection? Last, Connection? LastCompleted, bool Quiet, List<Band> Bands);
+
+    // The orders, as variant A.
+    private static readonly (string Key, string Label)[] Orders =
+        [("quiet", "Quietest first"), ("az", "A to Z"), ("recent", "Most recent first")];
+
+    private string set = "team:we-care";
+    private string order = "quiet";
+    private string other = "";
+    private int spanMonths = 12;
+    private bool quietOnly;
+    private Connection? selected;
+    private readonly HashSet<(int PersonId, int Month)> expanded = [];
+    private List<(string Key, string Label, int Count)> chips = [];
+    private readonly int[] spans = PrototypeSettings.TimelineMonthChoices;
+
+    protected override void OnInitialized()
+    {
+        // The Timeline length setting is the default span; the span chips change it for this page only.
+        spanMonths = Settings.TimelineMonths;
+        Settings.Changed += OnSettingsChanged;
+
+        chips = PrototypeData.Teams
+            .Select(t => (Key: $"team:{t.Key}", Label: t.Name))
+            .Append((Key: MySet, Label: "My Households"))
+            .Append((Key: "filter:all", Label: "Everyone"))
+            .Select(x => (x.Key, x.Label, Resolve(x.Key).Count))
+            .ToList();
+    }
+
+    private void OnSettingsChanged() => InvokeAsync(() =>
+    {
+        spanMonths = Settings.TimelineMonths;
+        expanded.Clear();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Settings.Changed -= OnSettingsChanged;
+
+    // The month columns, oldest first, ending with the current month.
+    private List<DateOnly> Months()
+    {
+        var first = new DateOnly(PrototypeData.Today.Year, PrototypeData.Today.Month, 1).AddMonths(-(spanMonths - 1));
+        return Enumerable.Range(0, spanMonths).Select(i => first.AddMonths(i)).ToList();
+    }
+
+    private static int MonthIndex(DateOnly start, DateOnly d) => (d.Year - start.Year) * 12 + d.Month - start.Month;
+
+    // Every Connection with the Person, from any Team, placed in its month; Persons in the chosen order.
+    private List<RowView> BuildRows(List<DateOnly> months)
+    {
+        var start = months[0];
+        var n = months.Count;
+        var result = new List<RowView>();
+
+        var people = Resolve(set).Select(PrototypeData.PersonById);
+
+        foreach (var p in people)
+        {
+            var cells = new List<Connection>[n];
+            for (var i = 0; i < n; i++) cells[i] = [];
+
+            var all = PrototypeData.ConnectionsWith(p.Id).Where(x => x.Date <= PrototypeData.Today).ToList();
+            foreach (var c in all.Where(x => x.Date >= start).OrderBy(x => x.Date))
+            {
+                var idx = MonthIndex(start, c.Date);
+                if (idx >= 0 && idx < n) cells[idx].Add(c);
+            }
+
+            var last = cells.SelectMany(x => x).LastOrDefault();
+
+            // As variant A: the last completed Connection ever, whatever its month.
+            var lastCompleted = all
+                .Where(x => x.Outcome == "Completed")
+                .OrderByDescending(x => x.Date)
+                .ThenByDescending(x => x.Id)
+                .FirstOrDefault();
+            var quiet = cells.Skip(n - Math.Min(QuietMonths, n)).All(x => x.Count == 0);
+
+            // Every Circumstance runs to now (a temporary one stays until it is reviewed), so a band runs to the last column.
+            var bands = new List<Band>();
+            foreach (var circ in PrototypeData.Circumstances.Where(x => x.PersonId == p.Id && x.Since <= PrototypeData.Today))
+            {
+                var before = circ.Since < start;
+                var idx = before ? 0 : MonthIndex(start, circ.Since);
+                var frac = before ? 0 : (circ.Since.Day - 1) / (double)DateTime.DaysInMonth(circ.Since.Year, circ.Since.Month);
+                var label = before ? $"{circ.Name} since {circ.Since.ToString("MMM yyyy", CultureInfo.InvariantCulture)}" : circ.Name;
+                bands.Add(new Band(label, idx, frac, bands.Count));
+            }
+
+            result.Add(new RowView(p, PrototypeData.HouseholdById(p.HouseholdId), cells, last, lastCompleted, quiet, bands));
+        }
+
+        // As variant A. Quietest first: the oldest last completed Connection first, so a Person with none (none in the
+        // span, or none ever) is at the very top. A to Z: by last name, then first name. Most recent first: the newest.
+        IEnumerable<RowView> ordered = order switch
+        {
+            "az" => result.OrderBy(r => r.Person.LastName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(r => r.Person.FirstName, StringComparer.OrdinalIgnoreCase),
+            "recent" => result.OrderByDescending(LastDay)
+                .ThenBy(r => r.Person.LastName, StringComparer.OrdinalIgnoreCase),
+            _ => result.OrderBy(LastDay)
+                .ThenBy(r => r.Person.LastName, StringComparer.OrdinalIgnoreCase),
+        };
+        return ordered.ToList();
+    }
+
+    // The last completed Connection ever, as a day number; none sorts before any date.
+    private static int LastDay(RowView r) => r.LastCompleted?.Date.DayNumber ?? -1;
+
+    private string SetLabel
+    {
+        get
+        {
+            if (set == MySet) return "My Households";
+            var parts = set.Split(':');
+            return parts[0] switch
+            {
+                "team" => $"{PrototypeData.TeamByKey(parts[1]).Name}'s Persons",
+                "standing" => $"{PrototypeData.PersonById(int.Parse(parts[1], CultureInfo.InvariantCulture)).FullName}'s Standing assignments",
+                "household" => $"The {PrototypeData.HouseholdById(int.Parse(parts[1], CultureInfo.InvariantCulture)).Name} household",
+                _ => parts[1] == "home-bound" ? "Home bound" : "Everyone",
+            };
+        }
+    }
+
+    // As the plain Timelines page: a Team's Persons, a Caregiver's Standing assignments, a Household, a filter from People.
+    private static List<int> Resolve(string set)
+    {
+        var parts = set.Split(':');
+        IEnumerable<int> result = parts[0] switch
+        {
+            "team" => PrototypeData.RowsFor(parts[1]).Where(r => !r.IsNeed).SelectMany(r => r.IsHousehold ? r.VisiteeIds.Where(id => !PrototypeData.PersonById(id).IsChild) : r.VisiteeIds),
+            "standing" => PrototypeData.StandingAssignments.Where(s => s.CaregiverId == int.Parse(parts[1], CultureInfo.InvariantCulture))
+                .SelectMany(s => PrototypeData.Members(s.HouseholdId).Where(p => !p.IsChild).Select(p => p.Id)),
+            "household" => PrototypeData.Members(int.Parse(parts[1], CultureInfo.InvariantCulture)).Select(p => p.Id),
+            _ => parts[1] == "home-bound"
+                ? PrototypeData.Circumstances.Where(c => c.Name == "Home bound").Select(c => c.PersonId)
+                : PrototypeData.People.Where(p => !p.IsChild).Select(p => p.Id),
+        };
+        return result.Distinct().ToList();
+    }
+
+    // "38 Persons, 6 with nothing in 12 months" or "9 of 38 Persons quiet 3 months or more, 6 with nothing in 12 months".
+    private string ResultText(int total, int showing, int nothing)
+    {
+        var persons = $"{total} {(total == 1 ? "Person" : "Persons")}";
+        var tail = $"{nothing} with nothing in {spanMonths} months";
+        return quietOnly
+            ? $"{showing} of {persons} quiet {QuietMonths} months or more, {tail}"
+            : $"{persons}, {tail}";
+    }
+
+    // The plain answer: "3 weeks ago", "yesterday", "nothing in 12 months".
+    private string LastText(RowView r)
+    {
+        // The last completed Connection, the same thing the order sorts on. It may be older than the span.
+        if (r.LastCompleted is not { } c) return "none completed";
+        var days = PrototypeData.Today.DayNumber - c.Date.DayNumber;
+        return days switch
+        {
+            0 => "today",
+            1 => "yesterday",
+            _ => $"{PrototypeData.Span(days)} ago",
+        };
+    }
+
+    // The latest Connection's Kind and date, as a tooltip on the plain answer.
+    private static string? LastTitle(RowView r) =>
+        r.LastCompleted is null ? null : $"{r.LastCompleted.Kind} on {PrototypeData.Date(r.LastCompleted.Date)}";
+
+    // Kind, Outcome, date and Caregiver, for the mark's name and tooltip.
+    private static string MarkLabel(Connection c) =>
+        $"{c.Kind}, {c.Outcome.ToLowerInvariant()}, {PrototypeData.Date(c.Date)}, by {PrototypeData.PersonById(c.CaregiverId).FullName}"
+        + (c.Arrival is not null ? ", mood recorded" : "");
+
+    private static string MonthName(DateOnly m) => m.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+    private static string Pct(double fractionOfCells) =>
+        (fractionOfCells * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private void Choose(string key)
+    {
+        set = key;
+        other = "";
+        Reset();
+    }
+
+    private void ApplyOther()
+    {
+        if (other.Length == 0) return;
+        set = other;
+        Reset();
+    }
+
+    private void SetSpan(int m)
+    {
+        spanMonths = m;
+        expanded.Clear();
+    }
+
+    private void ToggleQuiet() => quietOnly = !quietOnly;
+
+    private void Pick(Connection c) => selected = c;
+
+    private void Toggle((int PersonId, int Month) key)
+    {
+        if (!expanded.Remove(key)) expanded.Add(key);
+    }
+
+    private void Reset()
+    {
+        selected = null;
+        expanded.Clear();
+    }
+}
