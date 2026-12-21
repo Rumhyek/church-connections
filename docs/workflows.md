@@ -96,10 +96,10 @@ This was chosen from six prototyped designs. The page began as "two hats", what 
 
 Teams plan their work in one of two ways, and each way has its own screen. The Team's Team type decides which: an Admin sets it on the Team in Settings.
 
-| The Team's Rules say | Example | The question | Screen |
+| Team type | Example | The question | Screen |
 | --- | --- | --- | --- |
-| A small set, rotate, or anyone | We Care Committee | Who should go to each Person? | Care list |
-| The same Caregiver, for every Rule | Elders, Pastor | Which of my Households do I see next? | My visits |
+| Committee | We Care Committee | Who should go to each Person? | Care list |
+| Standing | Elders, Pastor | Which of my Households do I see next? | My visits |
 
 A Team is one kind or the other, never a mix.
 
@@ -446,7 +446,7 @@ This was chosen from three prototyped designs. A written report that could be re
 
 ### The page: a list down the side
 
-Settings is the familiar settings layout: the eight sections in a list down the left, and the chosen section, alone, on the right.
+Settings is the familiar settings layout: the nine sections in a list down the left, and the chosen section, alone, on the right.
 
 - **The list** gives each section's name and one line on where it stands: "7 Rules across 3 Teams; 2 Uncovered", "Last one 79 days ago, past the 60-day reminder", "12 months". A line that is a warning carries a warning mark as well as its words.
 - **Each section has its own address,** so another page can link straight to it, and to one Rule. Insights links to the Rule it is showing.
