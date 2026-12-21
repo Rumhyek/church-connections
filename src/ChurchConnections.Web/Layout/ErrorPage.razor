@@ -1,0 +1,26 @@
+@page "/error"
+@using System.Diagnostics
+
+<PageTitle>Error - Church Connections</PageTitle>
+
+<div class="page">
+    <div class="page-title">
+        <h1>Something went wrong</h1>
+        <p>An error occurred while processing your request.</p>
+    </div>
+    @if (!string.IsNullOrEmpty(requestId))
+    {
+        <p class="muted small">Request ID: <code>@requestId</code></p>
+    }
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? requestId;
+
+    /// <inheritdoc />
+    protected override void OnInitialized() =>
+        requestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

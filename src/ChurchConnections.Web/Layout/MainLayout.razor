@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+
+@* The "Three verbs" shell, used by every page. The bar is interactive; the trail and the page are server-rendered. *@
+<ShellBar @rendermode="InteractiveServer" />
+
+<Trail />
+
+<main class="content">
+    @Body
+</main>
+
+@* Room for a dialog opened over the page. The Log a Connection issue turns links to Log into a dialog on a large screen. *@
+<div id="dialog-host"></div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">×</span>
+</div>
