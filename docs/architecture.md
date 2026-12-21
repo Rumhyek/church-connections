@@ -100,7 +100,7 @@ The computation is the **rules module** in `Domain`: pure functions over data al
 Before the real application, a clickable prototype of the whole site is built for the congregation's leaders to react to.
 
 - A separate Blazor project in `prototype/`.
-- The same plain-CSS approach.
+- The same plain-CSS approach, starting from the theme in [design.md](design.md) and [design/theme.css](design/theme.css).
 - Invented data held in memory. No database, no sign-in.
 - It is disposable. Markup and CSS the leaders approve may be copied into the real application; nothing else is carried over.
 

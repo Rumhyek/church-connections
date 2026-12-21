@@ -1,0 +1,61 @@
+/*
+ * Church Connections theme: "Logo indigo".
+ * The single source of color, type and spacing values. Components use these
+ * variables and never a literal color, font size or spacing value.
+ * The reasoning is in docs/design.md.
+ */
+
+:root {
+  /* Brand. These two are the only values a church changes. */
+  --color-primary: #3f2c7a;      /* indigo, from the church logo */
+  --color-on-primary: #ffffff;
+  --color-highlight: #f2c14e;    /* gold, from the church logo */
+  --color-on-highlight: #2a1d55;
+
+  /* Neutrals, tinted slightly toward the indigo. */
+  --color-ground: #f3f0fa;       /* page background */
+  --color-surface: #ffffff;      /* cards and panels */
+  --color-ink: #1e1638;          /* body text */
+  --color-muted: #574e73;        /* secondary text */
+  --color-line: #d9d2ec;         /* borders and dividers */
+
+  /* States. Fixed for every church. Always shown with a shape and a word. */
+  --state-current: #0a5f52;      /* text and shape: filled circle */
+  --state-current-tint: #d5f0e9; /* chip background */
+  --state-due-soon: #7a4300;     /* text and shape: half circle */
+  --state-due-soon-tint: #ffe3ae;
+  --state-overdue: #6b2450;      /* text and shape: open ring */
+  --state-overdue-tint: #f4dceb;
+
+  /* Type. One family for everything. */
+  --font-family: "Atkinson Hyperlegible", "Segoe UI", Arial, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-bold: 700;
+  --font-size-small: 1rem;       /* 16px: captions and chips only */
+  --font-size-body: 1.125rem;    /* 18px: the minimum for running text */
+  --font-size-h3: 1.375rem;      /* 22px: a Person's name in a row */
+  --font-size-h2: 1.75rem;       /* 28px: section headings */
+  --font-size-h1: 2.75rem;       /* 44px: page titles */
+  --line-height-body: 1.5;
+  --line-height-heading: 1.15;
+
+  /* Spacing. Every gap, margin and padding is one of these. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Shape. */
+  --radius-row: 8px;
+  --radius-card: 12px;
+  --radius-button: 12px;
+  --radius-pill: 999px;
+  --border: 1px solid var(--color-line);
+
+  /* Controls. */
+  --target-min: 48px;            /* smallest height and width of anything tappable */
+  --focus-ring: 3px solid var(--color-ink);
+  --focus-offset: 3px;
+}

@@ -36,6 +36,7 @@ Every feature should serve at least one of these, and none should work against a
 | [GLOSSARY.md](GLOSSARY.md) | The agreed words: Person, Caregiver, Visitee, Connection, Rule, Care list, and the rest. |
 | [docs/concept.md](docs/concept.md) | The whole concept, system by system. |
 | [docs/workflows.md](docs/workflows.md) | The site map, then each page and its sections, with desktop and phone notes. Written for prototyping. |
+| [docs/design.md](docs/design.md) | The theme: color, type, spacing and shape, with the values in [docs/design/theme.css](docs/design/theme.css). |
 | [docs/architecture.md](docs/architecture.md) | The technology, the five projects, and how data is handled. |
 | [docs/coding-standards.md](docs/coding-standards.md) | Naming, documentation comments, and data conventions for all code. |
 | [docs/adr/](docs/adr/) | Short records of decisions that would be hard to reverse. |
