@@ -1,0 +1,174 @@
+.desk {
+    min-height: 100vh;
+    background: var(--color-ground);
+    display: flex;
+    flex-direction: column;
+}
+
+/* Toolbar: on screen only. */
+.toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-2) var(--space-5);
+    background: var(--color-surface);
+    border-bottom: var(--border);
+}
+
+.back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3) 0 var(--space-1);
+    border-radius: var(--radius-button);
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.back:hover span {
+    text-decoration: underline;
+}
+
+.sheet-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+}
+
+.sheet-kind {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.sheet-team {
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.print {
+    padding-left: var(--space-6);
+    padding-right: var(--space-6);
+}
+
+/* The desk the paper lies on. */
+.stage {
+    flex: 1 1 auto;
+    padding: var(--space-6) var(--space-4);
+    overflow-x: auto;
+}
+
+/* A sheet of US Letter paper: what you see is what prints. */
+.paper {
+    margin: 0 auto;
+    width: 8.5in;
+    min-height: 11in;
+    padding: 0.5in;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border: var(--border);
+    border-radius: 2px;
+    box-shadow: 0 3px 0 var(--color-line);
+}
+
+/* Under 700px the page is scaled to fit, never reflowed: it is a picture of a page. */
+@media screen and (max-width: 700px) {
+    .toolbar {
+        padding: var(--space-2) var(--space-3);
+        gap: var(--space-2) var(--space-3);
+    }
+
+    .stage {
+        padding: var(--space-4) var(--space-2);
+    }
+
+    .paper {
+        zoom: 0.72;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .paper {
+        zoom: 0.6;
+    }
+}
+
+@media screen and (max-width: 500px) {
+    .paper {
+        zoom: 0.5;
+    }
+}
+
+@media screen and (max-width: 420px) {
+    .paper {
+        zoom: 0.43;
+    }
+}
+
+@media screen and (max-width: 360px) {
+    .paper {
+        zoom: 0.38;
+    }
+}
+
+@media print {
+    .toolbar {
+        display: none;
+    }
+
+    .desk {
+        display: block;
+        min-height: 0;
+        background: #fff;
+    }
+
+    .stage {
+        padding: 0;
+        overflow: visible;
+    }
+
+    .paper {
+        margin: 0;
+        width: auto;
+        min-height: 0;
+        padding: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: #fff;
+        color: #000;
+        zoom: 1;
+    }
+
+    #blazor-error-ui {
+        display: none !important;
+    }
+}
+
+#blazor-error-ui {
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+    bottom: 0;
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: var(--space-3) var(--space-5);
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: var(--space-3);
+    top: var(--space-2);
+}

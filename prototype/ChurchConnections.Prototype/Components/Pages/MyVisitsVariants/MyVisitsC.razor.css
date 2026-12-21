@@ -1,0 +1,306 @@
+/* My visits variant C, "By month due": a board of four time buckets.
+   Wide: four columns side by side, the current one ringed in primary. Medium: two by two. Phone: one column,
+   Overdue and This month first. Other Caregivers' lists are collapsed below. No print styling. */
+
+.mv-page {
+    gap: var(--space-5);
+}
+
+/* ---------- Header: title on the left, where I stand on the right ---------- */
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+}
+
+.title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.stand {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-width: 40rem;
+}
+
+.note {
+    color: var(--color-muted);
+}
+
+.status-wrap:empty {
+    display: none;
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+/* ---------- The board ---------- */
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+    align-items: stretch;
+}
+
+.bucket {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* The current month (or week): the answer to "whom do I see now". A ring all round, not a side accent. */
+.bucket.focus {
+    border: 2px solid var(--color-primary);
+    padding: calc(var(--space-4) - 1px);
+}
+
+.bucket-head h2 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.focus .bucket-head h2 {
+    color: var(--color-primary);
+}
+
+.count {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+}
+
+.empty {
+    padding: var(--space-2) 0;
+}
+
+.month-h {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    padding-top: var(--space-1);
+}
+
+.cards {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+/* One Household: name, when it is due, when it was last seen, then the two actions. */
+.visit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-1) var(--space-3) var(--space-3);
+    background: var(--color-ground);
+    border-radius: var(--radius-row);
+}
+
+.name {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.name:hover {
+    text-decoration: underline;
+}
+
+.due {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.tags {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.actions .btn {
+    padding: var(--space-2) var(--space-3);
+}
+
+.done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- Other Caregivers: collapsed, read-only ---------- */
+
+.others-box {
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    padding: 0 var(--space-4);
+}
+
+.others-box > summary,
+.elder > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) 0;
+    cursor: pointer;
+    list-style: none;
+}
+
+.others-box > summary::-webkit-details-marker,
+.elder > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* A small triangle that turns when open. */
+.others-box > summary::before,
+.elder > summary::before {
+    content: "";
+    flex: none;
+    width: 0;
+    height: 0;
+    border-top: var(--space-1) solid transparent;
+    border-bottom: var(--space-1) solid transparent;
+    border-left: var(--space-2) solid currentColor;
+    transition: transform 0.15s;
+}
+
+.others-box[open] > summary::before,
+.elder[open] > summary::before {
+    transform: rotate(90deg);
+}
+
+.others-box > summary h2 {
+    font-size: var(--font-size-h3);
+}
+
+.elders {
+    list-style: none;
+    padding: 0 0 var(--space-2);
+}
+
+.elders > li {
+    border-top: var(--border);
+}
+
+.elder-name {
+    font-weight: var(--font-weight-bold);
+}
+
+.elder-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.elder-counts strong {
+    color: var(--color-ink);
+}
+
+.mini-board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+    padding: var(--space-1) 0 var(--space-4) var(--space-5);
+}
+
+.mini {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.mini h3 {
+    font-size: var(--font-size-body);
+}
+
+.mini ul {
+    list-style: none;
+    padding: 0;
+}
+
+.mini li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+    min-height: var(--target-min);
+}
+
+.mini li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Narrower screens ---------- */
+
+@media (max-width: 1150px) {
+    .board,
+    .mini-board {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .board,
+    .mini-board {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mini-board {
+        padding-left: 0;
+    }
+
+    .head {
+        align-items: flex-start;
+    }
+}

@@ -1,0 +1,547 @@
+/* Care list variant D, "Gaps you can see". */
+
+.d {
+    padding-bottom: calc(var(--space-6) * 4);
+}
+
+.defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.team-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* Summary and "How quiet is this Team?" */
+.summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-5) var(--space-6);
+    align-items: end;
+}
+
+.counts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.uncovered {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+    color: var(--color-ink);
+}
+
+.quiet {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.quiet-h {
+    font-size: var(--font-size-h3);
+}
+
+.quiet-bar {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--color-ink);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+}
+
+.seg {
+    stroke: var(--color-surface);
+    stroke-width: 2;
+}
+
+.seg-current {
+    fill: var(--state-current);
+}
+
+/* Legend */
+.legend ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.key {
+    display: block;
+    flex: none;
+    overflow: visible;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+/* The chart: one grid per row, all rows sharing the same columns so the lanes line up. */
+.chart {
+    --label-w: 300px;
+    --act-w: 300px;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: var(--label-w) minmax(0, 1fr) var(--act-w);
+    min-height: 136px;
+    border-top: var(--border);
+}
+
+.row.axis {
+    min-height: 60px;
+    border-top: none;
+    background: var(--color-ground);
+}
+
+.row.axis .label-cell,
+.row.axis .act-cell {
+    justify-content: flex-end;
+}
+
+.group-h {
+    font-size: var(--font-size-h3);
+    padding: var(--space-4) var(--space-4) var(--space-2);
+    border-top: 2px solid var(--color-ink);
+    background: var(--color-ground);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.label-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-right: var(--border);
+    min-width: 0;
+}
+
+.row.is-need .label-cell {
+    box-shadow: inset 8px 0 0 var(--color-highlight);
+}
+
+.name {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+    color: var(--color-ink);
+}
+
+.line {
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-heading);
+}
+
+.lane-cell {
+    position: relative;
+    min-width: 0;
+}
+
+.lane-narrow {
+    display: none;
+}
+
+.lane {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.mid {
+    overflow: visible;
+}
+
+.act-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-left: var(--border);
+    min-width: 0;
+}
+
+.screen-act {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+}
+
+.going {
+    display: flex;
+    flex-direction: column;
+    line-height: var(--line-height-heading);
+}
+
+.send {
+    align-self: flex-start;
+    white-space: normal;
+    text-align: left;
+}
+
+.act-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+.pick {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.pick select {
+    width: 100%;
+}
+
+.logged {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    color: var(--state-current);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.print-name {
+    display: none;
+}
+
+/* Lane drawing. */
+.grid {
+    stroke: var(--color-line);
+    stroke-width: 1;
+}
+
+.today {
+    stroke: var(--color-ink);
+    stroke-width: 3;
+}
+
+.today-label,
+.year {
+    fill: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.month {
+    fill: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.since {
+    fill: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.due-line {
+    stroke-width: 2.5;
+    stroke-dasharray: 6 4;
+}
+
+.due-line.is-overdue { stroke: var(--state-overdue); }
+.due-line.is-soon { stroke: var(--state-due-soon); }
+.due-line.is-current { stroke: var(--state-current); }
+
+.due-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.due-label.is-overdue { fill: var(--state-overdue); }
+.due-label.is-soon { fill: var(--state-due-soon); }
+.due-label.is-current { fill: var(--state-current); }
+
+.band-calm {
+    fill: var(--state-current-tint);
+    stroke: var(--state-current);
+    stroke-width: 1;
+}
+
+.band-soon {
+    stroke: var(--state-due-soon);
+    stroke-width: 1.5;
+}
+
+.band-overdue {
+    stroke: var(--state-overdue);
+    stroke-width: 2;
+}
+
+.band-need {
+    stroke: var(--color-on-highlight);
+    stroke-width: 1.5;
+}
+
+.pat-soon-bg { fill: var(--state-due-soon-tint); }
+.pat-soon-ln { stroke: var(--state-due-soon); stroke-width: 2; }
+.pat-overdue-bg { fill: var(--state-overdue-tint); }
+.pat-overdue-ln { stroke: var(--state-overdue); stroke-width: 2; }
+.pat-need-bg { fill: var(--color-highlight); }
+.pat-need-dot { fill: var(--color-on-highlight); }
+
+.shape {
+    stroke: var(--color-primary);
+    stroke-width: 2.5;
+}
+
+.shape.completed {
+    fill: var(--color-primary);
+}
+
+.shape.attempted {
+    fill: var(--color-surface);
+    stroke-dasharray: 3 3;
+}
+
+.shape.declined {
+    fill: var(--color-surface);
+}
+
+.cross {
+    stroke: var(--color-primary);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+}
+
+.fresh {
+    fill: var(--color-surface);
+    stroke: var(--state-current);
+    stroke-width: 3;
+}
+
+.initials {
+    fill: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.flag-pole {
+    stroke: var(--color-ink);
+    stroke-width: 2.5;
+}
+
+.flag-cloth {
+    fill: var(--color-highlight);
+    stroke: var(--color-ink);
+    stroke-width: 1.5;
+}
+
+/* Crowded axes (the Elders' 18 months) drop every other month label on smaller screens. */
+@media (max-width: 1280px) {
+    .month.minor {
+        display: none;
+    }
+}
+
+@media screen and (max-width: 1200px) {
+    .chart {
+        --label-w: 240px;
+        --act-w: 250px;
+    }
+}
+
+/* Phone: each row becomes a card with its own lane of the last six months. */
+@media screen and (max-width: 760px) {
+    .summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .chart {
+        background: none;
+        border: none;
+        border-radius: 0;
+        overflow: visible;
+        gap: var(--space-3);
+    }
+
+    .row.axis {
+        display: none;
+    }
+
+    .row {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border: var(--border);
+        border-radius: var(--radius-card);
+        background: var(--color-surface);
+        overflow: hidden;
+    }
+
+    .group-h {
+        border-top: none;
+        background: none;
+        padding: var(--space-4) 0 0;
+    }
+
+    .label-cell {
+        border-right: none;
+    }
+
+    .lane-wide {
+        display: none;
+    }
+
+    .lane-narrow {
+        display: block;
+        height: 132px;
+        margin: 0 var(--space-3);
+        border-top: var(--border);
+        border-bottom: var(--border);
+    }
+
+    .act-cell {
+        border-left: none;
+    }
+}
+
+@media print {
+    .d {
+        padding-bottom: 0;
+        gap: var(--space-4);
+    }
+
+    .controls,
+    .team-switch,
+    .screen-act {
+        display: none;
+    }
+
+    .lane-narrow {
+        display: none !important;
+    }
+
+    .lane-wide {
+        display: block !important;
+    }
+
+    .chart {
+        --label-w: 190px;
+        --act-w: 150px;
+        border-color: var(--color-ink);
+    }
+
+    .row {
+        min-height: 96px;
+        break-inside: avoid;
+    }
+
+    .row.axis {
+        min-height: 52px;
+        background: none;
+    }
+
+    .print-name {
+        display: block;
+        font-weight: var(--font-weight-bold);
+    }
+
+    .name {
+        color: var(--color-ink);
+        text-decoration: none;
+    }
+
+    .pat-soon-bg,
+    .pat-overdue-bg,
+    .pat-need-bg {
+        fill: var(--color-surface);
+    }
+
+    .pat-soon-ln,
+    .pat-overdue-ln {
+        stroke: var(--color-ink);
+    }
+
+    .pat-need-dot {
+        fill: var(--color-ink);
+    }
+
+    .band-calm {
+        fill: var(--color-surface);
+    }
+
+    .band-calm,
+    .band-soon,
+    .band-overdue,
+    .band-need,
+    .shape,
+    .cross,
+    .fresh {
+        stroke: var(--color-ink);
+    }
+
+    .shape.completed {
+        fill: var(--color-ink);
+    }
+
+    .due-line.is-overdue,
+    .due-line.is-soon,
+    .due-line.is-current {
+        stroke: var(--color-ink);
+    }
+
+    .due-label.is-overdue,
+    .due-label.is-soon,
+    .due-label.is-current {
+        fill: var(--color-ink);
+    }
+
+    .seg-current {
+        fill: var(--color-muted);
+    }
+}

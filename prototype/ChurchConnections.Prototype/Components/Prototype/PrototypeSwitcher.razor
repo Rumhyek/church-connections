@@ -1,4 +1,4 @@
-@* PROTOTYPE tooling: cycles the navigation variant. Shown only in Development. *@
+@* PROTOTYPE tooling: cycles the variants of the current page. Shown only in Development. *@
 @implements IAsyncDisposable
 @inject NavigationManager Nav
 @inject IHostEnvironment Env
@@ -6,22 +6,32 @@
 
 @if (Env.IsDevelopment())
 {
-    var current = ShellRegistry.Get(Variant);
-    <div class="switcher" role="group" aria-label="Prototype navigation variant">
-        <button type="button" class="arrow" aria-label="Previous variant" @onclick="() => Cycle(-1)">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-        <span class="label" aria-live="polite">
-            <span class="key">@current.Key</span><span class="name">&nbsp;(@current.Name)</span>
-        </span>
-        <button type="button" class="arrow" aria-label="Next variant" @onclick="() => Cycle(1)">
-            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </button>
-    </div>
+    @if (Current is { } current)
+    {
+        <div class="switcher" role="group" aria-label="Prototype page variant">
+            <button type="button" class="arrow" aria-label="Previous variant" @onclick="() => Cycle(-1)">
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+            <span class="label" aria-live="polite">
+                <span class="key">@current.Key</span><span class="name">&nbsp;(@current.Name)</span>
+            </span>
+            <button type="button" class="arrow" aria-label="Next variant" @onclick="() => Cycle(1)">
+                <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="switcher quiet" role="note" aria-label="Prototype page variant">
+            <span class="none">No variants on this page</span>
+            <a class="go" href="/care-list?team=we-care">Go to a Care list</a>
+        </div>
+    }
 }
 
 @code {
-    [Parameter] public string Variant { get; set; } = ShellRegistry.Default;
+    [Parameter] public IReadOnlyList<PageVariant> Variants { get; set; } = [];
+    [Parameter] public PageVariant? Current { get; set; }
 
     private DotNetObjectReference<PrototypeSwitcher>? selfRef;
 
@@ -37,9 +47,11 @@
     [JSInvokable]
     public Task Cycle(int direction) => InvokeAsync(() =>
     {
-        var count = ShellRegistry.All.Count;
-        var index = (ShellRegistry.IndexOf(Variant) + direction + count) % count;
-        Nav.NavigateTo(Nav.GetUriWithQueryParameter("variant", ShellRegistry.All[index].Key), replace: true);
+        if (Current is null || Variants.Count == 0) return;
+        var count = Variants.Count;
+        var at = Variants.ToList().FindIndex(v => v.Key == Current.Key);
+        var index = (at + direction + count) % count;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("variant", Variants[index].Key), replace: true);
     });
 
     public async ValueTask DisposeAsync()

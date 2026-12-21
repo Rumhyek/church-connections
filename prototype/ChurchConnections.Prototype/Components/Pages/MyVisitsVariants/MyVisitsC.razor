@@ -1,0 +1,377 @@
+@* My visits variant C, "By month due": the Caregiver's own list placed by when each falls due. Overdue (still owed),
+   This month (the focus: whom to see now), Next month, then Later by month. A Team whose shortest Interval is under
+   60 days (the Pastor) gets weeks instead of months. Nothing is assigned here: each Household already has its
+   Caregiver. Other Caregivers' lists sit collapsed below, read-only. *@
+@using System.Globalization
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page mv-page">
+    <header class="head">
+        <div class="title">
+            <h1 style="font-size: var(--font-size-h2)">@Title</h1>
+            <p class="muted">@Team.Name · @PrototypeData.Period</p>
+        </div>
+        <div class="stand">
+            <p><strong>@UpToDateText</strong> @ScopeText</p>
+            @if (PaceText.Length > 0)
+            {
+                <p class="small muted">@PaceText</p>
+            }
+        </div>
+    </header>
+
+    @if (!IsMine)
+    {
+        <p class="note">You are not a Caregiver on the @Team.Name Team, so this is @Owner.FullName's list.</p>
+    }
+
+    <div class="status-wrap" role="status">
+        @if (logged is not null)
+        {
+            <p class="status"><Icon Name="check" Size="20" /> <span>@logged</span></p>
+        }
+    </div>
+
+    <section class="board" aria-label="@BoardLabel">
+        @foreach (var b in buckets)
+        {
+            <section class="bucket @(b.Focus ? "focus" : "")" aria-labelledby="b-@b.Key">
+                <div class="bucket-head">
+                    <h2 id="b-@b.Key">@b.Title <span class="count">@b.Rows.Count</span></h2>
+                    <p class="small muted">@b.Sub</p>
+                </div>
+
+                @if (b.Rows.Count == 0)
+                {
+                    <p class="empty muted">@b.Empty</p>
+                }
+                else
+                {
+                    @foreach (var g in b.Groups)
+                    {
+                        @if (g.Heading is not null)
+                        {
+                            <h3 class="month-h">@g.Heading</h3>
+                        }
+                        <ul class="cards">
+                            @foreach (var row in g.Rows)
+                            {
+                                <li class="visit">
+                                    <a class="name" href="@row.Href">@row.Who</a>
+                                    <p class="due">
+                                        @if (row.IsNeed)
+                                        {
+                                            <span class="chip chip-highlight">Need</span>
+                                            <span>@row.NeedText</span>
+                                        }
+                                        else
+                                        {
+                                            <StateChip State="row.State" />
+                                            <span>@DueText(row)</span>
+                                        }
+                                    </p>
+                                    <p class="last small muted">@LastText(row)</p>
+                                    @if (row.Circumstances.Count > 0)
+                                    {
+                                        <ul class="tags" aria-label="Circumstances">
+                                            @foreach (var c in row.Circumstances)
+                                            {
+                                                <li class="chip chip-line">@CircumstanceText(row, c)</li>
+                                            }
+                                        </ul>
+                                    }
+                                    <div class="actions">
+                                        @if (row.LoggedToday)
+                                        {
+                                            <span class="done"><Icon Name="check" Size="20" /> Visited today</span>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-quiet" @onclick="() => MarkVisited(row)"><Icon Name="check" Size="20" /> Visited today</button>
+                                        }
+                                        <a class="btn btn-quiet" href="/log?person=@row.PersonId" aria-label="Log a Connection with @row.Who">Log</a>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </section>
+        }
+    </section>
+
+    @if (others.Count > 0)
+    {
+        <section class="others" aria-labelledby="others-h">
+            <details class="others-box">
+                <summary>
+                    <h2 id="others-h">@OthersTitle</h2>
+                    <span class="small muted">@others.Count, read only</span>
+                </summary>
+                <ul class="elders">
+                    @foreach (var o in others)
+                    {
+                        <li>
+                            <details class="elder">
+                                <summary>
+                                    <span class="elder-name">@o.Name</span>
+                                    <span class="elder-counts">
+                                        @foreach (var b in o.Buckets)
+                                        {
+                                            <span>@b.Title <strong>@b.Rows.Count</strong></span>
+                                        }
+                                    </span>
+                                </summary>
+                                <div class="mini-board">
+                                    @foreach (var b in o.Buckets)
+                                    {
+                                        <div class="mini">
+                                            <h3>@b.Title <span class="small muted">@b.Sub</span></h3>
+                                            @if (b.Rows.Count == 0)
+                                            {
+                                                <p class="small muted">@b.Empty</p>
+                                            }
+                                            else
+                                            {
+                                                <ul>
+                                                    @foreach (var r in b.Rows)
+                                                    {
+                                                        <li>
+                                                            @if (r.IsNeed)
+                                                            {
+                                                                <span class="chip chip-highlight">Need</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <StateChip State="r.State" />
+                                                            }
+                                                            <a href="@r.Href">@r.Who</a>
+                                                            <span class="small muted">@(r.IsNeed ? Cap(r.LatenessText) : "due " + PrototypeData.Date(r.Due))</span>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </details>
+                        </li>
+                    }
+                </ul>
+            </details>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private sealed record MonthGroup(string? Heading, List<CareListRow> Rows);
+    private sealed record Bucket(string Key, string Title, string Sub, string Empty, bool Focus, List<CareListRow> Rows, List<MonthGroup> Groups);
+    private sealed record OtherList(string Name, List<Bucket> Buckets);
+
+    private string? teamKey;
+    private int ownerId;
+    private List<CareListRow> mine = [];
+    private List<Bucket> buckets = [];
+    private List<OtherList> others = [];
+    private string? logged;
+
+    private bool IsMine => ownerId == PrototypeData.CurrentUserId;
+    private Person Owner => PrototypeData.PersonById(ownerId);
+    private string Title => IsMine ? "My visits" : $"{Owner.FullName}'s visits";
+    private List<Rule> TeamRules => PrototypeData.Rules.Where(r => r.TeamKey == Team.Key).ToList();
+    private bool ByWeek => TeamRules.Select(r => r.IntervalDays).DefaultIfEmpty(365).Min() < 60;
+    private string BoardLabel => ByWeek ? "The list by the week each falls due" : "The list by the month each falls due";
+    private string OthersTitle => Team.Key == "elders" ? "Other Elders" : $"Others in {Team.Name}";
+    private List<CareListRow> Ruled => mine.Where(r => r.Rule is not null).ToList();
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet()
+    {
+        if (teamKey != Team.Key)
+        {
+            teamKey = Team.Key;
+            logged = null;
+        }
+        Load();
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+
+    private void Load()
+    {
+        // A closed Need (no Rule) has nothing more to be due: it drops off.
+        var all = Session.Rows(Team).Where(r => r.Rule is not null || r.IsNeed).ToList();
+        ownerId = Team.CaregiverIds.Contains(PrototypeData.CurrentUserId) ? PrototypeData.CurrentUserId : Team.CaregiverIds[0];
+        mine = all.Where(r => OwnerOf(r) == ownerId).ToList();
+        buckets = BuildBuckets(mine, personal: true);
+
+        others = Team.CaregiverIds
+            .Where(id => id != ownerId)
+            .Select(id => new OtherList(PrototypeData.PersonById(id).FullName, BuildBuckets(all.Where(r => OwnerOf(r) == id).ToList(), personal: false)))
+            .ToList();
+        var unowned = all.Where(r => !Team.CaregiverIds.Contains(OwnerOf(r))).ToList();
+        if (unowned.Count > 0) others.Add(new OtherList("No Standing assignment", BuildBuckets(unowned, personal: false)));
+    }
+
+    // Whose list a row is on: the Standing assignment, else whoever has it, else whoever went last.
+    private int OwnerOf(CareListRow r) => Team.CaregiverIds.Length == 1
+        ? Team.CaregiverIds[0]
+        : r.StandingCaregiverId ?? r.AssignedId ?? r.LastCaregiverId ?? r.SuggestedId ?? 0;
+
+    private List<Bucket> BuildBuckets(List<CareListRow> rows, bool personal)
+    {
+        var today = PrototypeData.Today;
+        DateOnly nowEnd, nextEnd;
+        string nowTitle, nowSub, nowEmpty, nextTitle, nextSub, nextEmpty, laterEmpty;
+        if (ByWeek)
+        {
+            // Weeks run Sunday to Saturday.
+            var start = today.AddDays(-(int)today.DayOfWeek);
+            nowEnd = start.AddDays(6);
+            nextEnd = start.AddDays(13);
+            nowTitle = "This week";
+            nowSub = DayRange(today, nowEnd);
+            nowEmpty = "Nothing due this week.";
+            nextTitle = "Next week";
+            nextSub = DayRange(nowEnd.AddDays(1), nextEnd);
+            nextEmpty = "Nothing due next week.";
+            laterEmpty = "Nothing due after next week.";
+        }
+        else
+        {
+            var first = new DateOnly(today.Year, today.Month, 1);
+            var following = first.AddMonths(1);
+            nowEnd = following.AddDays(-1);
+            nextEnd = following.AddMonths(1).AddDays(-1);
+            nowTitle = "This month";
+            nowSub = MonthName(first);
+            nowEmpty = $"Nothing due in {MonthName(first)}.";
+            nextTitle = "Next month";
+            nextSub = MonthName(following);
+            nextEmpty = $"Nothing due in {MonthName(following)}.";
+            laterEmpty = $"Nothing due after {MonthName(following)}.";
+        }
+
+        var overdue = rows.Where(r => !r.IsNeed && r.Due < today).OrderByDescending(r => r.Lateness).ToList();
+        // A Need has no due date: it is wanted now, so it leads the current bucket.
+        var now = rows.Where(r => r.IsNeed).OrderBy(r => r.NeedRaised)
+            .Concat(rows.Where(r => !r.IsNeed && r.Due >= today && r.Due <= nowEnd).OrderBy(r => r.Due))
+            .ToList();
+        var soon = rows.Where(r => !r.IsNeed && r.Due > nowEnd && r.Due <= nextEnd).OrderBy(r => r.Due).ToList();
+        var later = rows.Where(r => !r.IsNeed && r.Due > nextEnd).OrderBy(r => r.Due).ToList();
+        var laterGroups = later
+            .GroupBy(r => new DateOnly(r.Due.Year, r.Due.Month, 1))
+            .Select(g => new MonthGroup(MonthName(g.Key, withYear: true), g.ToList()))
+            .ToList();
+
+        if (personal && overdue.Count > 0) nowEmpty += " Start with Overdue.";
+
+        return
+        [
+            new("overdue", "Overdue", "Still owed, most late first", "Nothing overdue.", false, overdue, [new(null, overdue)]),
+            new("now", nowTitle, nowSub, nowEmpty, true, now, [new(null, now)]),
+            new("next", nextTitle, nextSub, nextEmpty, false, soon, [new(null, soon)]),
+            new("later", "Later", "By the month each falls due", laterEmpty, false, later, laterGroups),
+        ];
+    }
+
+    private void MarkVisited(CareListRow row)
+    {
+        if (row.LoggedToday) return;
+        var who = row.IsHousehold ? $"the {row.Household.Name} household" : row.Who;
+        Session.MarkLogged(row);
+        logged = row.Rule is not null
+            ? $"Visit with {who} logged for today. Next due {PrototypeData.Date(row.Due)}."
+            : $"Visit with {who} logged for today. The Need is closed.";
+    }
+
+    // ---------- Text ----------
+
+    private string UpToDateText
+    {
+        get
+        {
+            var ruled = Ruled;
+            var needs = mine.Count(r => r.IsNeed);
+            var text = ruled.Count == 0 ? "Nothing on this list yet." : $"{ruled.Count(r => r.State != CareState.Overdue)} of {ruled.Count} up to date.";
+            if (needs > 0) text += needs == 1 ? " 1 Need open." : $" {needs} Needs open.";
+            return text;
+        }
+    }
+
+    private string ScopeText
+    {
+        get
+        {
+            var ruled = Ruled;
+            if (ruled.Count == 0) return "";
+            var rules = ruled.Select(r => r.Rule!).DistinctBy(r => r.Id).ToList();
+            var households = ruled.Count(r => r.IsHousehold);
+            var noun = households == ruled.Count ? (ruled.Count == 1 ? "Household" : "Households")
+                : households == 0 ? (ruled.Count == 1 ? "Person" : "Persons")
+                : "Persons and Households";
+            return rules.Count == 1
+                ? $"{ruled.Count} {noun}, {PrototypeData.Verb(rules[0].Kind)} {rules[0].IntervalText}."
+                : $"{ruled.Count} {noun} under {rules.Count} Rules.";
+        }
+    }
+
+    // The quota: how often a visit is needed, on average, to keep every Interval.
+    private string PaceText
+    {
+        get
+        {
+            var ruled = Ruled;
+            if (ruled.Count == 0) return "";
+            var perMonth = ruled.Sum(r => 30.44 / r.Rule!.IntervalDays);
+            var pace = perMonth >= 1.5 ? $"About {Math.Round(perMonth).ToString(CultureInfo.InvariantCulture)} visits a month"
+                : perMonth >= 0.75 ? "About one visit a month"
+                : $"About one visit every {Math.Round(1 / perMonth).ToString(CultureInfo.InvariantCulture)} months";
+            return $"{pace} keeps {(IsMine ? "you" : Owner.FirstName)} on pace.";
+        }
+    }
+
+    private static string DueText(CareListRow r)
+    {
+        var d = r.DaysToDue;
+        if (d == 0) return "Due today";
+        var when = d > 0 ? $"in {PrototypeData.Span(d)}" : $"{PrototypeData.Span(d)} late";
+        return $"Due {PrototypeData.Date(r.Due)}, {when}";
+    }
+
+    private string LastText(CareListRow r)
+    {
+        if (r.IsNeed) return Cap(r.LatenessText);
+        var rule = TeamRules.Count > 1 ? $"{r.RuleName} · " : "";
+        if (r.LastDate is not { } last) return $"{rule}No visit yet";
+        var by = r.LastCaregiverId is { } id && id != ownerId ? $" by {PrototypeData.PersonById(id).FullName}" : "";
+        var kind = (r.Rule?.Kind ?? "Connection").ToLowerInvariant();
+        return $"{rule}Last {kind} {PrototypeData.Date(last)}{by}";
+    }
+
+    private static string CircumstanceText(CareListRow row, PersonCircumstance c) =>
+        row.IsHousehold ? $"{c.Name} ({PrototypeData.PersonById(c.PersonId).FirstName})" : c.Name;
+
+    private static string MonthName(DateOnly d, bool withYear = false) =>
+        d.ToString(withYear || d.Year != PrototypeData.Today.Year ? "MMMM yyyy" : "MMMM", CultureInfo.InvariantCulture);
+
+    private static string DayRange(DateOnly a, DateOnly b)
+    {
+        var end = b.ToString("d MMM", CultureInfo.InvariantCulture);
+        if (a.Month == b.Month) return $"{a.Day}–{end}";
+        var start = a.ToString("d MMM", CultureInfo.InvariantCulture);
+        return $"{start} – {end}";
+    }
+
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+}

@@ -1,13 +1,11 @@
 ﻿@inherits LayoutComponentBase
 @implements IDisposable
-@using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Nav
 @inject PrototypeVariantState VariantState
 
-<DynamicComponent Type="@ShellRegistry.Get(VariantState.Variant).Component"
-                  Parameters="@(new Dictionary<string, object?> { ["ChildContent"] = Body })" />
+<ShellD>@Body</ShellD>
 
-<PrototypeSwitcher Variant="@VariantState.Variant" />
+<PrototypeSwitcher Variants="@variants" Current="@current" />
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
@@ -16,6 +14,9 @@
 </div>
 
 @code {
+    private IReadOnlyList<PageVariant> variants = [];
+    private PageVariant? current;
+
     protected override void OnInitialized()
     {
         Nav.LocationChanged += OnLocationChanged;
@@ -27,19 +28,15 @@
         if (Apply(e.Location)) InvokeAsync(StateHasChanged);
     }
 
-    // Returns true when the layout should re-render; false when it redirected to add the variant.
+    // Returns true when the layout should re-render; false when it redirected to add the remembered variant.
     private bool Apply(string uri)
     {
-        var query = new Uri(uri).Query;
-        var fromUrl = QueryHelpers.ParseQuery(query).TryGetValue("variant", out var v) ? ShellRegistry.Normalize(v.ToString()) : null;
-        if (fromUrl is not null)
+        // The Care list's Team chooser (/care-list without ?team=) has no variants.
+        variants = PageVariants.Applies(uri) ? PageVariants.For(uri) : [];
+        current = variants.Count == 0 ? null : VariantState.Current(uri);
+        if (current is not null && PageVariants.InQuery(uri) is null && current.Key != PageVariants.Default(uri)?.Key)
         {
-            VariantState.Variant = fromUrl;
-            return true;
-        }
-        if (VariantState.Variant != ShellRegistry.Default)
-        {
-            Nav.NavigateTo(Nav.GetUriWithQueryParameter("variant", VariantState.Variant), replace: true);
+            Nav.NavigateTo(Nav.GetUriWithQueryParameter("variant", current.Key), replace: true);
             return false;
         }
         return true;

@@ -1,4 +1,5 @@
 @page "/people/{Id:int}"
+@inject PrototypeSettings Settings
 
 @if (person is null)
 {
@@ -83,7 +84,7 @@ else
 
         <section class="stack" aria-labelledby="tl-h">
             <h2 id="tl-h">Timeline</h2>
-            <TimelineChart PersonIds="@([person.Id])" From="@PrototypeData.Today.AddMonths(-18)" HeaderLabel="Last 18 months"
+            <TimelineChart PersonIds="@([person.Id])" HeaderLabel="@($"Last {Settings.TimelineMonths} months")" Width="@Math.Max(1000, Settings.TimelineMonths * 80)"
                            SelectedId="@selected?.Id" OnSelect="c => selected = c" />
             @if (selected is not null)
             {

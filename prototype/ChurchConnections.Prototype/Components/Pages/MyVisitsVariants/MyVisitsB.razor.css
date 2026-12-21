@@ -1,0 +1,386 @@
+/* My visits, variant B, "Pace for the year". One column: where I stand, see next, the rest, the others. */
+
+.b-page {
+    max-width: calc(var(--target-min) * 21);
+    gap: var(--space-5);
+}
+
+/* ---------- Header ---------- */
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.title h1 {
+    font-size: var(--font-size-h2);
+}
+
+.head-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+.note {
+    width: 100%;
+}
+
+/* ---------- Shared section parts ---------- */
+
+.section-h {
+    font-size: var(--font-size-h3);
+}
+
+.section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+}
+
+.key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+}
+
+.key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.key-item > span {
+    display: inline-flex;
+}
+
+.pace,
+.rest,
+.others {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* ---------- Where I stand ---------- */
+
+.pace-rule {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.pace-rule + .pace-rule {
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+.rule-h {
+    font-size: var(--font-size-body);
+}
+
+.count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+}
+
+.count-num {
+    font-size: var(--font-size-h2);
+    line-height: var(--line-height-heading);
+    font-variant-numeric: tabular-nums;
+}
+
+.marks {
+    list-style: none;
+    padding: var(--space-2) 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+}
+
+.mark {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: var(--target-min);
+}
+
+.mark-shape {
+    display: inline-flex;
+}
+
+.mark-name {
+    color: var(--color-ink);
+    text-align: center;
+}
+
+.verdict strong {
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- See next ---------- */
+
+.next {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.next-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    min-width: 0;
+}
+
+.next-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.next-name {
+    font-size: var(--font-size-h3);
+    overflow-wrap: anywhere;
+}
+
+.next-name a {
+    color: var(--color-ink);
+    text-decoration: none;
+}
+
+.next-name a:hover {
+    text-decoration: underline;
+}
+
+.facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.tags {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+
+.strip-wrap {
+    overflow-x: auto;
+    padding: 0 var(--space-3);
+}
+
+.strip {
+    display: block;
+    /* 480px: the width the Razor side judges label room at (Nominal). */
+    min-width: calc(var(--target-min) * 10);
+    overflow: visible;
+}
+
+.strip text {
+    font-family: var(--font-family);
+    font-size: var(--font-size-small);
+}
+
+.axis,
+.tick {
+    stroke: var(--color-line);
+    stroke-width: 2;
+}
+
+.month {
+    fill: var(--color-muted);
+}
+
+.today,
+.due {
+    stroke: var(--color-ink);
+    stroke-width: 2;
+}
+
+.due {
+    stroke-dasharray: 5 4;
+}
+
+.line-label {
+    fill: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    font-weight: var(--font-weight-bold);
+    color: var(--state-current);
+}
+
+.more {
+    align-self: flex-start;
+}
+
+/* ---------- The rest ---------- */
+
+.rest-list,
+.others-list {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.rest-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: var(--border);
+}
+
+.rest-row:last-child,
+.other-row:last-child {
+    border-bottom: none;
+}
+
+.rest-name {
+    color: var(--color-ink);
+    overflow-wrap: anywhere;
+}
+
+.rest-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.rest-log {
+    padding: var(--space-2) var(--space-4);
+}
+
+/* ---------- The others ---------- */
+
+.other-row {
+    display: grid;
+    grid-template-columns: calc(var(--target-min) * 5) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: var(--border);
+}
+
+.other-name {
+    font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+.other-marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.other-marks > span {
+    display: inline-flex;
+}
+
+.other-open {
+    padding: var(--space-2) var(--space-4);
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 699px) {
+    .head-side {
+        margin-left: 0;
+    }
+
+    .pace,
+    .rest,
+    .others {
+        padding: var(--space-4);
+    }
+
+    .next-card {
+        padding: var(--space-4);
+    }
+
+    .actions .btn {
+        flex: 1 1 auto;
+    }
+
+    .rest-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "name log"
+            "meta log";
+    }
+
+    .rest-name {
+        grid-area: name;
+    }
+
+    .rest-meta {
+        grid-area: meta;
+    }
+
+    .rest-log {
+        grid-area: log;
+    }
+
+    .other-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "name open"
+            "marks open";
+    }
+
+    .other-name {
+        grid-area: name;
+    }
+
+    .other-marks {
+        grid-area: marks;
+    }
+
+    .other-open {
+        grid-area: open;
+    }
+}

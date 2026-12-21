@@ -180,7 +180,7 @@ public static class PrototypeData
 
     public static readonly List<Team> Teams =
     [
-        new("elders", "Elders", 20, [9, 20, 31, 33]),
+        new("elders", "Elders", 20, [9, 20, 31, 33, 12]),
         new("we-care", "We Care Committee", 12, [7, 11, 12, 26, 32]),
         new("pastor", "Pastor", 28, [28]),
     ];
@@ -210,10 +210,11 @@ public static class PrototypeData
 
     public static readonly List<StandingAssignment> StandingAssignments =
     [
-        new(9, 1), new(9, 2), new(9, 3), new(9, 12), new(9, 13),
-        new(20, 4), new(20, 5), new(20, 6), new(20, 14),
-        new(31, 7), new(31, 8), new(31, 9), new(31, 18), new(31, 20),
-        new(33, 10), new(33, 11), new(33, 15), new(33, 17),
+        new(9, 1), new(9, 2), new(9, 3), new(9, 12),
+        new(20, 4), new(20, 5), new(20, 6),
+        new(31, 7), new(31, 8), new(31, 9), new(31, 18),
+        new(33, 10), new(33, 11), new(33, 17),
+        new(12, 13), new(12, 14), new(12, 15), new(12, 20),
     ];
 
     public static readonly Dictionary<int, (string Choice, int? Named)> Preferences = new()
@@ -257,9 +258,18 @@ public static class PrototypeData
     public static readonly List<CareRow> CareRows = BuildCareRows();
     public static readonly List<Connection> Connections = BuildConnections();
 
-    public static Person PersonById(int id) => People.First(p => p.Id == id);
+    // Invented ids (InventedPeople, the padded Care list rows) resolve here too; FindPerson does not, so their Person page stays "No such Person".
+    public static Person PersonById(int id) => InventedPeople.Is(id) ? InventedPeople.PersonFor(id) : People.First(p => p.Id == id);
     public static Person? FindPerson(int id) => People.FirstOrDefault(p => p.Id == id);
-    public static Household HouseholdById(int id) => Households.First(h => h.Id == id);
+    public static Household HouseholdById(int id) => InventedPeople.Is(id) ? InventedPeople.HouseholdFor(id) : Households.First(h => h.Id == id);
+    // A Team whose Rules all say "the same Caregiver": nobody decides who goes, each Caregiver works their own list.
+    // Such a Team gets the "My visits" screen in place of the committee's Care list.
+    public static bool IsStandingTeam(Team team)
+    {
+        var rules = Rules.Where(r => r.TeamKey == team.Key).ToList();
+        return rules.Count > 0 && rules.All(r => r.Continuity == "Same Caregiver");
+    }
+
     public static Team TeamByKey(string key) => Teams.FirstOrDefault(t => t.Key == key) ?? Teams[1];
     public static IEnumerable<Person> Members(int householdId) => People.Where(p => p.HouseholdId == householdId);
     public static IEnumerable<Team> TeamsOf(int personId) => Teams.Where(t => t.CaregiverIds.Contains(personId));
@@ -352,7 +362,7 @@ public static class PrototypeData
             [1] = 380, [2] = 120, [3] = 410, [12] = 350, [13] = 300,
             [4] = 40, [5] = 372, [6] = 355, [14] = 200,
             [7] = 90, [8] = 450, [9] = 340, [18] = 15, [20] = 395,
-            [10] = 260, [11] = 30, [15] = 345, [17] = 470,
+            [10] = 260, [11] = 30, [15] = 357, [17] = 470,
         };
         foreach (var sa in StandingAssignments)
         {

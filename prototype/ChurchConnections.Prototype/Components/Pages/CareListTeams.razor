@@ -1,0 +1,147 @@
+@* PROTOTYPE: the Team chooser at /care-list (no ?team=). The signed-in Person's Teams first, as large cards, then the
+   other Teams. Counts come from CareListSession, so they follow what was done in this session. No variants. *@
+@using System.Globalization
+@implements IDisposable
+@inject CareListSession Session
+
+<PageTitle>Care lists</PageTitle>
+
+<div class="page">
+    <div class="page-title">
+        <h1>Care lists</h1>
+        <p>Choose a Team. The one needing the most attention is first.</p>
+    </div>
+
+    <section class="stack" aria-labelledby="mine-h">
+        <h2 id="mine-h">Your Teams</h2>
+        @if (mine.Count == 0)
+        {
+            <p class="muted">You are not on any Team.</p>
+        }
+        <ul class="mine">
+            @foreach (var (team, counts) in mine)
+            {
+                <li class="card team">
+                    <div class="team-top">
+                        <div class="team-head">
+                            <h3 class="team-name">@team.Name</h3>
+                            <span class="small muted">@RoleText(team) · @team.CaregiverIds.Length @(team.CaregiverIds.Length == 1 ? "Caregiver" : "Caregivers")</span>
+                        </div>
+                        <a class="btn btn-primary" href="/care-list?team=@team.Key">
+                            <span>Open Care list<span class="visually-hidden">: @team.Name</span></span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </div>
+                    <div class="counts">
+                        <span class="chip chip-highlight">Needs @counts.Needs</span>
+                        <StateChip State="CareState.Overdue" Count="@counts.Overdue" />
+                        <StateChip State="CareState.DueSoon" Count="@counts.DueSoon" />
+                        <StateChip State="CareState.Current" Count="@counts.Current" />
+                    </div>
+                    <dl class="facts">
+                        <div>
+                            <dt>Not yet assigned</dt>
+                            <dd>
+                                @if (counts.NotAssigned == 0)
+                                {
+                                    <span class="text-current"><Icon Name="check" Size="20" /> Everyone due has someone going</span>
+                                }
+                                else
+                                {
+                                    <span><strong>@counts.NotAssigned</strong> due with no one going</span>
+                                }
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Next meeting</dt>
+                            <dd>@MeetingText(team)</dd>
+                        </div>
+                    </dl>
+                </li>
+            }
+        </ul>
+    </section>
+
+    @if (others.Count > 0)
+    {
+        <section class="stack" aria-labelledby="others-h">
+            <div class="others-head">
+                <h2 id="others-h">Other Teams</h2>
+                <p class="muted">You can look at these Care lists. Their own Coordinators make the Assignments.</p>
+            </div>
+            <ul class="others">
+                @foreach (var (team, counts) in others)
+                {
+                    <li class="card other">
+                        <div class="team-head">
+                            <h3 class="other-name">@team.Name</h3>
+                            <span class="small muted">Coordinator: @PrototypeData.PersonById(team.CoordinatorId).FullName</span>
+                        </div>
+                        <div class="counts">
+                            <span class="chip chip-highlight">Needs @counts.Needs</span>
+                            <StateChip State="CareState.Overdue" Count="@counts.Overdue" />
+                            <StateChip State="CareState.DueSoon" Count="@counts.DueSoon" />
+                        </div>
+                        <p class="small muted">@counts.NotAssigned due with no one going · @MeetingText(team)</p>
+                        <a class="btn btn-quiet" href="/care-list?team=@team.Key">
+                            <span>Look at Care list<span class="visually-hidden">: @team.Name</span></span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    private const int Me = PrototypeData.CurrentUserId;
+
+    // Invented meeting dates; the Pastor plans alone.
+    private static readonly Dictionary<string, DateOnly> nextMeeting = new()
+    {
+        ["we-care"] = new(2027, 1, 5),
+        ["elders"] = new(2027, 1, 7),
+    };
+
+    private List<(Team Team, TeamCounts Counts)> mine = [];
+    private List<(Team Team, TeamCounts Counts)> others = [];
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Load();
+    }
+
+    private void Load()
+    {
+        var all = PrototypeData.Teams
+            .Select(t => (Team: t, Counts: Session.Counts(t)))
+            .OrderByDescending(x => x.Counts.Needs + x.Counts.Overdue)
+            .ThenByDescending(x => x.Counts.NotAssigned)
+            .ThenByDescending(x => x.Counts.DueSoon)
+            .ToList();
+        mine = all.Where(x => IsMine(x.Team)).ToList();
+        others = all.Where(x => !IsMine(x.Team)).ToList();
+    }
+
+    private static bool IsMine(Team team) => team.CoordinatorId == Me || team.CaregiverIds.Contains(Me);
+
+    private static string RoleText(Team team) =>
+        team.CoordinatorId == Me ? "You coordinate" : "You are a Caregiver";
+
+    private static string MeetingText(Team team)
+    {
+        if (!nextMeeting.TryGetValue(team.Key, out var date)) return "Plans without a meeting";
+        var days = date.DayNumber - PrototypeData.Today.DayNumber;
+        return $"{date.ToString("dddd d MMMM", CultureInfo.InvariantCulture)}, in {PrototypeData.Span(days)}";
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

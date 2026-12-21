@@ -1,0 +1,76 @@
+@inherits LayoutComponentBase
+@* PROTOTYPE: a layout for printed pages. No app navigation: a slim toolbar on screen, then the page as a sheet of US Letter paper. In print only the sheet remains. *@
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<HeadContent>
+    <style>
+        @@page { size: letter portrait; margin: 0.5in; }
+    </style>
+</HeadContent>
+
+<div class="desk">
+    <header class="toolbar">
+        <a class="back" href="@backHref">
+            <Icon Name="back" />
+            <span>Back to Care list</span>
+        </a>
+        <span class="sheet-name">
+            <span class="sheet-kind">Care sheet</span>
+            @if (teamName is not null)
+            {
+                <span class="sheet-team">@teamName</span>
+            }
+        </span>
+        <button type="button" class="btn btn-primary print" @onclick="Print">
+            <Icon Name="print" />
+            <span>Print</span>
+        </button>
+    </header>
+
+    <main class="stage">
+        <div class="paper">
+            @Body
+        </div>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">×</span>
+</div>
+
+@code {
+    private string backHref = "/care-list";
+    private string? teamName;
+
+    protected override void OnParametersSet()
+    {
+        var key = TeamFromQuery(Nav.Uri);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            backHref = "/care-list";
+            teamName = null;
+        }
+        else
+        {
+            var team = PrototypeData.TeamByKey(key);
+            backHref = $"/care-list?team={Uri.EscapeDataString(team.Key)}";
+            teamName = team.Name;
+        }
+    }
+
+    private static string? TeamFromQuery(string uri)
+    {
+        var query = new Uri(uri).Query.TrimStart('?');
+        foreach (var part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+            if (pair[0] == "team" && pair.Length == 2) return Uri.UnescapeDataString(pair[1]);
+        }
+        return null;
+    }
+
+    private async Task Print() => await JS.InvokeVoidAsync("prototypeHelpers.print");
+}

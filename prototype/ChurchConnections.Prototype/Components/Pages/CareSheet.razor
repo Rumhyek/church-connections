@@ -1,0 +1,310 @@
+@page "/care-sheet"
+@layout PrintLayout
+@* PROTOTYPE: the Care sheet. The printed agenda for a Team's meeting: everyone to discuss, grouped by what is needed, with room to write who will go. Paper first. *@
+@using System.Globalization
+@implements IDisposable
+@inject CareListSession Session
+@inject PrototypeSettings Settings
+
+<PageTitle>@Title</PageTitle>
+
+@if (team is null)
+{
+    <div class="no-team">
+        <p class="no-team-lead">Which Team is this sheet for?</p>
+        <p>A Care sheet is printed for one Team. Open the Team's Care list and choose Print.</p>
+        <p><a href="/care-list">Go to the Care list</a></p>
+    </div>
+}
+else
+{
+    <article class="sheet">
+        <header class="sheet-head">
+            <h1 class="team">@team.Name</h1>
+            <span class="period">@PrototypeData.Period</span>
+            <span class="printed">printed @PrintedOn</span>
+        </header>
+
+        <section class="picture" aria-label="The whole picture">
+            @foreach (var t in tallies)
+            {
+                <div class="tally">
+                    <div class="tally-count"><b>@t.Count</b> @t.Word</div>
+                </div>
+            }
+        </section>
+
+        @if (groups.Count == 0)
+        {
+            <p class="all-clear">Nobody is waiting on a Need, Overdue or Due soon.</p>
+        }
+        else
+        {
+            <table class="cols">
+                <colgroup>
+                    <col class="c-mark" /><col class="c-who" /><col class="c-why" /><col class="c-last" /><col class="c-going" /><col class="c-done" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Who</th>
+                        <th>Why</th>
+                        <th>Last visit</th>
+                        <th>Going</th>
+                        <th class="done-head">Done</th>
+                    </tr>
+                </thead>
+            </table>
+
+            foreach (var g in groups)
+            {
+                <table class="group">
+                    <colgroup>
+                        <col class="c-mark" /><col class="c-who" /><col class="c-why" /><col class="c-last" /><col class="c-going" /><col class="c-done" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th colspan="6" class="group-head">
+                                <span class="group-title">
+                                    @StateMark(g.Mark)
+                                    <span class="group-word">@g.Title</span>
+                                    <span class="group-count">@g.Rows.Count</span>
+                                    <span class="group-note">@g.Note</span>
+                                </span>
+                            </th>
+                        </tr>
+                    </thead>
+                    @foreach (var row in g.Rows)
+                    {
+                        var last = LastVisit(row);
+                        var going = GoingPerson(row);
+                        <tbody class="entry">
+                            <tr class="facts">
+                                <td class="mark">@StateMark(g.Mark)</td>
+                                <td class="who">
+                                    <span class="name">@(row.IsHousehold ? row.Household.Name : row.Person.FullName)</span>
+                                    @if (row.IsHousehold)
+                                    {
+                                        <span class="sub"> household</span>
+                                    }
+                                </td>
+                                <td class="why">
+                                    <div class="why-what">@Purpose(row)</div>
+                                    <div class="why-when @(row.Rank is 0 or 1 ? "late" : "")">@row.LatenessText</div>
+                                </td>
+                                <td class="last">
+                                    @if (last is not null)
+                                    {
+                                        <div class="last-who">@last.Who</div>
+                                        <div class="last-when">@last.When</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="last-who">No one yet</div>
+                                    }
+                                </td>
+                                <td class="going">
+                                    @if (going is not null)
+                                    {
+                                        <div class="going-name">@going.ShortName</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="write-in"></div>
+                                        if (row.Suggested is not null)
+                                        {
+                                            <div class="suggest">@row.Suggested.ShortName</div>
+                                        }
+                                    }
+                                </td>
+                                <td class="done"><span class="box"></span></td>
+                            </tr>
+                            <tr class="past">
+                                <td></td>
+                                <td colspan="5">
+                                    @* The last months on a line of their own: one bar of Kind badges, today at the right. *@
+                                    <svg class="mini" width="100%" height="20" aria-hidden="true">
+                                        <line class="base" x1="0" x2="100%" y1="10" y2="10" />
+                                        @foreach (var m in monthTicks)
+                                        {
+                                            <g>
+                                                <line class="tick" x1="@Pct(m)" x2="@Pct(m)" y1="5" y2="15" />
+                                            </g>
+                                        }
+                                        <line class="now" x1="@Pct(Today)" x2="@Pct(Today)" y1="0" y2="20" />
+                                        @foreach (var c in Marks(row))
+                                        {
+                                            <KindMark Kind="@c.Kind" Outcome="@c.Outcome" X="@Pct(c.Date)" Y="10" Scale="0.72" Mono="true" />
+                                        }
+                                    </svg>
+                                </td>
+                            </tr>
+                        </tbody>
+                    }
+                </table>
+            }
+        }
+
+        <footer class="sheet-foot">
+            <div class="legend">
+                <span class="foot-label">Marks</span>
+                @foreach (var k in PrototypeData.Kinds)
+                {
+                    <span class="key"><svg viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@k" Mono="true" /></svg>@k</span>
+                }
+                <span class="key"><svg viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Attempted" Mono="true" /></svg>hollow: tried, not done</span>
+                <span class="key"><svg viewBox="0 0 10 10" aria-hidden="true"><line class="now" x1="5" x2="5" y1="0.5" y2="9.5" /></svg>today</span>
+            </div>
+        </footer>
+    </article>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "team")] public string? TeamKey { get; set; }
+
+    private static readonly DateOnly Today = PrototypeData.Today;
+
+    private Team? team;
+    private List<SheetGroup> groups = [];
+    private List<Tally> tallies = [];
+    private int currentCount;
+    private IReadOnlyList<CaregiverLoad> loads = [];
+    private DateOnly from = PrototypeData.Today.AddMonths(-12);
+    private List<DateOnly> monthTicks = [];
+
+    private record SheetGroup(string Title, string Mark, string Note, List<CareListRow> Rows);
+    private record Tally(string Word, string Mark, int Count);
+    private record Visit(string Who, string When);
+
+    private string Title => team is null ? "Care sheet" : $"Care sheet · {team.Name}";
+    private static string PrintedOn => Today.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Settings.Changed += OnChanged;
+    }
+
+    protected override void OnParametersSet() => Build();
+
+    private void OnChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            Build();
+            StateHasChanged();
+        });
+    }
+
+    private void Build()
+    {
+        team = string.IsNullOrWhiteSpace(TeamKey) ? null : PrototypeData.TeamByKey(TeamKey);
+
+        from = Today.AddMonths(-Settings.TimelineMonths);
+        monthTicks = [];
+        for (var m = new DateOnly(from.Year, from.Month, 1).AddMonths(1); m <= Today; m = m.AddMonths(1))
+        {
+            monthTicks.Add(m);
+        }
+
+        if (team is null) return;
+
+        var rows = Session.Rows(team);
+        var needs = rows.Where(r => r.Rank == 0).OrderBy(r => r.NeedRaised).ToList();
+        var overdue = rows.Where(r => r.Rank == 1).ToList();
+        var dueSoon = rows.Where(r => r.Rank == 2).OrderBy(r => r.DaysToDue).ToList();
+        currentCount = rows.Count(r => r.Rank == 3);
+
+        groups = new List<SheetGroup>
+        {
+            new(needs.Count == 1 ? "Need" : "Needs", "need", "one-off requests, oldest first", needs),
+            new("Overdue", "overdue", "most late first", overdue),
+            new("Due soon", "due-soon", "soonest first", dueSoon),
+        }.Where(g => g.Rows.Count > 0).ToList();
+
+        tallies =
+        [
+            new(needs.Count == 1 ? "Need" : "Needs", "need", needs.Count),
+            new("Overdue", "overdue", overdue.Count),
+            new("Due soon", "due-soon", dueSoon.Count),
+            new("Current", "current", currentCount),
+        ];
+
+        loads = Session.Caregivers(team);
+    }
+
+    // The purpose in a few words. A Rule whose Reason or Circumstance is Sensitive prints the neutral label.
+    private static string Purpose(CareListRow row)
+    {
+        if (row.IsNeed) return row.NeedText ?? "";
+        return IsSensitive(row) ? "Care need" : row.RuleName;
+    }
+
+    private static bool IsSensitive(CareListRow row)
+    {
+        if (row.Rule is not { } rule) return false;
+        if (PrototypeData.SensitiveReasons.Contains(rule.Reason)) return true;
+        return rule.Circumstance is { } names
+            && PrototypeData.CircumstanceTypes.Any(t => t.Sensitive && names.Contains(t.Name));
+    }
+
+    // The Rule's last Connection, else the most recent completed Connection of any kind.
+    private static Visit? LastVisit(CareListRow row)
+    {
+        if (row.LastDate is { } date && row.LastCaregiver is { } caregiver)
+        {
+            return new Visit(caregiver.ShortName, PrototypeData.Date(date));
+        }
+        var latest = row.History.FirstOrDefault(x => x.Outcome == "Completed" && x.Date <= Today);
+        return latest is null ? null : new Visit(PrototypeData.PersonById(latest.CaregiverId).ShortName, PrototypeData.Date(latest.Date));
+    }
+
+    private static Person? GoingPerson(CareListRow row)
+    {
+        if (row.Assigned is { } assigned) return assigned;
+        return row.StandingCaregiverId is { } id ? PrototypeData.PersonById(id) : null;
+    }
+
+    // Every Connection with the Visitees inside the timeline window, oldest first.
+    private IEnumerable<Connection> Marks(CareListRow row)
+    {
+        var historyStart = Today.AddMonths(-18);
+        var recent = row.History.Where(x => x.Date >= from && x.Date <= Today);
+        var older = from < historyStart
+            ? PrototypeData.Connections.Where(x => x.Date >= from && x.Date < historyStart && x.VisiteeIds.Intersect(row.VisiteeIds).Any())
+            : Enumerable.Empty<Connection>();
+        return recent.Concat(older).OrderBy(x => x.Date);
+    }
+
+    // Mini timeline x: 1% at the window start, 98.5% at today.
+    private string Pct(DateOnly d) =>
+        (1 + (d.DayNumber - from.DayNumber) * 97.5 / Math.Max(1, Today.DayNumber - from.DayNumber)).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    // A state is a shape: filled circle Current, half circle Due soon, open ring Overdue, flag for a Need.
+    private RenderFragment StateMark(string mark) => @<svg class="state-mark" viewBox="0 0 20 20" aria-hidden="true">
+        @if (mark == "current")
+        {
+            <circle cx="10" cy="10" r="8" fill="currentColor" />
+        }
+        else if (mark == "due-soon")
+        {
+            <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" />
+        }
+        else if (mark == "need")
+        {
+            <path d="M4.5 2 V18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            <path d="M5.6 2.8 H16.8 L13.6 7.4 L16.8 12 H5.6 Z" fill="currentColor" />
+        }
+        else
+        {
+            <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" />
+        }
+    </svg>;
+
+    public void Dispose()
+    {
+        Session.Changed -= OnChanged;
+        Settings.Changed -= OnChanged;
+    }
+}

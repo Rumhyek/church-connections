@@ -1,0 +1,314 @@
+/* My visits variant A, "My list, ranked": one calm list of my Households, the other Caregivers' lists folded below.
+   Wide: each row is who-and-why | timeline | actions. Middling: the timeline drops under who. Phone: one column. */
+
+.mv-page {
+    gap: var(--space-5);
+}
+
+/* ---------- Header ---------- */
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+}
+
+.head h1 {
+    font-size: var(--font-size-h2);
+}
+
+.section-h {
+    font-size: var(--font-size-h3);
+}
+
+.note,
+.empty {
+    color: var(--color-muted);
+}
+
+/* ---------- My list: heading, summary and pace on one band, then the rows ---------- */
+
+.mine {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.mine-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.pace {
+    flex-basis: 100%;
+}
+
+.count {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The key: what the marks on every strip mean. */
+.key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.key-lead {
+    font-weight: var(--font-weight-bold);
+}
+
+.key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+/* ---------- Rows: one panel, lines between ---------- */
+
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(240px, 4fr) auto;
+    grid-template-areas: "who strip act";
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-3) var(--space-4);
+}
+
+.row + .row {
+    border-top: var(--border);
+}
+
+.who {
+    grid-area: who;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.who-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.name {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+    color: var(--color-ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.name:hover {
+    text-decoration: underline;
+}
+
+.facts {
+    font-size: var(--font-size-body);
+}
+
+.tags {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+}
+
+/* ---------- The one-bar timeline ---------- */
+
+.strip-wrap {
+    grid-area: strip;
+    min-width: 0;
+}
+
+.strip {
+    display: block;
+    overflow: visible;
+}
+
+.strip text {
+    font-family: var(--font-family);
+    font-size: var(--font-size-small);
+}
+
+.axis,
+.tick {
+    stroke: var(--color-line);
+    stroke-width: 2;
+}
+
+.month {
+    fill: var(--color-muted);
+}
+
+.today {
+    stroke: var(--color-ink);
+    stroke-width: 2;
+}
+
+.today-label {
+    fill: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+}
+
+.due {
+    stroke: var(--color-ink);
+    stroke-width: 2;
+    stroke-dasharray: 4 3;
+}
+
+/* ---------- Actions ---------- */
+
+.act {
+    grid-area: act;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    font-weight: var(--font-weight-bold);
+    color: var(--state-current);
+}
+
+/* ---------- Other Caregivers: one line each, opened on request ---------- */
+
+.others {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.cg-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.cg {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.cg-h {
+    font-size: var(--font-size-body);
+}
+
+.cg-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+    text-align: left;
+    cursor: pointer;
+}
+
+.cg-toggle:hover .cg-name {
+    text-decoration: underline;
+}
+
+.chev {
+    display: inline-flex;
+    color: var(--color-primary);
+    transition: transform 0.15s;
+}
+
+.cg-toggle[aria-expanded=true] .chev {
+    transform: rotate(90deg);
+}
+
+.cg-counts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+    font-weight: var(--font-weight-normal);
+}
+
+.cg-body {
+    padding-left: var(--space-5);
+}
+
+/* ---------- Middling widths: the timeline drops under who and why ---------- */
+
+@media (max-width: 1099px) {
+    .row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "who act"
+            "strip strip";
+    }
+}
+
+/* ---------- Phone: one column ---------- */
+
+@media (max-width: 699px) {
+    .row {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "who"
+            "strip"
+            "act";
+        padding: var(--space-3);
+    }
+
+    .act {
+        justify-content: stretch;
+    }
+
+    .act .btn {
+        flex: 1 1 auto;
+    }
+
+    .cg-counts {
+        margin-left: 0;
+    }
+
+    .cg-body {
+        padding-left: 0;
+    }
+}

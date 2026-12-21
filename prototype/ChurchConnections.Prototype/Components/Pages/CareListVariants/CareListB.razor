@@ -1,0 +1,296 @@
+@* Care list variant B, "By Caregiver": a board organised by who is going. The first column is the work not yet given
+   to anyone; then one column per Caregiver with what they hold this period. Phone: the columns stack as collapsible sections. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page">
+    <div class="top">
+        <div class="page-title">
+            <h1>Care list</h1>
+            <p>@Team.Name · @PrototypeData.Period · dealt out by Caregiver</p>
+        </div>
+        <button type="button" class="btn btn-quiet print-btn" onclick="window.print()"><Icon Name="print" /> Print a sheet per Caregiver</button>
+    </div>
+
+    <nav class="team-switch" aria-label="Team">
+        @foreach (var t in PrototypeData.Teams)
+        {
+            <a class="btn btn-quiet" href="/care-list?team=@t.Key" aria-current="@(t.Key == Team.Key ? "page" : null)">@t.Name</a>
+        }
+    </nav>
+
+    <section class="summary" aria-label="Summary">
+        <StateChip State="CareState.Overdue" Label="Needs" Count="@needCount" />
+        <StateChip State="CareState.Overdue" Count="@overdueCount" />
+        <StateChip State="CareState.DueSoon" Count="@dueSoonCount" />
+        <span class="summary-waiting"><strong>@waitingCount</strong> not yet assigned</span>
+        @if (uncoveredCount > 0)
+        {
+            <a class="uncovered" href="/people?filter=uncovered"><Icon Name="warning" Size="22" /> @uncoveredCount Persons are Uncovered</a>
+        }
+    </section>
+
+    <div class="board">
+        @foreach (var col in columns)
+        {
+            var cg = col.Caregiver;
+            var isOpen = open.Contains(col.Key);
+            var held = cg is null ? col.Cards.Count : Held(cg.Id);
+            var suggested = cg is null ? 0 : SuggestedFor(cg.Id);
+
+            @if (cg is null && col.Cards.Count == 0)
+            {
+                <section class="col col-clear" aria-label="Not yet assigned">
+                    <p class="clear-line"><Icon Name="check" /> <strong>Everything is assigned.</strong></p>
+                    <p class="small muted">Nothing is waiting for a Caregiver.</p>
+                </section>
+            }
+            else
+            {
+                <section class="col @(cg is null ? "col-todo" : "col-cg") @(isOpen ? "is-open" : "is-closed")" aria-labelledby="h-@col.Key">
+                    <button type="button" class="col-toggle" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="b-@col.Key" @onclick="() => Toggle(col.Key)">
+                        <span class="toggle-name">@(cg is null ? "Not yet assigned" : cg.FullName)</span>
+                        <span class="toggle-count">@(cg is null ? $"{held} waiting" : $"{held} this period")</span>
+                        <Icon Name="forward" />
+                    </button>
+
+                    <header class="col-head">
+                        @if (cg is null)
+                        {
+                            <h2 id="h-@col.Key">Not yet assigned</h2>
+                            <p class="col-sub"><strong class="num">@held</strong> waiting for a Caregiver</p>
+                            <p class="small col-hint">Most urgent first. Give each one to someone.</p>
+                        }
+                        else
+                        {
+                            <h2 id="h-@col.Key"><a href="/people/@cg.Id">@cg.FullName</a></h2>
+                            <p class="print-team small">@Team.Name · @PrototypeData.Period</p>
+                            <p class="col-sub">
+                                <strong class="num">@held</strong> this period
+                                @if (suggested > 0)
+                                {
+                                    <span class="muted"> · @suggested suggested</span>
+                                }
+                            </p>
+                            <div class="dots" aria-hidden="true">
+                                @for (var i = 0; i < held; i++)
+                                {
+                                    <span class="dot"></span>
+                                }
+                                @for (var i = 0; i < suggested; i++)
+                                {
+                                    <span class="dot dot-suggested"></span>
+                                }
+                            </div>
+                            @if (IsMost(cg.Id))
+                            {
+                                <span class="most"><Icon Name="warning" Size="20" /> Holding the most</span>
+                            }
+                        }
+                    </header>
+
+                    <div class="col-body" id="b-@col.Key">
+                        @if (cg is not null && col.Cards.Count == 0)
+                        {
+                            <div class="empty">
+                                <p><strong>Nothing this period.</strong></p>
+                                <p class="muted">Give @cg.FirstName something: choose @cg.FirstName under "Give to" on any card.</p>
+                            </div>
+                        }
+
+                        @foreach (var row in col.Cards)
+                        {
+                            <article class="bcard @(row.LoggedToday ? "is-done" : "")" @key="row.Id">
+                                <div class="bcard-top">
+                                    <StateChip State="row.State" Label="@row.StateWord" />
+                                    @if (row.IsStanding && row.AssignedId == row.StandingCaregiverId)
+                                    {
+                                        <span class="chip chip-line">Standing assignment</span>
+                                    }
+                                </div>
+
+                                <a class="who" href="@row.Href">@row.Who</a>
+
+                                <p class="late"><strong class="@StateChip.TextClass(row.State)">@row.LatenessText</strong></p>
+                                <p class="why">@Why(row)</p>
+
+                                @if (row.Circumstances.Count > 0)
+                                {
+                                    <ul class="tags">
+                                        @foreach (var c in row.Circumstances)
+                                        {
+                                            var sensitive = PrototypeData.CircumstanceTypes.Any(ct => ct.Name == c.Name && ct.Sensitive);
+                                            <li class="chip chip-line">
+                                                @if (sensitive)
+                                                {
+                                                    <span class="on-screen">@c.Name</span><span class="on-paper">Pastoral care</span>
+                                                }
+                                                else
+                                                {
+                                                    @c.Name
+                                                }
+                                                @if (row.IsHousehold)
+                                                {
+                                                    <span>&nbsp;(@PrototypeData.PersonById(c.PersonId).FirstName)</span>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+
+                                @if (row.IsStanding && row.AssignedId != row.StandingCaregiverId && row.StandingCaregiverId is { } standingId)
+                                {
+                                    <p class="small muted">Standing assignment: @PrototypeData.PersonById(standingId).FullName</p>
+                                }
+
+                                @if (row.LoggedToday)
+                                {
+                                    <p class="logged"><Icon Name="check" /> Logged today by @(row.LastCaregiver?.FullName)</p>
+                                }
+                                else
+                                {
+                                    @if (row.LastDate is { } lastDate && row.LastCaregiver is { } lastBy)
+                                    {
+                                        <p class="small muted">Last completed: @PrototypeData.Date(lastDate) by @lastBy.ShortName</p>
+                                    }
+                                    @if (cg is null && row.AssignedId is null && row.Suggested is { } suggestedTo)
+                                    {
+                                        <div class="suggest">
+                                            <button type="button" class="btn btn-secondary give-btn" @onclick="() => Session.AcceptSuggestion(row)">Give to @suggestedTo.FullName</button>
+                                            <p class="small reason">@row.SuggestionReason</p>
+                                        </div>
+                                    }
+                                }
+
+                                <div class="controls">
+                                    <div class="give">
+                                        <label class="small" for="give-@row.Id">Give to</label>
+                                        <select id="give-@row.Id" value="@(row.AssignedId?.ToString() ?? "0")" @onchange="e => Give(row, e)">
+                                            <option value="0">Not assigned</option>
+                                            @foreach (var id in Team.CaregiverIds)
+                                            {
+                                                <option value="@id">@($"{PrototypeData.PersonById(id).FullName} ({Held(id)})")</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    @if (!row.LoggedToday)
+                                    {
+                                        <button type="button" class="btn btn-primary log-btn" aria-label="Log a Connection with @row.Who" @onclick="() => Session.MarkLogged(row)"><Icon Name="check" /> Log</button>
+                                    }
+                                </div>
+                            </article>
+                        }
+
+                        @if (col.Quiet.Count > 0)
+                        {
+                            <details class="quiet">
+                                <summary>@col.Quiet.Count more, Current and not due yet</summary>
+                                <ul>
+                                    @foreach (var q in col.Quiet)
+                                    {
+                                        <li>
+                                            <StateChip State="q.State" />
+                                            <a href="@q.Href">@q.Who</a>
+                                            <span class="small muted">@q.LatenessText</span>
+                                        </li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </div>
+                </section>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private sealed record Column(string Key, Person? Caregiver, List<CareListRow> Cards, List<CareListRow> Quiet);
+
+    private IReadOnlyList<CareListRow> rows = [];
+    private List<Column> columns = [];
+    private readonly HashSet<string> open = ["u"];
+    private string? shownTeamKey;
+    private int needCount;
+    private int overdueCount;
+    private int dueSoonCount;
+    private int waitingCount;
+    private int uncoveredCount;
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet()
+    {
+        if (shownTeamKey != Team.Key)
+        {
+            open.Clear();
+            open.Add("u");
+            shownTeamKey = Team.Key;
+        }
+        Load();
+    }
+
+    private void Load()
+    {
+        rows = Session.Rows(Team);
+
+        var list = new List<Column>
+        {
+            new("u", null,
+                rows.Where(r => IsUnassigned(r) && OnBoard(r)).ToList(),
+                rows.Where(r => IsUnassigned(r) && !OnBoard(r)).ToList()),
+        };
+        foreach (var id in Team.CaregiverIds)
+        {
+            list.Add(new(id.ToString(), PrototypeData.PersonById(id),
+                rows.Where(r => r.AssignedId == id && OnBoard(r)).ToList(),
+                rows.Where(r => r.AssignedId == id && !OnBoard(r)).ToList()));
+        }
+        columns = list;
+
+        needCount = rows.Count(r => r.IsNeed);
+        overdueCount = rows.Count(r => !r.IsNeed && r.State == CareState.Overdue);
+        dueSoonCount = rows.Count(r => !r.IsNeed && r.State == CareState.DueSoon);
+        waitingCount = list[0].Cards.Count(r => !r.LoggedToday);
+        uncoveredCount = PrototypeData.Uncovered.Count();
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    // On the board: anything due (Need, Overdue, Due soon) and anything logged today. The rest is Current and waits below.
+    private static bool OnBoard(CareListRow r) => r.Rank < 3 || r.LoggedToday;
+
+    private bool IsUnassigned(CareListRow r) => r.AssignedId is null || !Team.CaregiverIds.Contains(r.AssignedId.Value);
+
+    private int Held(int caregiverId) => rows.Count(r => r.AssignedId == caregiverId && OnBoard(r));
+
+    private int SuggestedFor(int caregiverId) => rows.Count(r => r.AssignedId is null && r.SuggestedId == caregiverId && r.Rank < 3);
+
+    private bool IsMost(int caregiverId)
+    {
+        var max = Team.CaregiverIds.Select(Held).DefaultIfEmpty(0).Max();
+        var atMax = Team.CaregiverIds.Count(id => Held(id) == max);
+        return max > 0 && Held(caregiverId) == max && atMax < Team.CaregiverIds.Length;
+    }
+
+    private static string Why(CareListRow r) => r.Rule is { } rule ? $"{rule.ShortName}, {rule.IntervalText}" : $"Need: {r.NeedText}";
+
+    private void Give(CareListRow row, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id) && id > 0) Session.Assign(row, id);
+        else Session.Unassign(row);
+    }
+
+    private void Toggle(string key)
+    {
+        if (!open.Remove(key)) open.Add(key);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

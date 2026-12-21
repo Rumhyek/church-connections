@@ -1,0 +1,642 @@
+/* Care list variant C, "One at a time": one item in a card, the agenda beside it.
+   Large screen: the page fills the window under the app bar, so the item, its step buttons and the agenda are all in view;
+   the card's middle and the agenda scroll inside themselves only when they must.
+   Phone: the item fills the screen, the steps are fixed above the app's bottom bar, the agenda is an overlay.
+   Printing is the dedicated Care sheet page, so there is no print styling here. */
+
+/* ---------- The page fills the window ---------- */
+
+.c-page {
+    /* The app's top bar (one tall verb button plus padding) and the trail line under it. */
+    --c-above: calc(var(--target-min) + var(--space-4) + var(--space-3) * 3 + var(--font-size-body) * var(--line-height-body));
+    /* The shell's bottom padding, kept for the prototype switcher; the step buttons dodge the switcher instead. */
+    --c-below: calc(var(--target-min) + var(--space-6) * 2);
+
+    height: calc(100dvh - var(--c-above));
+    min-height: calc(var(--target-min) * 9);
+    margin-bottom: calc(-1 * var(--c-below));
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-4);
+}
+
+/* ---------- Header: one compact row ---------- */
+
+.head {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.head h1 {
+    font-size: var(--font-size-h3);
+}
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+/* ---------- Stage: the item and the agenda, both the full remaining height ---------- */
+
+.stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--space-5);
+}
+
+.main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    min-height: 0;
+}
+
+.queue-toggle,
+.queue-close {
+    display: none;
+}
+
+/* ---------- The item card: a body that scrolls only if it must, and a footer of step buttons ---------- */
+
+.item {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+.item-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+}
+
+.item-left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+/* Who and why: tight. */
+
+.who {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.who-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.name {
+    font-size: var(--font-size-h2);
+    overflow-wrap: anywhere;
+}
+
+.name a {
+    color: var(--color-ink);
+    text-decoration: none;
+}
+
+.name a:hover {
+    text-decoration: underline;
+}
+
+.position {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.tags {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* ---------- History strip ---------- */
+
+.history {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+}
+
+.history-head h3 {
+    font-size: var(--font-size-body);
+}
+
+.key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+}
+
+.key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.strip-wrap {
+    overflow-x: auto;
+    padding: 0 var(--space-3);
+}
+
+.strip {
+    display: block;
+    /* 480px: the width the Razor side judges label room at (Nominal). */
+    min-width: calc(var(--target-min) * 10);
+    overflow: visible;
+}
+
+.strip text {
+    font-family: var(--font-family);
+    font-size: var(--font-size-small);
+}
+
+.axis,
+.tick {
+    stroke: var(--color-line);
+    stroke-width: 2;
+}
+
+.month {
+    fill: var(--color-muted);
+}
+
+.today,
+.due {
+    stroke: var(--color-ink);
+    stroke-width: 2;
+}
+
+.due {
+    stroke-dasharray: 5 4;
+}
+
+.line-label {
+    fill: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- Who is going? ---------- */
+
+.going {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-ground);
+    border-radius: var(--radius-row);
+    min-width: 0;
+}
+
+.going-h {
+    font-size: var(--font-size-body);
+}
+
+.going-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+.send {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: var(--space-2) var(--space-4);
+    white-space: normal;
+    text-align: left;
+}
+
+.send-why {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+.or {
+    font-weight: var(--font-weight-bold);
+}
+
+.others {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.other {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: var(--space-1) var(--space-3);
+    text-align: left;
+}
+
+.other-load {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+.change-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.hint {
+    margin-top: var(--space-2);
+}
+
+/* ---------- Step buttons: the card's footer. Back, Skip and Logged at the left, Next at the right. ---------- */
+
+.steps {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border-top: var(--border);
+    background: var(--color-surface);
+}
+
+.steps-gap {
+    flex: 1;
+}
+
+.next {
+    min-width: calc(var(--target-min) * 3);
+}
+
+.steps .btn:disabled {
+    background: var(--color-ground);
+    color: var(--color-muted);
+    border: var(--border);
+    cursor: not-allowed;
+}
+
+/* ---------- Finish screen and the on-screen summary ---------- */
+
+.finish-view {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.finish,
+.sheet {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.finish-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.sheet-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.sheet-group h3 {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+}
+
+.sheet-rows {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.sheet-rows li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: var(--border);
+}
+
+.sheet-rows a {
+    color: var(--color-ink);
+}
+
+.logged {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- The agenda: pinned progress, then a list with its own scroll ---------- */
+
+.queue {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+.queue-top {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: var(--border);
+}
+
+.queue-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.queue-head h2 {
+    font-size: var(--font-size-h3);
+}
+
+.bar {
+    height: var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    border: var(--border);
+    overflow: hidden;
+}
+
+.bar span {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+}
+
+.queue-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.q-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--space-2) var(--space-3);
+}
+
+.q-group {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--space-2);
+    background: var(--color-surface);
+    border-bottom: var(--border);
+    font-size: var(--font-size-body);
+}
+
+.q-count {
+    color: var(--color-muted);
+    font-weight: var(--font-weight-normal);
+}
+
+.q-list {
+    list-style: none;
+    padding: var(--space-1) 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.q-line {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--space-3) auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-1) var(--space-2);
+    border: none;
+    border-radius: var(--radius-row);
+    background: transparent;
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.q-line:hover {
+    background: var(--color-ground);
+}
+
+.q-line:hover .q-name {
+    text-decoration: underline;
+}
+
+/* The current line: a primary tint, a ring all round, bold, and the arrow. Never color alone. */
+.q-line[aria-current] {
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+    box-shadow: inset 0 0 0 calc(var(--space-1) / 2) var(--color-primary);
+}
+
+.q-line[aria-current] .q-name {
+    font-weight: var(--font-weight-bold);
+}
+
+.q-now {
+    display: inline-flex;
+    align-items: center;
+    color: var(--color-primary);
+    /* Room for the sticky group heading when the line is scrolled into view. */
+    scroll-margin-top: var(--target-min);
+    scroll-margin-bottom: var(--space-3);
+}
+
+.q-state {
+    display: inline-flex;
+    align-items: center;
+}
+
+.q-need {
+    padding: 0 var(--space-2);
+}
+
+.q-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.q-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    white-space: nowrap;
+}
+
+/* ---------- In between: the item's body in one column ---------- */
+
+@media (max-width: 1099px) {
+    .stage {
+        grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+    }
+
+}
+
+/* ---------- Phone: the item fills the screen, steps fixed above the app's bottom bar ---------- */
+
+@media (max-width: 699px) {
+    .c-page {
+        height: auto;
+        min-height: 0;
+        margin-bottom: 0;
+        padding: var(--space-4) var(--space-4) calc(var(--target-min) * 2 + var(--space-6) + var(--space-5));
+    }
+
+    .head h1 {
+        width: 100%;
+    }
+
+    .summary {
+        margin-left: 0;
+    }
+
+    .stage {
+        display: block;
+    }
+
+    .queue-toggle {
+        display: inline-flex;
+        align-self: flex-start;
+    }
+
+    .item {
+        overflow: visible;
+    }
+
+    .item-body {
+        overflow: visible;
+        padding: var(--space-4);
+    }
+
+    .name {
+        font-size: var(--font-size-h3);
+    }
+
+    .position {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .send,
+    .other {
+        width: 100%;
+    }
+
+    .finish-view {
+        overflow: visible;
+    }
+
+    .queue {
+        display: none;
+    }
+
+    /* The agenda as a full-screen overlay. Top padding clears the prototype switcher; bottom clears the app's bottom bar. */
+    .queue.open {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        border: none;
+        border-radius: 0;
+        padding: calc(var(--target-min) + var(--space-2)) 0 calc(var(--target-min) + var(--space-6) + var(--space-5) + env(safe-area-inset-bottom));
+    }
+
+    .queue-close {
+        display: inline-flex;
+    }
+
+    /* The app's bottom bar is about 88px: one target, the largest gap and a small one. */
+    .steps {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(var(--target-min) + var(--space-6) + var(--space-5) + env(safe-area-inset-bottom));
+        z-index: 1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--space-1);
+        padding: var(--space-2);
+    }
+
+    .steps-gap {
+        display: none;
+    }
+
+    .steps .btn {
+        min-width: 0;
+        padding: var(--space-1) var(--space-2);
+        white-space: normal;
+        text-align: center;
+    }
+
+    .steps .btn ::deep .icon {
+        display: none;
+    }
+}

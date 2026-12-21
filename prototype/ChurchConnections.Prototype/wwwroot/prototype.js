@@ -1,4 +1,4 @@
-// PROTOTYPE: left and right arrow keys cycle the navigation variant.
+// PROTOTYPE: left and right arrow keys cycle the variants of the current page.
 window.prototypeSwitcher = {
     ref: null,
     bound: false,
@@ -21,5 +21,15 @@ window.prototypeSwitcher = {
         if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
         e.preventDefault();
         self.ref.invokeMethodAsync('Cycle', e.key === 'ArrowLeft' ? -1 : 1);
+    }
+};
+
+// PROTOTYPE: small helpers for pages.
+window.prototypeHelpers = {
+    scrollIntoView(el) {
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    },
+    print() {
+        window.print();
     }
 };

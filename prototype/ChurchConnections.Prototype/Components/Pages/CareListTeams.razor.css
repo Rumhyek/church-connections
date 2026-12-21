@@ -1,0 +1,104 @@
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.mine, .others {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-5);
+}
+
+.mine {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+}
+
+.others {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+
+.team {
+    gap: var(--space-4);
+}
+
+.team-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.team-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.team-name {
+    font-size: var(--font-size-h3);
+}
+
+.counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    padding-top: var(--space-3);
+    border-top: var(--border);
+}
+
+.facts div {
+    display: flex;
+    flex-direction: column;
+}
+
+.facts dt {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.facts dd {
+    margin: 0;
+}
+
+.facts dd span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.others-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.other {
+    gap: var(--space-3);
+    background: var(--color-ground);
+}
+
+.other-name {
+    font-size: var(--font-size-body);
+}
+
+.other .btn {
+    align-self: flex-start;
+}
+
+@media (max-width: 700px) {
+    .team-top .btn {
+        width: 100%;
+    }
+}

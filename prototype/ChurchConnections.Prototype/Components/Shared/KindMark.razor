@@ -1,0 +1,64 @@
+@* One Connection on a timeline: a round badge with a picture of its Kind (house Visit, phone Call, envelope Card,
+   speech bubble Message). Each Kind has its own color; a white edge keeps overlapping badges apart.
+   Completed is filled; attempted is hollow; declined is hollow with a slash. Drawn around (0,0) inside an SVG. *@
+<svg class="kind-mark" x="@X" y="@Y" overflow="visible" style="overflow: visible">
+    <g transform="scale(@Scale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))">
+        <circle r="12.5" fill="#fff" />
+        @if (Filled)
+        {
+            <circle r="11" fill="@Color" />
+        }
+        else
+        {
+            <circle r="10" fill="#fff" stroke="@Color" stroke-width="2" />
+        }
+        @switch (Kind)
+        {
+            case "Call":
+                <path fill="@Glyph" d="M-4.5 -6.5 h3 l1.5 3.5 l-2 1.5 a8 8 0 0 0 3.5 3.5 l1.5 -2 l3.5 1.5 v3 a1 1 0 0 1 -1 1 A11 11 0 0 1 -5.5 -5.5 a1 1 0 0 1 1 -1 Z" />
+                break;
+            case "Card":
+                <rect fill="@Glyph" x="-6.5" y="-4.5" width="13" height="9" rx="1" />
+                <path fill="none" stroke="@(Filled ? Color : "#fff")" stroke-width="1.5" stroke-linejoin="round" d="M-6 -4 L0 1 L6 -4" />
+                break;
+            case "Message":
+                <path fill="@Glyph" stroke="@Glyph" stroke-width="1" stroke-linejoin="round" d="M-6 -5.5 H6 V2 H-1 L-4.5 5.5 V2 H-6 Z" />
+                break;
+            default:
+                <path fill="@Glyph" stroke="@Glyph" stroke-width="1" stroke-linejoin="round" d="M0 -6.5 L6.5 -0.5 H4.5 V5.5 H1.5 V1.5 H-1.5 V5.5 H-4.5 V-0.5 H-6.5 Z" />
+                break;
+        }
+        @if (string.Equals(Outcome, "Declined", StringComparison.OrdinalIgnoreCase))
+        {
+            <line x1="-8" y1="8" x2="8" y2="-8" stroke="#fff" stroke-width="5" stroke-linecap="round" />
+            <line x1="-7.5" y1="7.5" x2="7.5" y2="-7.5" stroke="@Color" stroke-width="2.5" stroke-linecap="round" />
+        }
+    </g>
+</svg>
+
+@code {
+    /// <summary>Visit, Call, Card or Message.</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = "Visit";
+    /// <summary>Completed, Attempted or Declined.</summary>
+    [Parameter] public string Outcome { get; set; } = "Completed";
+    /// <summary>Where the badge's center sits in the parent SVG (a number or a percentage).</summary>
+    [Parameter] public string X { get; set; } = "0";
+    [Parameter] public string Y { get; set; } = "0";
+    /// <summary>1 is a 25px badge.</summary>
+    [Parameter] public double Scale { get; set; } = 1;
+    /// <summary>One ink for paper: the badge takes the text color instead of a color per Kind.</summary>
+    [Parameter] public bool Mono { get; set; }
+
+    private bool Filled => string.Equals(Outcome, "Completed", StringComparison.OrdinalIgnoreCase);
+    private string Color => Mono ? "currentColor" : ColorOf(Kind);
+    private string Glyph => Filled ? "#fff" : Color;
+
+    /// <summary>The color per Kind. Not the state colors: those mean Current, Due soon and Overdue.</summary>
+    public static string ColorOf(string kind) => kind switch
+    {
+        "Call" => "#1565a8",
+        "Card" => "#a3381f",
+        "Message" => "#56660f",
+        _ => "#3f2c7a",
+    };
+}

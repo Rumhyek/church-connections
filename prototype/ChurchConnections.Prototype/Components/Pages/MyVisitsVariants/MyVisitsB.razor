@@ -1,0 +1,595 @@
+@* My visits, variant B, "Pace for the year": where I stand against each Rule's Interval, drawn as one mark per
+   Household; then whom to see next, the rest, and the other Caregivers' marks in Team order (state only, never ranked).
+   No assigning: every Household already has its Caregiver. *@
+@using System.Globalization
+@implements IDisposable
+@inject CareListSession Session
+@inject PrototypeSettings Settings
+
+<div class="page b-page">
+    <header class="head">
+        <div class="title">
+            <h1>@Title</h1>
+            <p class="muted">@Team.Name · @PrototypeData.Period</p>
+        </div>
+        <div class="head-side">
+            @if (NeedCount > 0)
+            {
+                <span class="chip chip-highlight">Needs @NeedCount</span>
+            }
+            @if (IsMember && !IsMe)
+            {
+                <button type="button" class="btn btn-quiet" @onclick="() => ShowList(PrototypeData.CurrentUserId)"><Icon Name="back" /> Back to my visits</button>
+            }
+        </div>
+        @if (!IsMember)
+        {
+            <p class="small muted note">You are not a Caregiver on @Team.Name, so this is @Viewer.FullName's list.</p>
+        }
+    </header>
+
+    @* Where I stand: one block per Rule, each with its own Interval. *@
+    <section class="pace" aria-labelledby="pace-h">
+        <h2 id="pace-h" class="section-h">Where @(IsMe ? "you stand" : $"{Viewer.FirstName} stands")</h2>
+
+        @if (paceGroups.Count == 0)
+        {
+            <p class="muted">Nobody under a Rule on this list yet.</p>
+        }
+
+        @foreach (var g in paceGroups)
+        {
+            var bare = g.Rows.Count > 12;
+            <div class="pace-rule">
+                @if (paceGroups.Count > 1)
+                {
+                    <h3 class="rule-h" title="@g.Rule.Sentence">@g.Rule.ShortName</h3>
+                }
+                <p class="count">
+                    <strong class="count-num">@g.Seen of @g.Rows.Count</strong>
+                    <span>@Units(g.Rule, g.Rows.Count) seen in the last @Window(g.Rule.IntervalDays)</span>
+                </p>
+
+                <ul class="marks" aria-label="@($"{Units(g.Rule, 2)} under {g.Rule.ShortName}")">
+                    @foreach (var r in g.Rows)
+                    {
+                        var s = MarkState(r);
+                        <li class="mark" title="@($"{r.Who}: {StateChip.Word(s)}")">
+                            <span class="mark-shape @StateChip.TextClass(s)">
+                                <svg width="32" height="32" viewBox="0 0 20 20" aria-hidden="true">
+                                    <circle cx="10" cy="10" r="@ShapeR(s)" fill="@ShapeFill(s)" stroke="currentColor" stroke-width="@ShapeStroke(s)" />
+                                    @if (s == CareState.DueSoon)
+                                    {
+                                        <path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" />
+                                    }
+                                </svg>
+                            </span>
+                            <span class="@(bare ? "visually-hidden" : "mark-name small")">@ShortWho(r)</span>
+                            <span class="visually-hidden">: @StateChip.Word(s)</span>
+                        </li>
+                    }
+                </ul>
+
+                <p class="pace-line">@RateLine(g) @LastLine(g)</p>
+                <p class="verdict"><strong>@Verdict(g)</strong> @SoonLine(g)</p>
+            </div>
+        }
+
+        @if (paceGroups.Count > 0)
+        {
+            <p class="key small muted" aria-hidden="true">
+                <span class="key-item"><span class="text-current"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg></span>Current</span>
+                <span class="key-item"><span class="text-due-soon"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg></span>Due soon</span>
+                <span class="key-item"><span class="text-overdue"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg></span>Overdue: not seen within the Interval</span>
+            </p>
+        }
+    </section>
+
+    @* See next: the one or two that most need a Connection. Pinned so a card stays put after it is logged. *@
+    @if (next.Count > 0)
+    {
+        <section class="next" aria-labelledby="next-h">
+            <div class="section-head">
+                <h2 id="next-h" class="section-h">@(pinnedDue ? "See next" : "Nothing is due. Next to fall due")</h2>
+                <p class="key small muted">
+                    @foreach (var k in PrototypeData.Kinds)
+                    {
+                        <span class="key-item"><svg width="22" height="22" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@k" /></svg>@k</span>
+                    }
+                    <span class="key-item"><svg width="22" height="22" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Attempted" /></svg>Hollow: attempted</span>
+                </p>
+            </div>
+
+            @foreach (var row in next)
+            {
+                var strip = BuildStrip(row);
+                var nameId = $"next-{row.Id}";
+                <article class="next-card" aria-labelledby="@nameId">
+                    <div class="next-head">
+                        <h3 id="@nameId" class="next-name"><a href="@row.Href">@row.Who</a></h3>
+                        @if (row.IsNeed)
+                        {
+                            <span class="chip chip-highlight">Need</span>
+                        }
+                        else
+                        {
+                            <StateChip State="row.State" />
+                        }
+                        <strong class="when @(row.IsNeed ? "" : StateChip.TextClass(row.State))">@Cap(DueText(row))</strong>
+                    </div>
+
+                    <div class="facts">
+                        @if (row.IsNeed)
+                        {
+                            <p><strong>Need:</strong> @row.NeedText</p>
+                        }
+                        else if (paceGroups.Count > 1 && row.Rule is { } rule)
+                        {
+                            <p title="@rule.Sentence">@rule.ShortName</p>
+                        }
+                        <p>
+                            <span class="muted">@LastWord(row):&nbsp;</span>
+                            @if (row.LastDate is { } last)
+                            {
+                                <strong>@Ago(last)</strong><span>, @PrototypeData.Date(last)@By(row)</span>
+                            }
+                            else
+                            {
+                                <span>none on record</span>
+                            }
+                        </p>
+                        @if (row.Circumstances.Count > 0)
+                        {
+                            <ul class="tags" aria-label="Circumstances">
+                                @foreach (var c in row.Circumstances)
+                                {
+                                    <li class="chip chip-line">
+                                        @c.Name
+                                        @if (row.IsHousehold)
+                                        {
+                                            <span>&nbsp;(@PrototypeData.PersonById(c.PersonId).FirstName)</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+
+                    @* One bar: every Connection on the same line, oldest first so the newest sits on top. *@
+                    <div class="strip-wrap">
+                        <svg class="strip" width="100%" height="84" role="img" aria-label="@strip.Label">
+                            <line class="axis" x1="0" x2="100%" y1="62" y2="62" />
+                            @foreach (var t in strip.Ticks)
+                            {
+                                <g>
+                                    <line class="tick" x1="@P(t.Frac)" x2="@P(t.Frac)" y1="62" y2="68" />
+                                    @if (t.ShowLabel)
+                                    {
+                                        <g><text class="month" x="@P(t.Frac)" dx="4" y="80">@t.Label</text></g>
+                                    }
+                                </g>
+                            }
+                            @if (strip.DueFrac is { } dueFrac)
+                            {
+                                <g>
+                                    <line class="due" x1="@P(dueFrac)" x2="@P(dueFrac)" y1="18" y2="62" />
+                                    <text class="line-label" x="@P(dueFrac)" dx="@(strip.DueLabelLeft ? "-4" : "4")" y="14" text-anchor="@(strip.DueLabelLeft ? "end" : "start")">Due</text>
+                                </g>
+                            }
+                            <g>
+                                <line class="today" x1="@P(strip.TodayFrac)" x2="@P(strip.TodayFrac)" y1="18" y2="62" />
+                                <text class="line-label" x="@P(strip.TodayFrac)" dx="@(strip.TodayLabelLeft ? "-4" : "4")" y="14" text-anchor="@(strip.TodayLabelLeft ? "end" : "start")">Today</text>
+                            </g>
+                            @foreach (var m in strip.Marks)
+                            {
+                                <g>
+                                    <title>@m.Tip</title>
+                                    <KindMark Kind="@m.Kind" Outcome="@m.Outcome" X="@P(m.Frac)" Y="40" />
+                                </g>
+                            }
+                        </svg>
+                    </div>
+
+                    <div class="actions">
+                        @if (row.LoggedToday)
+                        {
+                            <p class="done"><Icon Name="check" /> <span>Logged today</span></p>
+                        }
+                        else
+                        {
+                            <a class="btn btn-primary" href="@LogHref(row)"><Icon Name="plus" /> Log a @KindWord(row)</a>
+                            <button type="button" class="btn btn-quiet" @onclick="() => Session.MarkLogged(row)"><Icon Name="check" /> @DoneToday(row)</button>
+                        }
+                    </div>
+                </article>
+            }
+
+            @if (CanShowMore)
+            {
+                <button type="button" class="btn btn-quiet more" @onclick="Repin">Who is next? <Icon Name="forward" /></button>
+            }
+        </section>
+    }
+
+    @if (rest.Count > 0)
+    {
+        <section class="rest" aria-labelledby="rest-h">
+            <h2 id="rest-h" class="section-h">The rest</h2>
+            <ul class="rest-list">
+                @foreach (var row in rest)
+                {
+                    <li class="rest-row">
+                        <a class="rest-name" href="@row.Href">@row.Who</a>
+                        <span class="rest-meta">
+                            @if (row.IsNeed)
+                            {
+                                <span class="chip chip-highlight">Need</span>
+                            }
+                            else
+                            {
+                                <StateChip State="MarkState(row)" />
+                            }
+                            <span class="small">@Cap(DueText(row))@(paceGroups.Count > 1 && row.Rule is not null ? $" · {row.Rule.ShortName}" : "")</span>
+                        </span>
+                        <a class="btn btn-quiet rest-log" href="@LogHref(row)"><Icon Name="plus" /> Log<span class="visually-hidden"> a Connection with @row.Who</span></a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @* The others: the same marks, in Team order. No counts on show, no order by how anyone is doing. *@
+    @if (OtherIds.Count > 0)
+    {
+        <section class="others" aria-labelledby="others-h">
+            <div class="section-head">
+                <h2 id="others-h" class="section-h">@OthersHeading</h2>
+                <p class="small muted">The same marks, in Team order.</p>
+            </div>
+            <ul class="others-list">
+                @foreach (var id in OtherIds)
+                {
+                    var cid = id;
+                    var person = PrototypeData.PersonById(cid);
+                    var theirs = MarkRows(cid);
+                    <li class="other-row">
+                        <span class="other-name">@person.FullName@(cid == PrototypeData.CurrentUserId ? " (you)" : "")</span>
+                        <span class="other-marks">
+                            @if (theirs.Count == 0)
+                            {
+                                <span class="small muted">None under a Rule</span>
+                            }
+                            @foreach (var r in theirs)
+                            {
+                                var s = MarkState(r);
+                                <span class="@StateChip.TextClass(s)" title="@($"{r.Who}: {StateChip.Word(s)}")">
+                                    <svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                                        <circle cx="10" cy="10" r="@ShapeR(s)" fill="@ShapeFill(s)" stroke="currentColor" stroke-width="@ShapeStroke(s)" />
+                                        @if (s == CareState.DueSoon)
+                                        {
+                                            <path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" />
+                                        }
+                                    </svg>
+                                </span>
+                            }
+                            <span class="visually-hidden">@Describe(theirs)</span>
+                        </span>
+                        <button type="button" class="btn btn-quiet other-open" @onclick="() => ShowList(cid)">
+                            Open <span class="visually-hidden">@(cid == PrototypeData.CurrentUserId ? "my" : $"{person.FirstName}'s")</span> list
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private sealed record PaceGroup(Rule Rule, List<CareListRow> Rows, int Seen, int DueSoon, List<CareListRow> Behind);
+
+    private string? teamKey;
+    private int viewerId;
+    private List<CareListRow> all = [];
+    private List<CareListRow> mine = [];
+    private List<PaceGroup> paceGroups = [];
+    private List<CareListRow> next = [];
+    private List<CareListRow> rest = [];
+    private List<int> pinned = [];
+    private string? pinnedKey;
+    private bool pinnedDue;
+
+    private bool IsMember => Team.CaregiverIds.Contains(PrototypeData.CurrentUserId);
+    // Not on the Team (Ruth viewing the Pastor Team): the Team's first Caregiver's list.
+    private int HomeId => IsMember || Team.CaregiverIds.Length == 0 ? PrototypeData.CurrentUserId : Team.CaregiverIds[0];
+    private bool IsMe => viewerId == PrototypeData.CurrentUserId;
+    private Person Viewer => PrototypeData.PersonById(viewerId);
+    private string Title => IsMe ? "My visits" : $"{Viewer.FullName}'s visits";
+    private string YouAre => IsMe ? "You are" : $"{Viewer.FirstName} is";
+    private string Your => IsMe ? "your" : $"{Viewer.FirstName}'s";
+    private int NeedCount => mine.Count(r => r.IsNeed);
+    private int WindowMonths => Math.Max(1, Settings.TimelineMonths);
+    private List<int> OtherIds => Team.CaregiverIds.Where(id => id != viewerId).ToList();
+    private string OthersHeading => Team.Key == "elders" ? "The other Elders" : $"Others on {Team.Name}";
+
+    // Every card in See next is logged, and more are still due: offer the next ones.
+    private bool CanShowMore => next.Count > 0 && next.All(r => r.LoggedToday)
+        && mine.Any(r => r.Rank < 3 && !r.LoggedToday && !pinned.Contains(r.Id));
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Settings.Changed += OnChanged;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (teamKey != Team.Key)
+        {
+            teamKey = Team.Key;
+            viewerId = HomeId;
+            pinnedKey = null;
+        }
+        Load();
+    }
+
+    private void OnChanged() => InvokeAsync(() =>
+    {
+        Load();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Session.Changed -= OnChanged;
+        Settings.Changed -= OnChanged;
+    }
+
+    private void ShowList(int caregiverId)
+    {
+        viewerId = caregiverId;
+        Load();
+    }
+
+    private void Repin()
+    {
+        pinnedKey = null;
+        Load();
+    }
+
+    private void Load()
+    {
+        all = Session.Rows(Team).ToList();
+        mine = all.Where(r => OwnerOf(r) == viewerId).ToList();
+
+        var key = $"{Team.Key}|{viewerId}|{Settings.StressRows}";
+        if (pinnedKey != key)
+        {
+            pinnedKey = key;
+            var due = mine.Where(r => r.Rank < 3 && !r.LoggedToday).Take(2).ToList();
+            pinnedDue = due.Count > 0;
+            if (!pinnedDue) due = mine.Where(r => r.Rule is not null && !r.LoggedToday).OrderBy(r => r.DaysToDue).Take(1).ToList();
+            pinned = due.Select(r => r.Id).ToList();
+        }
+
+        next = pinned.Select(id => mine.FirstOrDefault(r => r.Id == id)).OfType<CareListRow>().ToList();
+        rest = mine.Where(r => !pinned.Contains(r.Id)).ToList();
+
+        paceGroups = mine
+            .Where(r => r.Rule is not null && !r.IsNeed)
+            .GroupBy(r => r.Rule!.Id)
+            .OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                var rows = Marked(g);
+                return new PaceGroup(
+                    g.First().Rule!,
+                    rows,
+                    rows.Count(r => MarkState(r) != CareState.Overdue),
+                    rows.Count(r => MarkState(r) == CareState.DueSoon),
+                    rows.Where(r => MarkState(r) == CareState.Overdue).ToList());
+            })
+            .ToList();
+    }
+
+    // A Standing assignment decides whose a row is; a one-Caregiver Team (the Pastor) owns every row.
+    private int OwnerOf(CareListRow r) =>
+        r.StandingCaregiverId ?? r.AssignedId ?? (Team.CaregiverIds.Length == 1 ? Team.CaregiverIds[0] : 0);
+
+    private List<CareListRow> MarkRows(int caregiverId) =>
+        Marked(all.Where(r => OwnerOf(r) == caregiverId && r.Rule is not null && !r.IsNeed));
+
+    // Seen first, then due soon, then not seen: the marks fill up like a tally.
+    private static List<CareListRow> Marked(IEnumerable<CareListRow> rows) => rows
+        .OrderBy(r => (int)MarkState(r))
+        .ThenByDescending(r => r.DaysToDue)
+        .ToList();
+
+    // Never visited counts as not seen (CareListRow treats a missing last date as due today).
+    private static CareState MarkState(CareListRow r) =>
+        r.Rule is not null && r.LastDate is null ? CareState.Overdue : r.State;
+
+    // ---------- State shapes, as in StateChip: filled circle, half circle, open ring ----------
+    private static string ShapeR(CareState s) => s switch
+    {
+        CareState.Current => "8",
+        CareState.DueSoon => "7",
+        _ => "6.5",
+    };
+
+    private static string ShapeFill(CareState s) => s == CareState.Current ? "currentColor" : "none";
+
+    private static string ShapeStroke(CareState s) => s switch
+    {
+        CareState.Current => "0",
+        CareState.DueSoon => "2",
+        _ => "3",
+    };
+
+    // ---------- Words ----------
+    private static string Units(Rule rule, int n) => rule.Unit == "Household"
+        ? (n == 1 ? "Household" : "Households")
+        : (n == 1 ? "Person" : "Persons");
+
+    // "the last 12 months", "the last month".
+    private static string Window(int days) => days switch
+    {
+        7 => "week",
+        14 => "two weeks",
+        30 => "month",
+        _ => PrototypeData.Span(days),
+    };
+
+    private static string Every(int days) => days switch
+    {
+        <= 1 => "day",
+        7 => "week",
+        _ => PrototypeData.Span(days),
+    };
+
+    private static string KindOf(Rule? rule) => rule?.Kind.ToLowerInvariant() ?? "visit";
+
+    // "Seeing each of your 4 Households every year means about one visit every 3 months."
+    private string RateLine(PaceGroup g)
+    {
+        var n = g.Rows.Count;
+        if (n == 1) return $"One {Units(g.Rule, 1)} to see {g.Rule.IntervalText}.";
+        var every = (int)Math.Round(g.Rule.IntervalDays / (double)n);
+        return $"Seeing each of {Your} {n} {Units(g.Rule, n)} {g.Rule.IntervalText} means about one {KindOf(g.Rule)} every {Every(every)}.";
+    }
+
+    private string LastLine(PaceGroup g)
+    {
+        var dates = g.Rows.Where(r => r.LastDate is not null).Select(r => r.LastDate!.Value).ToList();
+        if (dates.Count == 0) return "";
+        var ago = PrototypeData.Today.DayNumber - dates.Max().DayNumber;
+        return $"{Cap(Your)} last was {(ago == 0 ? "today" : $"{PrototypeData.Span(ago)} ago")}.";
+    }
+
+    // "You are 1 behind: the Bramblecote household." or "You are on pace."
+    private string Verdict(PaceGroup g)
+    {
+        var n = g.Behind.Count;
+        if (n == 0) return $"{YouAre} on pace.";
+        if (n > 3) return $"{YouAre} {n} behind.";
+        return $"{YouAre} {n} behind: {string.Join(", ", g.Behind.Select(r => Lower(r.Who)))}.";
+    }
+
+    private static string SoonLine(PaceGroup g)
+    {
+        var more = g.Behind.Count > 0 ? " more" : "";
+        return g.DueSoon switch
+        {
+            0 => "",
+            1 => $"1{more} is due soon.",
+            var n => $"{n}{more} are due soon.",
+        };
+    }
+
+    private static string Describe(List<CareListRow> rows) =>
+        $"{rows.Count(r => MarkState(r) == CareState.Current)} current, {rows.Count(r => MarkState(r) == CareState.DueSoon)} due soon, {rows.Count(r => MarkState(r) == CareState.Overdue)} overdue";
+
+    // "Bramblecote" for a Household, the full name for a Person.
+    private static string ShortWho(CareListRow r) => r.IsHousehold ? r.Household.Name : r.Person.FullName;
+
+    private static string DueText(CareListRow r)
+    {
+        if (r.LoggedToday) return "logged today";
+        if (r.IsNeed || r.Rule is null) return r.LatenessText;
+        if (r.LastDate is null) return "no visit on record";
+        if (r.State == CareState.Overdue) return r.LatenessText;
+        return r.DaysToDue == 0 ? "due today" : $"due in {PrototypeData.Span(r.DaysToDue)} ({PrototypeData.Date(r.Due)})";
+    }
+
+    private static string LastWord(CareListRow r) => r.Rule?.Kind == "Visit" ? "Last visit" : "Last Connection";
+
+    private static string KindWord(CareListRow r) => r.Rule?.Kind == "Card or Call" ? "call or card" : KindOf(r.Rule);
+
+    private static string DoneToday(CareListRow r) => r.Rule?.Kind switch
+    {
+        "Card or Call" => "Reached today",
+        "Call" => "Called today",
+        "Card" => "Card sent today",
+        _ => "Visited today",
+    };
+
+    private string By(CareListRow r) =>
+        r.LastCaregiverId is { } id && id != viewerId ? $" by {PrototypeData.PersonById(id).FullName}" : "";
+
+    private static string Ago(DateOnly d)
+    {
+        var days = PrototypeData.Today.DayNumber - d.DayNumber;
+        return days == 0 ? "today" : $"{PrototypeData.Span(days)} ago";
+    }
+
+    private static string LogHref(CareListRow r) => $"/log?person={r.PersonId}";
+
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    private static string Lower(string s) => s.StartsWith("The ", StringComparison.Ordinal) ? "the " + s[4..] : s;
+
+    // ---------- History strip (as Care list C, without the band) ----------
+    // Positions are fractions of the width, drawn as percentages so text and marks keep their true size at any width.
+    // Overlap is judged at the strip's narrowest width (its CSS min-width); wider only adds room.
+    private const double Nominal = 480;     // px: the strip's min-width in the CSS
+    private const double LabelRoom = 52;    // px: room for "Today" or "Due" beside its line
+    private const double CharWidth = 9;     // px: rough width of one 16px character, for month labels
+
+    private sealed record StripTick(double Frac, string Label, bool ShowLabel);
+    private sealed record StripMark(double Frac, string Kind, string Outcome, string Tip);
+    private sealed record Strip(List<StripTick> Ticks, List<StripMark> Marks, double TodayFrac, bool TodayLabelLeft, double? DueFrac, bool DueLabelLeft, string Label);
+
+    private Strip BuildStrip(CareListRow row)
+    {
+        var today = PrototypeData.Today;
+        var months = WindowMonths;
+        var from = today.AddMonths(-months);
+        var past = today.DayNumber - from.DayNumber;
+        var hasDue = !row.IsNeed && row.Rule is not null && row.LastDate is not null;
+        var dueAhead = hasDue && row.DaysToDue > 0 ? row.DaysToDue : 0;
+
+        // Enough future to fit the label beside Today (or beside Due, when Due is still ahead).
+        var future = (int)Math.Ceiling((LabelRoom * past + dueAhead * Nominal) / (Nominal - LabelRoom));
+        var to = today.AddDays(Math.Max(future, dueAhead + 1));
+        double span = Math.Max(1, to.DayNumber - from.DayNumber);
+        double Frac(DateOnly d) => Math.Clamp((d.DayNumber - from.DayNumber) / span, 0, 1);
+
+        var ticks = new List<StripTick>();
+        var labelEnd = double.MinValue;
+        var month = new DateOnly(from.Year, from.Month, 1);
+        if (month <= from) month = month.AddMonths(1);
+        for (; month <= to; month = month.AddMonths(1))
+        {
+            var f = Frac(month);
+            var text = month.Month == 1
+                ? month.ToString("MMM yyyy", CultureInfo.InvariantCulture)
+                : month.ToString("MMM", CultureInfo.InvariantCulture);
+            var x = f * Nominal + 4;
+            var width = text.Length * CharWidth;
+            var show = x >= labelEnd + 8 && x + width <= Nominal;
+            if (show) labelEnd = x + width;
+            ticks.Add(new StripTick(f, text, show));
+        }
+
+        var connections = row.History.Where(c => c.Date >= from && c.Date <= to).OrderBy(c => c.Date).ToList();
+        var marks = connections
+            .Select(c => new StripMark(Frac(c.Date), c.Kind, c.Outcome,
+                $"{c.Kind} by {PrototypeData.PersonById(c.CaregiverId).FullName}, {PrototypeData.Date(c.Date)}, {c.Outcome.ToLowerInvariant()}"))
+            .ToList();
+
+        double? dueFrac = null;
+        var dueLabelLeft = true;
+        if (hasDue && row.Due >= from && row.Due <= to)
+        {
+            dueFrac = Frac(row.Due);
+            dueLabelLeft = dueAhead == 0 && dueFrac.Value * Nominal >= LabelRoom;
+        }
+
+        var completed = connections.Count(c => c.Outcome == "Completed");
+        var label = $"Timeline of the last {months} months: {connections.Count} Connections, {completed} completed.";
+        return new Strip(ticks, marks, Frac(today), dueAhead > 0, dueFrac, dueLabelLeft, label);
+    }
+
+    private static string P(double frac) => (frac * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

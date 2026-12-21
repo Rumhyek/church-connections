@@ -1,0 +1,534 @@
+@* Care list variant D, "Gaps you can see": the page is one chart. Every row is a lane on one shared time axis;
+   silence is empty space and a band that turns Due soon, then Overdue, past the Due line. *@
+@using System.Globalization
+@implements IDisposable
+@inject CareListSession Session
+@inject PrototypeSettings Settings
+
+<div class="page d">
+    <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+            <pattern id="d-pat-soon" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect class="pat-soon-bg" width="10" height="10" />
+                <line class="pat-soon-ln" x1="0" y1="0" x2="0" y2="10" />
+            </pattern>
+            <pattern id="d-pat-overdue" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect class="pat-overdue-bg" width="7" height="7" />
+                <line class="pat-overdue-ln" x1="0" y1="0" x2="0" y2="7" />
+                <line class="pat-overdue-ln" x1="0" y1="0" x2="7" y2="0" />
+            </pattern>
+            <pattern id="d-pat-need" width="8" height="8" patternUnits="userSpaceOnUse">
+                <rect class="pat-need-bg" width="8" height="8" />
+                <circle class="pat-need-dot" cx="4" cy="4" r="1.8" />
+            </pattern>
+        </defs>
+    </svg>
+
+    <header class="top">
+        <div class="page-title">
+            <h1>Care list</h1>
+            <p>@Team.Name · coordinated by @PrototypeData.PersonById(Team.CoordinatorId).FullName · @PrototypeData.Period</p>
+        </div>
+        <button type="button" class="btn btn-quiet no-print" onclick="window.print()"><Icon Name="print" /> Print</button>
+    </header>
+
+    <nav class="team-switch no-print" aria-label="Team">
+        @foreach (var t in PrototypeData.Teams)
+        {
+            <a class="btn btn-quiet" href="/care-list?team=@t.Key" aria-current="@(t.Key == Team.Key ? "page" : null)">@t.Name</a>
+        }
+    </nav>
+
+    <section class="summary" aria-labelledby="d-quiet-h">
+        <div class="counts">
+            <span class="chip chip-highlight">Needs @needs</span>
+            <StateChip State="CareState.Overdue" Count="@overdue" />
+            <StateChip State="CareState.DueSoon" Count="@dueSoon" />
+            <StateChip State="CareState.Current" Count="@current" />
+            @if (uncovered > 0)
+            {
+                <a class="uncovered no-print" href="/people?filter=uncovered"><Icon Name="warning" Size="22" /> @uncovered Persons are Uncovered</a>
+            }
+        </div>
+        <div class="quiet">
+            <h2 id="d-quiet-h" class="quiet-h">How quiet is this Team?</h2>
+            <svg class="quiet-bar" width="100%" height="32" role="img" aria-label="@QuietWords">
+                @foreach (var s in quietSegs)
+                {
+                    <rect class="@s.Cls" x="@s.X" y="0" width="@s.W" height="32" fill="@s.Fill" />
+                }
+            </svg>
+            <p class="small">@QuietWords</p>
+        </div>
+    </section>
+
+    <section class="legend" aria-label="How to read the chart">
+        <ul>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><circle class="shape completed" r="9" /></svg>Visit</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><rect class="shape completed" x="-8" y="-8" width="16" height="16" rx="3" /></svg>Call</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><path class="shape completed" d="M0 -10 L10 8 L-10 8 Z" /></svg>Card</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><circle class="shape attempted" r="9" /></svg>Hollow: attempted or declined</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><rect class="band band-calm" x="-20" y="-4" width="40" height="8" /></svg>Quiet, within the Interval</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><rect class="band band-soon" x="-20" y="-8" width="40" height="16" fill="url(#d-pat-soon)" /></svg>Due soon</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><rect class="band band-overdue" x="-20" y="-12" width="40" height="24" fill="url(#d-pat-overdue)" /></svg>Overdue: silence past the Due line</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><line class="due-line is-overdue" x1="0" y1="-14" x2="0" y2="14" /></svg>Due date</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><line class="today" x1="0" y1="-14" x2="0" y2="14" /></svg>Today</li>
+            <li><svg class="key" width="44" height="28" viewBox="-22 -14 44 28" aria-hidden="true"><line class="flag-pole" x1="-4" y1="-12" x2="-4" y2="12" /><path class="flag-cloth" d="M-4 -12 L12 -6 L-4 1 Z" /></svg>Need raised</li>
+        </ul>
+    </section>
+
+    <div class="controls no-print" role="group" aria-label="Order">
+        <button type="button" class="btn btn-quiet" aria-pressed="@(byCaregiver ? "false" : "true")" @onclick="SortByGap">Longest gap first</button>
+        <button type="button" class="btn btn-quiet" aria-pressed="@(byCaregiver ? "true" : "false")" @onclick="GroupByCaregiver">Group by Caregiver</button>
+        <span class="small muted">Rows you log stay in place until you sort again.</span>
+    </div>
+
+    <section class="chart" aria-label="Care list: one lane per row on a shared time axis">
+        <div class="row axis" aria-hidden="true">
+            <div class="label-cell"><span class="small muted">Who</span></div>
+            <div class="lane-cell">@Axis()</div>
+            <div class="act-cell"><span class="small muted">Who is going</span></div>
+        </div>
+
+        @foreach (var item in Items())
+        {
+            @if (item.Row is { } row)
+            {
+                <article class="row @(row.IsNeed ? "is-need" : "")" @key="row.Id">
+                    <div class="label-cell">
+                        <StateChip State="row.State" Label="@row.StateWord" />
+                        <a class="name" href="@row.Href">@row.Who</a>
+                        <p class="line">
+                            @if (row.IsNeed)
+                            {
+                                <strong>@row.LatenessText</strong><span class="muted"> · @row.NeedText</span>
+                            }
+                            else
+                            {
+                                <strong class="@StateChip.TextClass(row.State)">@row.LatenessText</strong><span class="muted"> · @row.RuleName</span>
+                            }
+                        </p>
+                    </div>
+
+                    <div class="lane-cell lane-wide">@Lane(row, From, To, false)</div>
+                    <div class="lane-cell lane-narrow">@Lane(row, PhoneFrom, PhoneTo, true)</div>
+
+                    <div class="act-cell">
+                        <div class="screen-act no-print">
+                            @if (row.IsStanding && row.StandingCaregiverId is { } sid)
+                            {
+                                <p class="going"><span class="small muted">Standing assignment</span><strong>@PrototypeData.PersonById(sid).FullName</strong></p>
+                            }
+                            @if (row.Assigned is { } going)
+                            {
+                                if (!(row.IsStanding && row.AssignedId == row.StandingCaregiverId))
+                                {
+                                    <p class="going"><span class="small muted">Going</span><strong>@going.FullName</strong></p>
+                                }
+                            }
+                            else if (row.Suggested is { } suggested)
+                            {
+                                <button type="button" class="btn btn-secondary send" @onclick="() => Session.AcceptSuggestion(row)">Send @suggested.FirstName</button>
+                                <span class="small muted">@row.SuggestionReason</span>
+                            }
+                            else
+                            {
+                                <p class="going muted">No one going yet</p>
+                            }
+                            <div class="act-row">
+                                <div class="pick">
+                                    <label class="small muted" for="d-cg-@row.Id">@PickLabel(row)</label>
+                                    <select id="d-cg-@row.Id" @key="SelectKey(row)" @onchange="e => Choose(row, e)">
+                                        <option value="">Choose…</option>
+                                        @foreach (var id in Team.CaregiverIds)
+                                        {
+                                            <option value="@id">@PrototypeData.PersonById(id).FullName</option>
+                                        }
+                                        @if (row.Assigned is not null)
+                                        {
+                                            <option value="none">No one (unassign)</option>
+                                        }
+                                    </select>
+                                </div>
+                                @if (row.LoggedToday)
+                                {
+                                    <span class="logged"><Icon Name="check" /> Logged today</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-primary log" aria-label="Log a completed Connection with @row.Who today" @onclick="() => Session.MarkLogged(row)">Log</button>
+                                }
+                            </div>
+                        </div>
+                        <p class="print-name">@PrintName(row)</p>
+                    </div>
+                </article>
+            }
+            else
+            {
+                <h2 class="group-h">@item.Title <span class="small muted">@item.Note</span></h2>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private sealed record DTick(double Pos, string X, string Month, string? Year, bool Minor);
+    private sealed record DBand(string X, string W, int Y, int H, string Cls, string? Fill, string Title);
+    private sealed record DMark(string X, string Kind, string Outcome, string? Initials, bool Fresh, string Title);
+    private sealed record DLane(List<DTick> Ticks, List<DBand> Bands, List<DMark> Marks, string TodayX, string? DueX, string DueCls, string DueAnchor, int DueDx, string? FlagX, string? FlagTitle, string? Since, string Summary);
+    private sealed record DItem(string? Title, string? Note, CareListRow? Row);
+    private sealed record DSeg(string X, string W, string Cls, string? Fill);
+
+    private IReadOnlyList<CareListRow> rows = [];
+    private Dictionary<int, int> order = new();
+    private List<DSeg> quietSegs = [];
+    private bool byCaregiver;
+    private int needs, overdue, dueSoon, current, uncovered;
+
+    private DateOnly From => PrototypeData.Today.AddMonths(-Settings.TimelineMonths);
+    private DateOnly To => PrototypeData.Today.AddMonths(2);
+    private static DateOnly PhoneFrom => PrototypeData.Today.AddMonths(-6);
+    private static DateOnly PhoneTo => PrototypeData.Today.AddMonths(1);
+
+    private string QuietWords => $"{needs} {(needs == 1 ? "Need" : "Needs")}, {overdue} Overdue, {dueSoon} Due soon, {current} Current";
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet()
+    {
+        Load();
+        ComputeOrder();
+    }
+
+    private void Load()
+    {
+        rows = Session.Rows(Team);
+        needs = rows.Count(r => r.IsNeed);
+        overdue = rows.Count(r => !r.IsNeed && r.State == CareState.Overdue);
+        dueSoon = rows.Count(r => !r.IsNeed && r.State == CareState.DueSoon);
+        current = rows.Count(r => !r.IsNeed && r.State == CareState.Current);
+        uncovered = PrototypeData.Uncovered.Count();
+
+        quietSegs = [];
+        var total = Math.Max(1, needs + overdue + dueSoon + current);
+        double x = 0;
+        foreach (var (n, cls, fill) in new (int, string, string?)[]
+        {
+            (needs, "seg seg-need", "url(#d-pat-need)"),
+            (overdue, "seg seg-overdue", "url(#d-pat-overdue)"),
+            (dueSoon, "seg seg-soon", "url(#d-pat-soon)"),
+            (current, "seg seg-current", null),
+        })
+        {
+            if (n == 0) continue;
+            var w = n * 100.0 / total;
+            quietSegs.Add(new DSeg(P(x), P(w), cls, fill));
+            x += w;
+        }
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ComputeOrder()
+    {
+        order = rows
+            .OrderByDescending(r => r.IsNeed)
+            .ThenByDescending(r => r.Lateness)
+            .ThenBy(r => r.Who)
+            .Select((r, i) => (r.Id, i))
+            .ToDictionary(p => p.Id, p => p.i);
+    }
+
+    private void SortByGap()
+    {
+        byCaregiver = false;
+        ComputeOrder();
+    }
+
+    private void GroupByCaregiver()
+    {
+        byCaregiver = true;
+        ComputeOrder();
+    }
+
+    private List<CareListRow> Ordered() =>
+        rows.OrderBy(r => order.TryGetValue(r.Id, out var i) ? i : int.MaxValue).ToList();
+
+    private List<DItem> Items()
+    {
+        var ordered = Ordered();
+        if (!byCaregiver) return ordered.Select(r => new DItem(null, null, r)).ToList();
+
+        var items = new List<DItem>();
+        var none = ordered.Where(r => r.AssignedId is null).ToList();
+        if (none.Count > 0)
+        {
+            items.Add(new DItem("No one going yet", Going(none.Count), null));
+            items.AddRange(none.Select(r => new DItem(null, null, r)));
+        }
+        var ids = Team.CaregiverIds
+            .Concat(ordered.Where(r => r.AssignedId is not null).Select(r => r.AssignedId!.Value))
+            .Distinct();
+        foreach (var id in ids)
+        {
+            var mine = ordered.Where(r => r.AssignedId == id).ToList();
+            if (mine.Count == 0) continue;
+            items.Add(new DItem(PrototypeData.PersonById(id).FullName, Going(mine.Count), null));
+            items.AddRange(mine.Select(r => new DItem(null, null, r)));
+        }
+        return items;
+    }
+
+    private static string Going(int n) => n == 1 ? "1 row" : $"{n} rows";
+
+    private static string SelectKey(CareListRow row) => $"{row.Id}-{row.AssignedId}";
+
+    private static string PickLabel(CareListRow row) =>
+        row.Assigned is not null ? "Change" : row.Suggested is not null ? "Or someone else" : "Who is going?";
+
+    private static string PrintName(CareListRow row) =>
+        row.Assigned is { } a ? a.FullName
+        : row.Suggested is { } s ? $"{s.FullName} (suggested)"
+        : "No one yet";
+
+    private void Choose(CareListRow row, ChangeEventArgs e)
+    {
+        var v = e.Value?.ToString();
+        if (v == "none") Session.Unassign(row);
+        else if (int.TryParse(v, out var id)) Session.Assign(row, id);
+    }
+
+    // Time axis: a date's position as a percentage of the window, clamped to the window.
+    private static double Pct(DateOnly d, DateOnly from, DateOnly to) =>
+        Math.Clamp((d.DayNumber - from.DayNumber) * 100.0 / Math.Max(1, to.DayNumber - from.DayNumber), 0, 100);
+
+    private static string P(double v) => v.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private static DateOnly Earlier(DateOnly a, DateOnly b) => a < b ? a : b;
+    private static DateOnly Later(DateOnly a, DateOnly b) => a > b ? a : b;
+
+    private static List<DTick> Ticks(DateOnly from, DateOnly to)
+    {
+        var months = new List<DateOnly>();
+        var m = new DateOnly(from.Year, from.Month, 1);
+        if (m < from) m = m.AddMonths(1);
+        for (; m <= to; m = m.AddMonths(1)) months.Add(m);
+        var crowded = months.Count > 14;
+        return months.Select((d, i) => new DTick(
+            Pct(d, from, to),
+            P(Pct(d, from, to)),
+            d.ToString("MMM", CultureInfo.InvariantCulture),
+            d.Month == 1 ? d.Year.ToString(CultureInfo.InvariantCulture) : null,
+            crowded && i % 2 == 1)).ToList();
+    }
+
+    private static void AddBand(List<DBand> bands, DateOnly a, DateOnly b, DateOnly from, DateOnly to, string cls, string? fill, string title)
+    {
+        var start = Later(a, from);
+        var end = Earlier(b, to);
+        if (end <= start) return;
+        var x = Pct(start, from, to);
+        var w = Pct(end, from, to) - x;
+        if (w <= 0) return;
+        var h = cls switch { "overdue" => 24, "soon" => 16, "need" => 20, _ => 8 };
+        bands.Add(new DBand(P(x), P(w), -h / 2, h, cls, fill, title));
+    }
+
+    private DLane BuildLane(CareListRow row, DateOnly from, DateOnly to, bool narrow)
+    {
+        var today = PrototypeData.Today;
+        var bands = new List<DBand>();
+        string? dueX = null;
+        var dueCls = "";
+        var dueAnchor = "start";
+        var dueDx = 6;
+        string? since = null;
+        var summary = $"{row.Who}: {row.StateWord}, {row.LatenessText}.";
+
+        if (!row.IsNeed && row.Rule is { } rule && row.LastDate is { } last)
+        {
+            var due = last.AddDays(rule.IntervalDays);
+            var soon = due.AddDays(-Math.Min(30, Math.Max(2, rule.IntervalDays / 4)));
+            AddBand(bands, last, Earlier(today, soon), from, to, "calm", null, $"Quiet since {PrototypeData.Date(last)}, within the Interval ({rule.IntervalText})");
+            AddBand(bands, Later(last, soon), Earlier(today, due), from, to, "soon", "url(#d-pat-soon)", $"Due soon: due {PrototypeData.Date(due)}");
+            AddBand(bands, Later(last, due), today, from, to, "overdue", "url(#d-pat-overdue)", $"Overdue since {PrototypeData.Date(due)}");
+            if (due >= from && due <= to)
+            {
+                var p = Pct(due, from, to);
+                dueX = P(p);
+                dueCls = row.State switch
+                {
+                    CareState.Overdue => "is-overdue",
+                    CareState.DueSoon => "is-soon",
+                    _ => "is-current",
+                };
+                if (p > 85)
+                {
+                    dueAnchor = "end";
+                    dueDx = -6;
+                }
+            }
+            if (last < from) since = $"last completed {PrototypeData.Date(last)}";
+            var by = row.LastCaregiver?.FullName ?? "someone";
+            summary += $" Last completed {PrototypeData.Date(last)} by {by}; due {PrototypeData.Date(due)}.";
+        }
+
+        if (row.IsNeed && row.NeedRaised is { } raised)
+        {
+            AddBand(bands, raised, today, from, to, "need", "url(#d-pat-need)", $"Need waiting since {PrototypeData.Date(raised)}");
+            summary += $" Need raised {PrototypeData.Date(raised)}: {row.NeedText}";
+        }
+
+        string? flagX = null;
+        string? flagTitle = null;
+        if (row.NeedRaised is { } nr && nr >= from && nr <= to)
+        {
+            flagX = P(Pct(nr, from, to));
+            flagTitle = $"Need raised {PrototypeData.Date(nr)}: {row.NeedText}";
+        }
+
+        var marks = new List<DMark>();
+        var gap = narrow ? 10.0 : 4.0;
+        var lastLabel = 1000.0;
+        foreach (var c in row.History.Where(c => c.Date >= from && c.Date <= to).OrderByDescending(c => c.Date))
+        {
+            var p = Pct(c.Date, from, to);
+            var who = PrototypeData.FindPerson(c.CaregiverId);
+            string? initials = null;
+            if (lastLabel - p >= gap)
+            {
+                initials = who?.Initials;
+                lastLabel = p;
+            }
+            var outcome = c.Outcome.ToLowerInvariant();
+            marks.Add(new DMark(P(p), c.Kind, outcome, initials, c.Date == today,
+                $"{PrototypeData.Date(c.Date)}: {c.Kind}, {outcome}, by {who?.FullName ?? "someone"}"));
+        }
+        marks.Reverse();
+
+        return new DLane(Ticks(from, to), bands, marks, P(Pct(today, from, to)), dueX, dueCls, dueAnchor, dueDx, flagX, flagTitle, since, summary);
+    }
+
+    private RenderFragment Lane(CareListRow row, DateOnly from, DateOnly to, bool narrow) => __builder =>
+    {
+        var m = BuildLane(row, from, to, narrow);
+        <svg class="lane" width="100%" height="100%" role="img" aria-label="@m.Summary">
+            @foreach (var t in m.Ticks)
+            {
+                <line class="grid" x1="@t.X" x2="@t.X" y1="0" y2="100%" />
+            }
+            @if (m.DueX is not null)
+            {
+                <line class="due-line @m.DueCls" x1="@m.DueX" x2="@m.DueX" y1="0" y2="100%" />
+            }
+            <line class="today" x1="@m.TodayX" x2="@m.TodayX" y1="0" y2="100%" />
+
+            @if (narrow)
+            {
+                <g>
+                    @foreach (var t in m.Ticks)
+                    {
+                        <g><text class="month" x="@t.X" dx="4" y="100%" dy="-6">@t.Month</text></g>
+                    }
+                    <text class="today-label" x="@m.TodayX" dx="-6" y="18" text-anchor="end">Today</text>
+                </g>
+            }
+
+            <svg class="mid" x="0" y="50%" width="100%" height="1" overflow="visible">
+                @foreach (var b in m.Bands)
+                {
+                    <rect class="band band-@b.Cls" x="@b.X" y="@b.Y" width="@b.W" height="@b.H" fill="@b.Fill"><title>@b.Title</title></rect>
+                }
+                @if (m.Since is not null)
+                {
+                    <g><text class="since" x="0" dx="6" y="-18">← @m.Since</text></g>
+                }
+                @if (m.DueX is not null)
+                {
+                    <g><text class="due-label @m.DueCls" x="@m.DueX" dx="@m.DueDx" y="-20" text-anchor="@m.DueAnchor">Due</text></g>
+                }
+                @if (m.FlagX is not null)
+                {
+                    <g class="flag">
+                        <title>@m.FlagTitle</title>
+                        <svg x="@m.FlagX" y="0" width="1" height="1" overflow="visible">
+                            <line class="flag-pole" x1="0" y1="-30" x2="0" y2="12" />
+                            <path class="flag-cloth" d="M0 -30 L18 -23 L0 -15 Z" />
+                        </svg>
+                    </g>
+                }
+                @foreach (var k in m.Marks)
+                {
+                    <g class="mark">
+                        <title>@k.Title</title>
+                        <svg x="@k.X" y="0" width="1" height="1" overflow="visible">
+                            @if (k.Fresh)
+                            {
+                                <circle class="fresh" r="17" />
+                            }
+                            @switch (k.Kind)
+                            {
+                                case "Call":
+                                    <rect class="shape @k.Outcome" x="-9" y="-9" width="18" height="18" rx="3" />
+                                    break;
+                                case "Card":
+                                    <path class="shape @k.Outcome" d="M0 -11 L11 9 L-11 9 Z" />
+                                    break;
+                                case "Message":
+                                    <path class="shape @k.Outcome" d="M0 -12 L12 0 L0 12 L-12 0 Z" />
+                                    break;
+                                default:
+                                    <circle class="shape @k.Outcome" r="10" />
+                                    break;
+                            }
+                            @if (k.Outcome == "declined")
+                            {
+                                <path class="cross" d="M-5 -5 L5 5 M5 -5 L-5 5" />
+                            }
+                            @if (k.Initials is not null)
+                            {
+                                <g><text class="initials" x="0" y="32" text-anchor="middle">@k.Initials</text></g>
+                            }
+                        </svg>
+                    </g>
+                }
+            </svg>
+        </svg>
+    };
+
+    private RenderFragment Axis() => __builder =>
+    {
+        var ticks = Ticks(From, To);
+        var todayX = P(Pct(PrototypeData.Today, From, To));
+        var firstYear = ticks.FirstOrDefault(t => t.Year is not null);
+        var showStartYear = firstYear is null || firstYear.Pos > 8;
+        <svg class="lane" width="100%" height="100%">
+            @foreach (var t in ticks)
+            {
+                <g>
+                    <line class="grid" x1="@t.X" x2="@t.X" y1="0" y2="100%" />
+                    <text class="month @(t.Minor ? "minor" : "")" x="@t.X" dx="4" y="46">@t.Month</text>
+                    @if (t.Year is not null)
+                    {
+                        <g><text class="year" x="@t.X" dx="4" y="20">@t.Year</text></g>
+                    }
+                </g>
+            }
+            @if (showStartYear)
+            {
+                <g><text class="year" x="0" dx="6" y="20">@From.Year</text></g>
+            }
+            <line class="today" x1="@todayX" x2="@todayX" y1="0" y2="100%" />
+            <text class="today-label" x="@todayX" dx="-6" y="20" text-anchor="end">Today</text>
+        </svg>
+    };
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

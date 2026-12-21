@@ -1,0 +1,136 @@
+@* Care list variant A, "One list": the original page. The list, with the Caregivers and Print panels beside it. *@
+@implements IDisposable
+@inject CareListSession Session
+
+<div class="page">
+    <div class="top">
+        <div class="page-title">
+            <h1>Care list</h1>
+            <p>@Team.Name · coordinated by @PrototypeData.PersonById(Team.CoordinatorId).FullName</p>
+        </div>
+        <div class="period">
+            <button type="button" class="btn btn-quiet" aria-label="Previous period"><Icon Name="back" /></button>
+            <span class="period-label">@PrototypeData.Period</span>
+            <button type="button" class="btn btn-quiet" aria-label="Next period"><Icon Name="forward" /></button>
+        </div>
+    </div>
+
+    <div class="team-switch" role="group" aria-label="Team">
+        @foreach (var t in PrototypeData.Teams)
+        {
+            <a class="btn btn-quiet" href="/care-list?team=@t.Key" aria-current="@(t.Key == Team.Key ? "page" : null)">@t.Name</a>
+        }
+    </div>
+
+    <section class="summary" aria-label="Summary">
+        <span class="chip chip-highlight big">Needs @rows.Count(r => r.IsNeed)</span>
+        <StateChip State="CareState.Overdue" Count="@Count(CareState.Overdue)" />
+        <StateChip State="CareState.DueSoon" Count="@Count(CareState.DueSoon)" />
+        <StateChip State="CareState.Current" Count="@Count(CareState.Current)" />
+        @if (uncovered.Count > 0)
+        {
+            <a class="uncovered" href="/people?filter=uncovered">
+                <Icon Name="warning" Size="22" /> @uncovered.Count Persons are Uncovered
+            </a>
+        }
+    </section>
+
+    <div class="layout">
+        <section class="list" aria-labelledby="list-h">
+            <div class="list-head">
+                <h2 id="list-h">Who needs a Connection</h2>
+                <span class="small muted">@rows.Count rows · Needs first, then Overdue by Lateness, then Due soon</span>
+            </div>
+
+            @if (Team.Key == "elders")
+            {
+                @foreach (var group in rows.GroupBy(r => r.StandingCaregiverId ?? r.AssignedId ?? 0).OrderBy(g => PrototypeData.PersonById(g.Key).LastName))
+                {
+                    var elder = PrototypeData.PersonById(group.Key);
+                    <h3 class="group-h">@elder.FullName's Standing assignments <span class="small muted">@group.Count() Households</span></h3>
+                    <div class="rows">
+                        @foreach (var row in group)
+                        {
+                            <CareListRowItem Row="row" />
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="rows">
+                    @foreach (var row in rows)
+                    {
+                        <CareListRowItem Row="row" />
+                    }
+                </div>
+            }
+        </section>
+
+        <aside class="side">
+            <section class="card" aria-labelledby="cg-h">
+                <h2 id="cg-h">Caregivers</h2>
+                <p class="small muted">Assignments this period, to balance the load.</p>
+                <ul class="load">
+                    @foreach (var load in loads)
+                    {
+                        var n = load.Total;
+                        <li>
+                            <div class="load-head">
+                                <a href="/people/@load.Caregiver.Id">@load.Caregiver.FullName</a>
+                                <span class="num">@n</span>
+                            </div>
+                            <div class="bar" aria-hidden="true"><span style="width: @(maxLoad == 0 ? 0 : n * 100 / maxLoad)%"></span></div>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section class="card no-print" aria-labelledby="print-h">
+                <h2 id="print-h">Print</h2>
+                <button type="button" class="btn btn-primary" onclick="window.print()"><Icon Name="print" /> Care sheet for the whole Team</button>
+                <label class="small muted" for="sheet-for">Or one Care sheet per Caregiver</label>
+                <div class="per">
+                    <select id="sheet-for">
+                        @foreach (var id in Team.CaregiverIds)
+                        {
+                            <option>@PrototypeData.PersonById(id).FullName</option>
+                        }
+                    </select>
+                    <button type="button" class="btn btn-quiet" onclick="window.print()"><Icon Name="print" /> Print</button>
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private IReadOnlyList<CareListRow> rows = [];
+    private IReadOnlyList<CaregiverLoad> loads = [];
+    private List<Person> uncovered = [];
+    private int maxLoad;
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    protected override void OnParametersSet() => Load();
+
+    private void Load()
+    {
+        rows = Session.Rows(Team);
+        loads = Session.Caregivers(Team);
+        uncovered = PrototypeData.Uncovered.ToList();
+        maxLoad = loads.Select(l => l.Total).DefaultIfEmpty(0).Max();
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private int Count(CareState s) => rows.Count(r => !r.IsNeed && r.State == s);
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

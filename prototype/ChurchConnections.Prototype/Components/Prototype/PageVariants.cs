@@ -1,0 +1,84 @@
+using ChurchConnections.Prototype.Components.Pages.CareListVariants;
+using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
+using ChurchConnections.Prototype.Data;
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace ChurchConnections.Prototype.Components.Prototype;
+
+public record PageVariant(string Key, string Name, Type Component);
+
+// Which pages have variants. A page's default is named in defaults, else its first variant.
+public static class PageVariants
+{
+    private static readonly Dictionary<string, string> defaults = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/care-list"] = "C",
+    };
+
+    // The slot for a Care list of a Team where every Rule is "same Caregiver" (Elders, Pastor): the "My visits" screen.
+    public const string MyVisitsSlot = "/care-list#my-visits";
+
+    private static readonly Dictionary<string, IReadOnlyList<PageVariant>> byPath = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["/care-list"] =
+        [
+            new("A", "One list", typeof(CareListA)),
+            new("B", "By Caregiver", typeof(CareListB)),
+            new("C", "One at a time", typeof(CareListC)),
+            new("D", "Gaps you can see", typeof(CareListD)),
+        ],
+        [MyVisitsSlot] =
+        [
+            new("A", "My list, ranked", typeof(MyVisitsA)),
+            new("B", "Pace for the year", typeof(MyVisitsB)),
+            new("C", "By month due", typeof(MyVisitsC)),
+        ],
+    };
+
+    // Accepts a path ("/care-list") or a full URI.
+    public static IReadOnlyList<PageVariant> For(string path) =>
+        byPath.TryGetValue(Slot(path), out var list) ? list : [];
+
+    // The variant slot for a URI: its path, except that a Care list for a "same Caregiver" Team is its own slot.
+    public static string Slot(string pathOrUri)
+    {
+        if (pathOrUri.Contains('#')) return pathOrUri;
+        var path = PathOf(pathOrUri);
+        if (!string.Equals(path, "/care-list", StringComparison.OrdinalIgnoreCase)) return path;
+        var query = Uri.TryCreate(pathOrUri, UriKind.Absolute, out var u) ? u.Query : (pathOrUri.Contains('?') ? pathOrUri[pathOrUri.IndexOf('?')..] : "");
+        if (!QueryHelpers.ParseQuery(query).TryGetValue("team", out var key) || string.IsNullOrWhiteSpace(key.ToString())) return path;
+        var team = PrototypeData.Teams.FirstOrDefault(t => t.Key == key.ToString());
+        return team is not null && PrototypeData.IsStandingTeam(team) ? MyVisitsSlot : path;
+    }
+
+    public static PageVariant? Default(string path)
+    {
+        var variants = For(path);
+        if (variants.Count == 0) return null;
+        return defaults.TryGetValue(Slot(path), out var key) ? variants.FirstOrDefault(v => v.Key == key) ?? variants[0] : variants[0];
+    }
+
+    // Whether this URI shows a page with variants. /care-list without ?team= is the Team chooser, which has none.
+    public static bool Applies(string uri)
+    {
+        if (For(uri).Count == 0) return false;
+        if (!string.Equals(PathOf(uri), "/care-list", StringComparison.OrdinalIgnoreCase)) return true;
+        var query = Uri.TryCreate(uri, UriKind.Absolute, out var u) ? u.Query : (uri.Contains('?') ? uri[uri.IndexOf('?')..] : "");
+        return QueryHelpers.ParseQuery(query).TryGetValue("team", out var team) && !string.IsNullOrWhiteSpace(team.ToString());
+    }
+
+    public static string PathOf(string pathOrUri)
+    {
+        var path = Uri.TryCreate(pathOrUri, UriKind.Absolute, out var uri) ? uri.AbsolutePath : pathOrUri.Split('?', '#')[0];
+        path = path.TrimEnd('/');
+        return path.Length == 0 ? "/" : path;
+    }
+
+    // The variant named by ?variant= in the URI, if the route has one by that key (case-insensitive).
+    public static PageVariant? InQuery(string uri)
+    {
+        var query = new Uri(uri).Query;
+        if (!QueryHelpers.ParseQuery(query).TryGetValue("variant", out var v)) return null;
+        return For(uri).FirstOrDefault(p => string.Equals(p.Key, v.ToString().Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+}

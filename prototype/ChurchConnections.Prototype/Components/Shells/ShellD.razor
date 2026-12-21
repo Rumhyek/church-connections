@@ -275,6 +275,14 @@
             var person = int.TryParse(last, out var id) ? PrototypeData.FindPerson(id) : null;
             steps.Add((person?.FullName ?? "Person", null));
         }
+        else if (key == "care-list"
+            && System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["team"] is { Length: > 0 } teamKey
+            && PrototypeData.Teams.FirstOrDefault(t => t.Key == teamKey) is { } team)
+        {
+            // Inside one Team's Care list, "Care list" is the way back to all my Teams.
+            steps.Add((item.Label, "/care-list"));
+            steps.Add((team.Name, null));
+        }
         else
         {
             steps.Add((item.Label, null));

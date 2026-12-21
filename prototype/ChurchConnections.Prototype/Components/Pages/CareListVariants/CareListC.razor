@@ -1,0 +1,788 @@
+@* Care list variant C, "One at a time": the meeting works an agenda. One Person or Household fills the card,
+   the Team decides who is going, and steps to the next. The agenda sits beside it with its own scroll; a finish
+   screen sums it up. Printing is the dedicated Care sheet (/care-sheet), not this page. *@
+@using System.Globalization
+@implements IDisposable
+@inject CareListSession Session
+@inject PrototypeSettings Settings
+@inject IJSRuntime JS
+
+<div class="page c-page">
+    <header class="head">
+        <h1>Care list</h1>
+        <p class="muted">@Team.Name · @PrototypeData.Period</p>
+
+        <div class="summary" aria-label="Summary">
+            <span class="chip chip-highlight">Needs @(queue.Count(x => x.IsNeed))</span>
+            <StateChip State="CareState.Overdue" Count="@(queue.Count(x => !x.IsNeed && x.State == CareState.Overdue))" />
+            <StateChip State="CareState.DueSoon" Count="@(queue.Count(x => !x.IsNeed && x.State == CareState.DueSoon))" />
+            <a class="btn btn-quiet" href="@SheetHref"><Icon Name="print" /> Print Care sheet</a>
+        </div>
+    </header>
+
+    <div class="stage">
+        <div class="main">
+            @if (queue.Count > 0)
+            {
+                <button type="button" class="btn btn-quiet queue-toggle" aria-expanded="@(queueOpen ? "true" : "false")" @onclick="() => queueOpen = true">
+                    <Icon Name="list" /> @DecidedCount of @queue.Count @DoneWord
+                </button>
+            }
+
+            @if (Current is { } row)
+            {
+                var standing = row.IsStanding && row.AssignedId == row.StandingCaregiverId;
+                var strip = BuildStrip(row);
+                <section class="item" aria-labelledby="item-name">
+                    <div class="item-body">
+                        <div class="item-left">
+                            @* Who and why: one tight block. *@
+                            <div class="who">
+                                <div class="who-line">
+                                    @if (row.IsNeed)
+                                    {
+                                        <span class="chip chip-highlight">Need</span>
+                                    }
+                                    else
+                                    {
+                                        <StateChip State="row.State" />
+                                    }
+                                    <h2 id="item-name" class="name"><a href="@row.Href">@row.Who</a></h2>
+                                    <span class="position small muted">@PositionText(row)</span>
+                                </div>
+
+                                <p class="why">
+                                    <strong class="@(row.IsNeed ? "" : StateChip.TextClass(row.State))">@Cap(row.LatenessText)</strong>
+                                    <span aria-hidden="true"> · </span>
+                                    @if (row.IsNeed)
+                                    {
+                                        <span><strong>Need:</strong> @row.NeedText</span>
+                                    }
+                                    else
+                                    {
+                                        <span title="@row.Rule?.Sentence">@row.RuleName</span>
+                                    }
+                                </p>
+
+                                @if (row.Circumstances.Count > 0)
+                                {
+                                    <ul class="tags" aria-label="Circumstances">
+                                        @foreach (var c in row.Circumstances)
+                                        {
+                                            <li class="chip chip-line">
+                                                @c.Name
+                                                @if (row.IsHousehold)
+                                                {
+                                                    <span>&nbsp;(@PrototypeData.PersonById(c.PersonId).FirstName)</span>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+
+                            @* History: the strip and its caption. *@
+                            <section class="history" aria-labelledby="history-h">
+                                <div class="history-head">
+                                    <h3 id="history-h">The last @WindowMonths months</h3>
+                                    <p class="key small muted">
+                                        @foreach (var k in PrototypeData.Kinds)
+                                        {
+                                            <span class="key-item"><svg width="22" height="22" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="@k" /></svg>@k</span>
+                                        }
+                                        <span class="key-item"><svg width="22" height="22" viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Kind="Visit" Outcome="Attempted" /></svg>Hollow: attempted</span>
+                                    </p>
+                                </div>
+
+                                <div class="strip-wrap">
+                                    <svg class="strip" width="100%" height="84" role="img" aria-label="@strip.Label">
+                                        <line class="axis" x1="0" x2="100%" y1="62" y2="62" />
+                                        @foreach (var t in strip.Ticks)
+                                        {
+                                            <g>
+                                                <line class="tick" x1="@P(t.Frac)" x2="@P(t.Frac)" y1="62" y2="68" />
+                                                @if (t.ShowLabel)
+                                                {
+                                                    <g><text class="month" x="@P(t.Frac)" dx="4" y="80">@t.Label</text></g>
+                                                }
+                                            </g>
+                                        }
+
+                                        @if (strip.DueFrac is { } dueFrac)
+                                        {
+                                            <g>
+                                                <line class="due" x1="@P(dueFrac)" x2="@P(dueFrac)" y1="18" y2="62" />
+                                                <text class="line-label" x="@P(dueFrac)" dx="@(strip.DueLabelLeft ? "-4" : "4")" y="14" text-anchor="@(strip.DueLabelLeft ? "end" : "start")">Due</text>
+                                            </g>
+                                        }
+                                        <g>
+                                            <line class="today" x1="@P(strip.TodayFrac)" x2="@P(strip.TodayFrac)" y1="18" y2="62" />
+                                            <text class="line-label" x="@P(strip.TodayFrac)" dx="@(strip.TodayLabelLeft ? "-4" : "4")" y="14" text-anchor="@(strip.TodayLabelLeft ? "end" : "start")">Today</text>
+                                        </g>
+
+                                        @* One bar: every Connection on the same line, oldest first so the newest sits on top. *@
+                                        @foreach (var m in strip.Marks)
+                                        {
+                                            <g class="mark">
+                                                <title>@m.Tip</title>
+                                                <KindMark Kind="@m.Kind" Outcome="@m.Outcome" X="@P(m.Frac)" Y="40" />
+                                            </g>
+                                        }
+                                    </svg>
+                                </div>
+
+                                <p class="caption small"><strong>@strip.Lead</strong> <span class="muted">@strip.Rest</span></p>
+                            </section>
+                        </div>
+
+                        @* Who is going: the decision. *@
+                        <section class="going" aria-labelledby="going-h">
+                            <h3 id="going-h" class="going-h">@(standing ? "Standing assignment" : "Who is going?")</h3>
+
+                            @if (row.LoggedToday)
+                            {
+                                <p class="going-now"><Icon Name="check" Size="20" /> <span>Logged today by <strong>@(row.LastCaregiver?.FullName ?? "someone")</strong></span></p>
+                            }
+                            else if (row.Assigned is { } going && !changing)
+                            {
+                                <div class="going-now">
+                                    <span><span class="muted">Going:</span> <strong>@going.FullName</strong></span>
+                                    <button type="button" class="btn btn-quiet" @onclick="() => changing = true">Change</button>
+                                </div>
+                                @if (standing)
+                                {
+                                    <p class="small muted">Nothing to decide unless something has changed: press Next.</p>
+                                }
+                                else if (row.IsStanding && row.StandingCaregiverId is { } sid)
+                                {
+                                    <p class="small muted">Standing assignment: @PrototypeData.PersonById(sid).FullName</p>
+                                }
+                            }
+                            else
+                            {
+                                var exclude = row.AssignedId is null ? row.SuggestedId : null;
+                                @if (row.AssignedId is null && row.Suggested is { } suggested)
+                                {
+                                    <button type="button" class="btn btn-secondary send" @onclick="AcceptSuggestion">
+                                        <span>Send @suggested.FullName</span>
+                                        @if (!string.IsNullOrEmpty(row.SuggestionReason))
+                                        {
+                                            <span class="send-why">@row.SuggestionReason</span>
+                                        }
+                                    </button>
+                                    <p class="or">Or someone else:</p>
+                                }
+                                else if (row.AssignedId is null)
+                                {
+                                    <p class="or">No one is going yet. Choose a Caregiver:</p>
+                                }
+                                else
+                                {
+                                    <p class="or">Who goes instead?</p>
+                                }
+
+                                <div class="others">
+                                    @foreach (var load in loads.Where(l => l.Caregiver.Id != exclude))
+                                    {
+                                        var id = load.Caregiver.Id;
+                                        <button type="button" class="btn btn-quiet other" aria-pressed="@(id == row.AssignedId ? "true" : "false")" @onclick="() => Send(id)">
+                                            <span>@load.Caregiver.FullName</span>
+                                            <span class="other-load">@(load.Assigned == 0 ? "none yet" : $"{load.Assigned} already")</span>
+                                        </button>
+                                    }
+                                </div>
+
+                                @if (changing)
+                                {
+                                    <div class="change-actions">
+                                        <button type="button" class="btn btn-quiet" @onclick="() => changing = false">Cancel</button>
+                                        <button type="button" class="btn btn-quiet" @onclick="Unassign">No one yet</button>
+                                    </div>
+                                }
+                            }
+
+                        </section>
+                    </div>
+
+                    @* The step buttons: the card's footer, always in view. *@
+                    <nav class="steps" aria-label="Step through the Care list">
+                        <button type="button" class="btn btn-quiet" disabled="@(current <= 0)" @onclick="Back"><Icon Name="back" /> Back</button>
+                        <button type="button" class="btn btn-quiet" @onclick="Skip">Skip for now</button>
+                        <button type="button" class="btn btn-quiet" disabled="@row.LoggedToday" @onclick="Logged"><Icon Name="check" /> Logged</button>
+                        <span class="steps-gap" aria-hidden="true"></span>
+                        <button type="button" class="btn btn-primary next" disabled="@(!CanGoOn(row))" title="@(CanGoOn(row) ? null : "Choose who is going, skip it, or mark it Logged first")" @onclick="Next">@(IsLastPending(row) ? "Finish" : "Next") <Icon Name="forward" /></button>
+                    </nav>
+                </section>
+            }
+            else if (queue.Count == 0)
+            {
+                <section class="finish">
+                    <h2>Nobody on this Care list needs a Connection right now.</h2>
+                </section>
+            }
+            else
+            {
+                <div class="finish-view">
+                    <section class="finish" aria-labelledby="finish-h">
+                        <h2 id="finish-h">All @queue.Count talked about</h2>
+                        <p>@FinishLine()</p>
+                        <div class="finish-actions">
+                            <a class="btn btn-primary" href="@SheetHref"><Icon Name="print" /> Print Care sheet</a>
+                            <button type="button" class="btn btn-quiet" @onclick="() => current = 0"><Icon Name="back" /> Start again from the top</button>
+                        </div>
+                    </section>
+
+                    <section class="sheet" aria-labelledby="sheet-h">
+                        <h2 id="sheet-h">Who is going to whom</h2>
+
+                        @foreach (var g in ByCaregiver())
+                        {
+                            <div class="sheet-group">
+                                <h3>@PrototypeData.PersonById(g.Key).FullName <span class="small muted">@g.Count()</span></h3>
+                                <ul class="sheet-rows">
+                                    @foreach (var r in g)
+                                    {
+                                        <li>
+                                            @if (r.IsNeed)
+                                            {
+                                                <span class="chip chip-highlight">Need</span>
+                                            }
+                                            else
+                                            {
+                                                <StateChip State="r.State" />
+                                            }
+                                            <a href="@r.Href">@r.Who</a>
+                                            <span class="small muted">@r.RuleName</span>
+                                            @if (r.LoggedToday)
+                                            {
+                                                <span class="logged"><Icon Name="check" Size="20" /> Logged today</span>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+
+                        @if (queue.Any(x => x.AssignedId is null && !skipped.Contains(x.Id)))
+                        {
+                            <div class="sheet-group">
+                                <h3>No one going yet</h3>
+                                <ul class="sheet-rows">
+                                    @foreach (var r in queue.Where(x => x.AssignedId is null && !skipped.Contains(x.Id)))
+                                    {
+                                        <li>
+                                            @if (r.IsNeed)
+                                            {
+                                                <span class="chip chip-highlight">Need</span>
+                                            }
+                                            else
+                                            {
+                                                <StateChip State="r.State" />
+                                            }
+                                            <a href="@r.Href">@r.Who</a>
+                                            <span class="small muted">@r.RuleName</span>
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+
+                        @if (skipped.Count > 0)
+                        {
+                            <div class="sheet-group">
+                                <h3>Skipped for now</h3>
+                                <ul class="sheet-rows">
+                                    @foreach (var r in queue.Where(x => skipped.Contains(x.Id)))
+                                    {
+                                        <li>
+                                            @if (r.IsNeed)
+                                            {
+                                                <span class="chip chip-highlight">Need</span>
+                                            }
+                                            else
+                                            {
+                                                <StateChip State="r.State" />
+                                            }
+                                            <a href="@r.Href">@r.Who</a>
+                                            <span class="small muted">@r.RuleName</span>
+                                        </li>
+                                    }
+                                </ul>
+                                <button type="button" class="btn btn-secondary" @onclick="GoBackToSkipped">Go back to these</button>
+                            </div>
+                        }
+                    </section>
+                </div>
+            }
+        </div>
+
+        @if (queue.Count > 0)
+        {
+            <aside class="queue @(queueOpen ? "open" : "")" aria-labelledby="queue-h">
+                @* Pinned: progress and the way to the next undecided item. *@
+                <div class="queue-top">
+                    <div class="queue-head">
+                        <h2 id="queue-h">Agenda</h2>
+                        <button type="button" class="btn btn-quiet queue-close" @onclick="() => queueOpen = false"><Icon Name="close" /> Close</button>
+                    </div>
+                    <p class="progress">
+                        <strong>@DecidedCount of @queue.Count @DoneWord</strong>
+                        @if (skipped.Count > 0)
+                        {
+                            <span class="small muted"> · @skipped.Count skipped</span>
+                        }
+                    </p>
+                    <div class="bar" aria-hidden="true"><span style="width: @(ProgressPercent)%"></span></div>
+                    <div class="queue-actions">
+                        <button type="button" class="btn btn-quiet" disabled="@(NextUndecidedIndex() < 0)" @onclick="GoToNextUndecided">Next undecided <Icon Name="forward" /></button>
+                        @if (Current is not null && AllDone)
+                        {
+                            <button type="button" class="btn btn-quiet" @onclick="() => current = -1">See the summary</button>
+                        }
+                    </div>
+                </div>
+
+                @* The list: its own scroll, sticky group headings, one line per row. *@
+                <div class="q-scroll">
+                    @foreach (var g in groups)
+                    {
+                        var members = g.Ids.Where(indexById.ContainsKey).Select(id => indexById[id]).ToList();
+                        @if (members.Count > 0)
+                        {
+                            <div class="q-section">
+                                <h3 class="q-group">@g.Heading <span class="q-count">(@members.Count)</span></h3>
+                                <ol class="q-list">
+                                    @foreach (var i in members)
+                                    {
+                                        var r = queue[i];
+                                        var index = i;
+                                        <li>
+                                            <button type="button" class="q-line" title="@r.Who" aria-current="@(index == current ? "step" : null)" @onclick="() => Jump(index)">
+                                                @if (index == current)
+                                                {
+                                                    <span class="q-now" @ref="nowMarker"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" fill="currentColor" /></svg></span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="q-now" aria-hidden="true"></span>
+                                                }
+
+                                                @if (r.IsNeed)
+                                                {
+                                                    <span class="chip chip-highlight q-need">Need</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="q-state @StateChip.TextClass(r.State)">
+                                                        @switch (r.State)
+                                                        {
+                                                            case CareState.Current:
+                                                                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+                                                                break;
+                                                            case CareState.DueSoon:
+                                                                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+                                                                break;
+                                                            default:
+                                                                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                                                                break;
+                                                        }
+                                                        <span class="visually-hidden">@StateChip.Word(r.State)</span>
+                                                    </span>
+                                                }
+
+                                                <span class="q-name">@r.Who</span>
+
+                                                <span class="q-status">
+                                                    @if (skipped.Contains(r.Id))
+                                                    {
+                                                        <span>Skipped</span>
+                                                    }
+                                                    else if (decided.Contains(r.Id))
+                                                    {
+                                                        <Icon Name="check" Size="20" />
+                                                        <span>@(r.Assigned?.Initials ?? "")</span>
+                                                        <span class="visually-hidden">decided</span>
+                                                    }
+                                                    else if (r.Assigned is { } a)
+                                                    {
+                                                        <span class="muted">@a.Initials</span>
+                                                    }
+                                                </span>
+                                            </button>
+                                        </li>
+                                    }
+                                </ol>
+                            </div>
+                        }
+                    }
+                </div>
+            </aside>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Team Team { get; set; } = default!;
+
+    private sealed record AgendaGroup(string Heading, List<int> Ids);
+
+    private string? queueTeamKey;
+    private int queueStress = -1;
+    private List<int> queueIds = [];
+    private List<AgendaGroup> groups = [];
+    private List<CareListRow> queue = [];
+    private Dictionary<int, int> indexById = [];
+    private IReadOnlyList<CaregiverLoad> loads = [];
+    private readonly HashSet<int> decided = [];
+    private readonly HashSet<int> skipped = [];
+    private int current;
+    private bool changing;
+    private bool queueOpen;
+
+    // Keeping the current agenda line in view.
+    private ElementReference nowMarker;
+    private int scrolledIndex = -2;
+    private bool scrolledOpen;
+
+    private bool IsElders => Team.Key == "elders";
+    private string DoneWord => IsElders ? "reviewed" : "decided";
+    private string SheetHref => $"/care-sheet?team={Uri.EscapeDataString(Team.Key)}";
+    private CareListRow? Current => current >= 0 && current < queue.Count ? queue[current] : null;
+    private int DecidedCount => queue.Count(r => decided.Contains(r.Id));
+    private int ProgressPercent => queue.Count == 0 ? 0 : DecidedCount * 100 / queue.Count;
+    private bool AllDone => queue.All(IsDone);
+    private int WindowMonths => Math.Max(1, Settings.TimelineMonths);
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnChanged;
+        Settings.Changed += OnSettingsChanged;
+    }
+
+    protected override void OnParametersSet()
+    {
+        BuildQueueIfNeeded();
+        Load();
+    }
+
+    // The queue is fixed when the Team is opened (or the prototype's row padding changes), so rows do not jump about.
+    private void BuildQueueIfNeeded()
+    {
+        if (queueTeamKey == Team.Key && queueStress == Settings.StressRows) return;
+        queueTeamKey = Team.Key;
+        queueStress = Settings.StressRows;
+        decided.Clear();
+        skipped.Clear();
+        current = 0;
+        changing = false;
+        queueOpen = false;
+        scrolledIndex = -2;
+
+        var due = Session.Rows(Team).Where(r => r.Rank < 3).ToList();
+        if (IsElders) due = due.OrderBy(r => TeamOrder(ElderOf(r))).ToList();
+        queueIds = due.Select(r => r.Id).ToList();
+
+        groups = IsElders
+            ? due.GroupBy(r => ElderOf(r))
+                .Select(g => new AgendaGroup(g.Key == 0 ? "No Standing assignment" : $"{PrototypeData.PersonById(g.Key).FullName}'s Households", g.Select(r => r.Id).ToList()))
+                .ToList()
+            : due.GroupBy(r => r.Rank)
+                .Select(g => new AgendaGroup(RankHeading(g.Key), g.Select(r => r.Id).ToList()))
+                .ToList();
+    }
+
+    private static string RankHeading(int rank) => rank switch
+    {
+        0 => "Needs",
+        1 => "Overdue",
+        _ => "Due soon",
+    };
+
+    private void Load()
+    {
+        var byId = new Dictionary<int, CareListRow>();
+        foreach (var r in Session.Rows(Team)) byId[r.Id] = r;
+        queue = queueIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        indexById = new Dictionary<int, int>();
+        for (var i = 0; i < queue.Count; i++) indexById[queue[i].Id] = i;
+        loads = Session.Caregivers(Team);
+    }
+
+    private void OnChanged()
+    {
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnSettingsChanged()
+    {
+        BuildQueueIfNeeded();
+        Load();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnChanged;
+        Settings.Changed -= OnSettingsChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Current is null)
+        {
+            scrolledIndex = -2;
+            return;
+        }
+        if (scrolledIndex == current && scrolledOpen == queueOpen) return;
+        scrolledIndex = current;
+        scrolledOpen = queueOpen;
+        try
+        {
+            await JS.InvokeVoidAsync("prototypeHelpers.scrollIntoView", nowMarker);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private bool IsDone(CareListRow r) => decided.Contains(r.Id) || skipped.Contains(r.Id);
+
+    private bool CanGoOn(CareListRow r) => r.AssignedId is not null || r.LoggedToday || skipped.Contains(r.Id);
+
+    private bool IsLastPending(CareListRow row) => queue.All(r => r.Id == row.Id || IsDone(r));
+
+    private static int ElderOf(CareListRow r) => r.StandingCaregiverId ?? r.AssignedId ?? 0;
+
+    private int TeamOrder(int caregiverId)
+    {
+        var i = Array.IndexOf(Team.CaregiverIds, caregiverId);
+        return i < 0 ? int.MaxValue : i;
+    }
+
+    // Stepping.
+    private void Next()
+    {
+        if (Current is not { } row || !CanGoOn(row)) return;
+        if (!skipped.Contains(row.Id)) decided.Add(row.Id);
+        MoveOn();
+    }
+
+    private void Skip()
+    {
+        if (Current is not { } row) return;
+        skipped.Add(row.Id);
+        decided.Remove(row.Id);
+        MoveOn();
+    }
+
+    // To the next item not yet decided or skipped, wrapping round; the finish screen when there is none.
+    private void MoveOn()
+    {
+        changing = false;
+        var next = NextUndecidedIndex();
+        current = next;
+    }
+
+    // The first item after the current one (wrapping round) that is neither decided nor skipped; -1 if none.
+    private int NextUndecidedIndex()
+    {
+        if (queue.Count == 0) return -1;
+        var start = current < 0 ? queue.Count - 1 : current;
+        for (var step = 1; step <= queue.Count; step++)
+        {
+            var i = (start + step) % queue.Count;
+            if (!IsDone(queue[i])) return i;
+        }
+        return -1;
+    }
+
+    private void GoToNextUndecided()
+    {
+        var next = NextUndecidedIndex();
+        if (next < 0) return;
+        current = next;
+        changing = false;
+        queueOpen = false;
+    }
+
+    private void Back()
+    {
+        changing = false;
+        if (current > 0) current--;
+    }
+
+    private void Jump(int index)
+    {
+        current = index;
+        changing = false;
+        queueOpen = false;
+    }
+
+    private void GoBackToSkipped()
+    {
+        var first = queue.FindIndex(r => skipped.Contains(r.Id));
+        skipped.Clear();
+        changing = false;
+        if (first >= 0) current = first;
+    }
+
+    // Acting.
+    private void AcceptSuggestion()
+    {
+        if (Current is not { } row) return;
+        Session.AcceptSuggestion(row);
+        decided.Add(row.Id);
+        skipped.Remove(row.Id);
+        changing = false;
+    }
+
+    private void Send(int caregiverId)
+    {
+        if (Current is not { } row) return;
+        Session.Assign(row, caregiverId);
+        decided.Add(row.Id);
+        skipped.Remove(row.Id);
+        changing = false;
+    }
+
+    private void Unassign()
+    {
+        if (Current is not { } row) return;
+        Session.Unassign(row);
+        decided.Remove(row.Id);
+        changing = false;
+    }
+
+    private void Logged()
+    {
+        if (Current is not { } row || row.LoggedToday) return;
+        Session.MarkLogged(row);
+        decided.Add(row.Id);
+        skipped.Remove(row.Id);
+        changing = false;
+    }
+
+    private List<IGrouping<int, CareListRow>> ByCaregiver() => queue
+        .Where(r => r.AssignedId is not null && !skipped.Contains(r.Id))
+        .GroupBy(r => r.AssignedId!.Value)
+        .OrderBy(g => TeamOrder(g.Key))
+        .ToList();
+
+    // ---------- History strip ----------
+    // Positions are fractions of the width, drawn as percentages so text and marks keep their true size at any width.
+    // Overlap is judged at the strip's narrowest width (its CSS min-width); wider only adds room.
+    private const double Nominal = 480;     // px: the strip's min-width in the CSS
+    private const double LabelRoom = 52;    // px: room for "Today" or "Due" beside its line
+    private const double CharWidth = 9;     // px: rough width of one 16px character, for month labels
+
+    private sealed record StripTick(double Frac, string Label, bool ShowLabel);
+    private sealed record StripMark(double Frac, string Kind, string Outcome, string Tip);
+    private sealed record Strip(
+        List<StripTick> Ticks,
+        List<StripMark> Marks,
+        double TodayFrac,
+        bool TodayLabelLeft,
+        double? DueFrac,
+        bool DueLabelLeft,
+        double SilenceFrac,
+        double SilenceWidth,
+        string Lead,
+        string Rest,
+        string Label);
+
+    private Strip BuildStrip(CareListRow row)
+    {
+        var today = PrototypeData.Today;
+        var months = WindowMonths;
+        var from = today.AddMonths(-months);
+        var past = today.DayNumber - from.DayNumber;
+        var hasDue = !row.IsNeed && row.Rule is not null;
+        var dueAhead = hasDue && row.DaysToDue > 0 ? row.DaysToDue : 0;
+
+        // Enough future to fit the label beside Today (or beside Due, when Due is still ahead).
+        var future = (int)Math.Ceiling((LabelRoom * past + dueAhead * Nominal) / (Nominal - LabelRoom));
+        var to = today.AddDays(Math.Max(future, dueAhead + 1));
+        double span = Math.Max(1, to.DayNumber - from.DayNumber);
+        double Frac(DateOnly d) => Math.Clamp((d.DayNumber - from.DayNumber) / span, 0, 1);
+
+        // Month ticks: every month gets a tick; a label only where it fits.
+        var ticks = new List<StripTick>();
+        var labelEnd = double.MinValue;
+        var month = new DateOnly(from.Year, from.Month, 1);
+        if (month <= from) month = month.AddMonths(1);
+        for (; month <= to; month = month.AddMonths(1))
+        {
+            var f = Frac(month);
+            var text = month.Month == 1
+                ? month.ToString("MMM yyyy", CultureInfo.InvariantCulture)
+                : month.ToString("MMM", CultureInfo.InvariantCulture);
+            var x = f * Nominal + 4;
+            var width = text.Length * CharWidth;
+            var show = x >= labelEnd + 8 && x + width <= Nominal;
+            if (show) labelEnd = x + width;
+            ticks.Add(new StripTick(f, text, show));
+        }
+
+        // Marks: one bar, oldest first.
+        var connections = row.History.Where(c => c.Date >= from && c.Date <= to).OrderBy(c => c.Date).ToList();
+        var marks = new List<StripMark>();
+        foreach (var c in connections)
+        {
+            var by = PrototypeData.PersonById(c.CaregiverId);
+            var tip = $"{c.Kind} by {by.FullName}, {PrototypeData.Date(c.Date)}, {c.Outcome.ToLowerInvariant()}";
+            marks.Add(new StripMark(Frac(c.Date), c.Kind, c.Outcome, tip));
+        }
+
+        // The silence since the last completed Connection: the thing the meeting needs to see.
+        var lastCompleted = row.History.FirstOrDefault(c => c.Outcome == "Completed" && c.Date >= from);
+        var todayFrac = Frac(today);
+        var silenceFrac = lastCompleted is not null ? Frac(lastCompleted.Date) : 0;
+        var silenceWidth = todayFrac - silenceFrac;
+        if (silenceWidth * Nominal < 2) silenceWidth = 0;
+
+        // Due marker, and which side of the lines the labels go so they never collide.
+        double? dueFrac = null;
+        var dueLabelLeft = true;
+        if (hasDue && row.Due >= from && row.Due <= to)
+        {
+            dueFrac = Frac(row.Due);
+            dueLabelLeft = dueAhead == 0 && dueFrac.Value * Nominal >= LabelRoom;
+        }
+        var todayLabelLeft = dueAhead > 0;
+
+        // Caption.
+        var completed = row.History.Count(c => c.Outcome == "Completed" && c.Date >= from);
+        string lead;
+        string rest;
+        if (lastCompleted is not null)
+        {
+            var ago = today.DayNumber - lastCompleted.Date.DayNumber;
+            lead = ago == 0 ? "Completed today." : $"{Cap(PrototypeData.Span(ago))} since the last completed Connection.";
+            rest = $"{lastCompleted.Kind} by {PrototypeData.PersonById(lastCompleted.CaregiverId).FullName}, {PrototypeData.Date(lastCompleted.Date)}. {completed} completed in {months} months.";
+        }
+        else
+        {
+            lead = $"No completed Connection in {months} months.";
+            var lastTry = row.History.FirstOrDefault(c => c.Date >= from);
+            rest = lastTry is null
+                ? "No attempts either."
+                : $"Last tried: {lastTry.Kind} by {PrototypeData.PersonById(lastTry.CaregiverId).FullName}, {PrototypeData.Date(lastTry.Date)}, {lastTry.Outcome.ToLowerInvariant()}.";
+        }
+        var label = $"Timeline of the last {months} months: {connections.Count} Connections. {lead} {rest}";
+
+        return new Strip(ticks, marks, todayFrac, todayLabelLeft, dueFrac, dueLabelLeft, silenceFrac, silenceWidth, lead, rest, label);
+    }
+
+    private static string P(double frac) => (frac * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private string PositionText(CareListRow row) =>
+        $"{current + 1} of {queue.Count}" + (skipped.Contains(row.Id) ? " · skipped earlier" : "");
+
+    private string FinishLine() =>
+        $"{DecidedCount} {DoneWord}" + (skipped.Count > 0 ? $", {skipped.Count} skipped for now." : ".");
+
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+}

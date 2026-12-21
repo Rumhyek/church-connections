@@ -1,0 +1,532 @@
+/* Variant B, "By Caregiver". Large screen: a board of columns that scrolls sideways. Phone: stacked collapsible sections.
+   Print: one block per Caregiver, to cut apart. */
+
+/* The board wants the whole projector width, and room below for the prototype switcher pill. */
+.page {
+    max-width: none;
+    padding-bottom: calc(var(--target-min) + var(--space-6) * 2);
+}
+
+.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.team-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.summary ::deep .chip {
+    font-size: var(--font-size-body);
+    padding: var(--space-2) var(--space-4);
+}
+
+.summary-waiting {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-4);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+}
+
+.uncovered {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+    color: var(--color-ink);
+}
+
+/* ---------- The board ---------- */
+
+.board {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    overflow-x: auto;
+    padding-bottom: var(--space-4);
+}
+
+.col {
+    flex: 0 0 360px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* The work to be done: heavier frame and an indigo header band. */
+.col-todo {
+    flex-basis: 400px;
+    border: 3px solid var(--color-primary);
+}
+
+.col-todo .col-head {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    border-radius: calc(var(--radius-card) - 3px) calc(var(--radius-card) - 3px) 0 0;
+}
+
+.col-todo .col-head .col-hint {
+    color: var(--color-on-primary);
+}
+
+/* Nothing waiting: a slim note instead of a column. */
+.col-clear {
+    flex: 0 0 220px;
+    padding: var(--space-4);
+    gap: var(--space-2);
+    border-style: dashed;
+    background: var(--state-current-tint);
+    color: var(--state-current);
+}
+
+.clear-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.col-toggle {
+    display: none;
+}
+
+.col-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-bottom: var(--border);
+}
+
+.col-head h2 {
+    font-size: var(--font-size-h2);
+}
+
+.col-head h2 a {
+    color: var(--color-ink);
+    text-decoration: none;
+}
+
+.col-head h2 a:hover {
+    text-decoration: underline;
+}
+
+.col-sub {
+    font-size: var(--font-size-body);
+}
+
+.num {
+    font-size: var(--font-size-h2);
+    font-variant-numeric: tabular-nums;
+}
+
+.print-team {
+    display: none;
+}
+
+/* The load at a glance: one filled dot per card held, one open dot per card suggested for them. */
+.dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    min-height: var(--space-4);
+}
+
+.dot {
+    width: var(--space-4);
+    height: var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--color-primary);
+    border: 2px solid var(--color-primary);
+}
+
+.dot-suggested {
+    background: transparent;
+}
+
+.most {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.col-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-4);
+    border: 2px dashed var(--color-line);
+    border-radius: var(--radius-row);
+    text-align: center;
+}
+
+/* ---------- A card ---------- */
+
+.bcard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    background: var(--color-ground);
+    border-radius: var(--radius-row);
+}
+
+.bcard-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.who {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+    color: var(--color-ink);
+    text-decoration: none;
+    padding: var(--space-1) 0;
+}
+
+.who:hover {
+    text-decoration: underline;
+}
+
+.why {
+    color: var(--color-muted);
+}
+
+.tags {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.on-paper {
+    display: none;
+}
+
+.suggest {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-top: var(--space-2);
+}
+
+.give-btn {
+    width: 100%;
+    white-space: normal;
+    font-size: var(--font-size-h3);
+    min-height: calc(var(--target-min) + var(--space-3));
+}
+
+.reason {
+    color: var(--color-muted);
+    text-align: center;
+}
+
+.controls {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: var(--border);
+}
+
+.give {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.give select {
+    width: 100%;
+}
+
+.log-btn {
+    flex: none;
+    padding: var(--space-2) var(--space-4);
+}
+
+.logged {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-current);
+    font-weight: var(--font-weight-bold);
+}
+
+/* Logged today: stays in place, quieter, marked done. */
+.is-done {
+    background: var(--color-surface);
+    border: 2px solid var(--state-current-tint);
+}
+
+.is-done .who {
+    color: var(--color-muted);
+}
+
+.quiet {
+    border-top: var(--border);
+    padding-top: var(--space-2);
+}
+
+.quiet summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--space-2);
+    cursor: pointer;
+    color: var(--color-muted);
+    font-weight: var(--font-weight-bold);
+}
+
+.quiet ul {
+    list-style: none;
+    padding: 0 var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.quiet li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* ---------- Phone: the columns stack as collapsible sections ---------- */
+
+@media (max-width: 700px) {
+    .top {
+        align-items: stretch;
+    }
+
+    .print-btn {
+        width: 100%;
+    }
+
+    .board {
+        flex-direction: column;
+        align-items: stretch;
+        overflow-x: visible;
+        gap: var(--space-3);
+    }
+
+    .col,
+    .col-todo,
+    .col-clear {
+        flex: none;
+        width: 100%;
+    }
+
+    .col-head {
+        display: none;
+    }
+
+    .col-toggle {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        width: 100%;
+        min-height: calc(var(--target-min) + var(--space-3));
+        padding: var(--space-3) var(--space-4);
+        border: none;
+        border-radius: var(--radius-card);
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font-size: var(--font-size-h3);
+        font-weight: var(--font-weight-bold);
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .col-todo .col-toggle {
+        background: var(--color-primary);
+        color: var(--color-on-primary);
+        border-radius: calc(var(--radius-card) - 3px);
+    }
+
+    .col-todo .col-toggle:focus-visible {
+        outline-offset: calc(-1 * var(--focus-offset) - 3px);
+    }
+
+    .toggle-name {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .toggle-count {
+        font-size: var(--font-size-body);
+        font-weight: var(--font-weight-normal);
+        white-space: nowrap;
+    }
+
+    .col-toggle ::deep .icon {
+        flex: none;
+        transition: transform 0.15s;
+    }
+
+    .col-toggle[aria-expanded=true] ::deep .icon {
+        transform: rotate(90deg);
+    }
+
+    .is-closed .col-body {
+        display: none;
+    }
+
+    .controls {
+        flex-wrap: wrap;
+    }
+
+    .give {
+        flex-basis: 100%;
+    }
+
+    .log-btn {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .col-toggle ::deep .icon {
+        transition: none;
+    }
+}
+
+/* ---------- Print: one block per Caregiver, controls hidden, black and white safe ---------- */
+
+@media print {
+    .page {
+        padding: 0;
+        gap: var(--space-4);
+    }
+
+    .print-btn,
+    .team-switch,
+    .uncovered,
+    .summary-waiting,
+    .col-toggle,
+    .col-clear,
+    .controls,
+    .suggest,
+    .dots,
+    .most,
+    .quiet,
+    .empty {
+        display: none !important;
+    }
+
+    .summary ::deep .chip,
+    .bcard ::deep .chip {
+        background: none;
+        color: var(--color-ink);
+        border: 1px solid var(--color-ink);
+    }
+
+    .board {
+        display: block;
+        overflow: visible;
+        padding: 0;
+    }
+
+    .col,
+    .col-todo {
+        display: block;
+        width: 100%;
+        margin-bottom: var(--space-5);
+        border: 2px dashed var(--color-ink);
+        border-radius: 0;
+        background: none;
+        break-inside: avoid;
+    }
+
+    .col-head,
+    .col-todo .col-head {
+        display: flex;
+        background: none;
+        color: var(--color-ink);
+        border-bottom: 1px solid var(--color-ink);
+        border-radius: 0;
+    }
+
+    .col-todo .col-head .col-hint {
+        color: var(--color-ink);
+    }
+
+    .print-team {
+        display: block;
+    }
+
+    .is-closed .col-body,
+    .col-body {
+        display: flex;
+    }
+
+    .bcard,
+    .is-done {
+        background: none;
+        border: none;
+        border-bottom: 1px solid var(--color-line);
+        border-radius: 0;
+        break-inside: avoid;
+    }
+
+    .who,
+    .is-done .who,
+    .why,
+    .logged {
+        color: var(--color-ink);
+    }
+
+    .bcard strong {
+        color: var(--color-ink);
+    }
+
+    .on-screen {
+        display: none;
+    }
+
+    .on-paper {
+        display: inline;
+    }
+}

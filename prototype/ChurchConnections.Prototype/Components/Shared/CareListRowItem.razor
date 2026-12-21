@@ -1,0 +1,98 @@
+@* One Care list row from CareListSession: who, state, Rule, last Connection, Circumstances, Caregiver or Suggestion, and its actions.
+   Looks the same as CareRowItem; Accept and Change go through the session so every part of the page sees them. *@
+@inject CareListSession Session
+
+<article class="row">
+    <div class="main">
+        <div class="who">
+            @if (Row.IsNeed)
+            {
+                <span class="chip chip-highlight">Need</span>
+            }
+            else
+            {
+                <StateChip State="Row.State" />
+            }
+            <a class="name" href="@Row.Href">@Row.Who</a>
+        </div>
+
+        <p class="detail">
+            @Row.RuleName ·
+            <strong class="@(Row.IsNeed ? "" : StateChip.TextClass(Row.State))">@Row.LatenessText</strong>
+        </p>
+
+        @if (Row.Circumstances.Count > 0)
+        {
+            <ul class="tags">
+                @foreach (var c in Row.Circumstances)
+                {
+                    var type = PrototypeData.CircumstanceTypes.First(t => t.Name == c.Name);
+                    <li class="chip chip-line">
+                        @if (type.Sensitive)
+                        {
+                            <span class="screen-only">@c.Name</span><span class="print-only">Pastoral care</span>
+                        }
+                        else
+                        {
+                            @c.Name
+                        }
+                        @if (Row.IsHousehold)
+                        {
+                            <span>&nbsp;(@PrototypeData.PersonById(c.PersonId).FirstName)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (Row.LastDate is { } last && Row.LastCaregiver is { } lastBy)
+        {
+            <p class="small muted">Last completed: @PrototypeData.Date(last) by @lastBy.ShortName</p>
+        }
+
+        <div class="caregiver">
+            @if (changing)
+            {
+                <label class="small" for="cg-@Row.Id">Who is going?</label>
+                <select id="cg-@Row.Id" @onchange="Choose">
+                    <option value="">Choose a Caregiver</option>
+                    @foreach (var id in Row.Team.CaregiverIds)
+                    {
+                        <option value="@id" selected="@(id == (Row.AssignedId ?? Row.SuggestedId))">@PrototypeData.PersonById(id).FullName</option>
+                    }
+                </select>
+            }
+            else if (Row.Assigned is { } going)
+            {
+                <span><span class="muted">Going:</span> <strong>@going.ShortName</strong></span>
+                <button type="button" class="btn btn-quiet small-btn" @onclick="() => changing = true">Change</button>
+            }
+            else if (Row.Suggested is { } suggested)
+            {
+                <span><span class="muted">Suggested:</span> <strong>@suggested.ShortName</strong><span class="muted">, @Row.SuggestionReason</span></span>
+                <span class="actions">
+                    <button type="button" class="btn btn-secondary small-btn" @onclick="() => Session.AcceptSuggestion(Row)">Accept</button>
+                    <button type="button" class="btn btn-quiet small-btn" @onclick="() => changing = true">Change</button>
+                </span>
+            }
+            else
+            {
+                <span class="muted">No one assigned</span>
+                <button type="button" class="btn btn-quiet small-btn" @onclick="() => changing = true">Assign</button>
+            }
+        </div>
+    </div>
+
+    <a class="btn btn-primary log" href="/log?person=@Row.PersonId" aria-label="Log a Connection with @Row.Who">Log</a>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public CareListRow Row { get; set; } = default!;
+
+    private bool changing;
+
+    private void Choose(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id)) Session.Assign(Row, id);
+        changing = false;
+    }
+}
