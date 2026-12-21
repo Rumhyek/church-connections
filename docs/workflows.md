@@ -134,7 +134,7 @@ This was chosen from four prototyped designs. One long list, columns per Caregiv
 
 ### My visits (Standing Teams)
 
-Each Caregiver works their own list. Nobody decides who goes, and there is no plan to commit to: the Caregiver sees where they stand and logs visits as they happen. It does not depend on a meeting. When a Coordinator opens another Caregiver's list, the heading names that Caregiver ("Bernard's visits").
+Each Caregiver works their own list, and may read the lists of the other Caregivers on the Team. Nobody decides who goes, and there is no plan to commit to: the Caregiver sees where they stand and logs visits as they happen. It does not depend on a meeting. When a Coordinator opens another Caregiver's list, the heading names that Caregiver ("Bernard's visits").
 
 **Sections**
 
@@ -424,10 +424,10 @@ This was chosen from three prototyped designs. A written report that could be re
 3. **Lists.** Kinds, Reasons, Membership statuses, Circumstances (ongoing or temporary, default review period, Sensitive or not).
 4. **Mood.** Anchor wording; which Kinds offer Mood.
 5. **Timeline length.** How many months a Timeline shows: 6, 12, 18 or 24. Default 12.
-6. **Privacy.** Per field: which Roles see it, and whether it prints. Notes on or off.
+6. **Privacy.** Per field: which Roles see it, what a Team Coordinator sees for their own Teams' Persons, and whether it prints. Notes on or off.
 7. **Logins and Roles.** Invite, assign a Role, remove. Custom Roles.
 8. **Import.** Upload, column mapping, preview of changes, history of Imports, reminder age.
-9. **Fine tuning.** The church-wide values behind the lists and Insights. Each shows its default and a sentence on what it does.
+9. **Fine tuning.** The church-wide values behind the lists and Insights. Each shows its default and a sentence on what it does. Each has a sensible range; a value outside it is refused with a message, not silently adjusted.
    - Due soon begins when a quarter of the Interval remains, never less than 2 days and never more than 30.
    - A small set is at most 3 Caregivers.
    - A Circumstance shows as up for review 7 days before its review date.

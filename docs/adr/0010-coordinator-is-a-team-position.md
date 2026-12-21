@@ -14,6 +14,9 @@ The concept began with three Roles: Admin, Coordinator and Viewer. Writing the s
 - The built-in Roles are Admin and Viewer. Custom Roles remain.
 - Circumstances and Preferences belong to a Person, not a Team: any Team's Coordinator or an Admin may set them. Membership status is set by Import or by an Admin.
 - A Caregiver with a Login can log and correct their own Connections, whatever their Role.
+- A Connection records the Team it was made for, so "that Team's Connections" is well defined.
+- Field privacy has a Team Coordinator column beside the Roles: what a Coordinator sees for Persons on the Teams they coordinate.
+- Custom Roles stay in the first build, though few permissions are left for them to grant.
 
 ## Consequences
 

@@ -78,7 +78,7 @@ How Rules behave:
 - Rules are shown and edited as sentences, not as a logic builder.
 - The app ships with defaults that fit the first congregation, so it is useful before anyone configures anything.
 
-**Needs.** A Team's Coordinator, or an Admin, can raise a one-off Need on a Person for something not worth a Circumstance. It belongs to that Team, carries a Reason, and appears at the top of the Team's Care list or My visits. It closes when a Connection is logged from it, or when it is closed by hand; no other Connection closes it. Circumstances with Rules are the main path for events such as a hospital stay; Needs are the fallback.
+**Needs.** A Team's Coordinator, or an Admin, can raise a one-off Need on a Person for something not worth a Circumstance. It belongs to that Team, carries a Reason, and appears at the top of the Team's Care list or My visits. It closes when a completed Connection is logged from it, or when it is closed by hand; an attempted or declined Connection leaves it open, and no other Connection closes it. Circumstances with Rules are the main path for events such as a hospital stay; Needs are the fallback.
 
 ### 4. Assignment and Suggestions
 
@@ -154,6 +154,7 @@ Mood exists to tune the Rules over time. The motivating question: is a Person be
 - The first Admin is named in the deployment's configuration.
 - What is private is configured, not fixed:
   - Each recordable field (note, Mood, Reason, Circumstance, each Custom field) has a setting for which Roles see it and whether it may appear in print.
+  - Beside the Roles there is one more column, Team Coordinator: what a Coordinator sees for Persons on the Teams they coordinate, whatever their Role. Without it a Coordinator could raise a Need whose Reason they cannot read.
   - A Reason or Circumstance can be marked Sensitive. Roles without access see a neutral label such as "care need".
 - Free-text notes are off by default. The starting position is to record structured facts and leave pastoral confidences out; the congregation can open this up as trust in the tool grows.
 

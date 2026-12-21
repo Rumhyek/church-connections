@@ -43,7 +43,7 @@ _Avoid:_ Group, Committee (as the general term).
 ## Connections
 
 **Connection**
-One deliberate pastoral contact between a Caregiver and one or more Visitees. It records the date, a Kind, a Reason, an Outcome, and optionally Mood.
+One deliberate pastoral contact between a Caregiver and one or more Visitees. It records the date, a Kind, a Reason, an Outcome, the Team it was made for, and optionally Mood. The Team comes from the Rule or Need it satisfies, or is chosen when there is neither.
 _Avoid:_ Visit (as the general term), Contact, Touch.
 
 **Kind**
@@ -59,7 +59,7 @@ Why a Connection was made: elder visit, We Care, hospital, bereavement, new memb
 What happened: **completed**, **attempted** (the Caregiver tried and did not reach the Visitee), or **declined**. Only a completed Connection counts toward a Rule.
 
 **Need**
-A one-off request for a Connection with a Person, for something not worth a Circumstance. A Need belongs to one Team, whose Care list or My visits it appears on, and carries a Reason, which may be Sensitive. It is raised by that Team's Coordinator or an Admin. It closes when a Connection is logged from it, or when its Team's Coordinator or an Admin closes it by hand. No other Connection closes it.
+A one-off request for a Connection with a Person, for something not worth a Circumstance. A Need belongs to one Team, whose Care list or My visits it appears on, and carries a Reason, which may be Sensitive. It is raised by that Team's Coordinator or an Admin. It closes when a completed Connection is logged from it, or when its Team's Coordinator or an Admin closes it by hand. An attempted or declined Connection leaves it open, and no other Connection closes it.
 
 ## Rules
 
@@ -146,7 +146,7 @@ The read-only Role: Care lists and Timelines.
 The church-wide values an Admin can adjust in Settings: when Due soon begins, how large a small set is, how early a Circumstance shows as up for review, and how Insights groups and counts Connections.
 
 **Sensitive**
-A mark on a Reason or Circumstance that makes it display as a neutral label to Roles without access to it.
+A mark on a Reason or Circumstance that makes it display as a neutral label to those without access to it. Access is set per Role, and separately for a Team's Coordinator on the Persons of the Teams they coordinate.
 
 ## Import
 
