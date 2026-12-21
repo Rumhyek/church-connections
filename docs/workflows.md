@@ -243,6 +243,26 @@ This was chosen from three prototyped designs. One table of every Household, and
 
 **Phone:** a single screen, thumb-reachable, large targets. **Large screen:** a panel over the current page, so a Coordinator in a meeting does not lose their place.
 
+### The form: pictures you tap
+
+One screen, no steps and no dropdowns. Every choice is a row of large buttons with the current answer already pressed, so the screen reads top to bottom as a filled-in record and any answer changes with one tap.
+
+1. **Who.** The Visitee's name and Household, with Change. The other members of the Household are name chips; a pressed chip is included.
+2. **Kind.** Four tiles, each with the Kind's mark and word.
+3. **When.** Today, Yesterday, or Another day, which reveals a date.
+4. **Outcome.** Three tiles, each drawn as that Outcome's Timeline mark: filled, hollow, hollow with a slash.
+5. **Mood.** Two rows of five faces, On arrival and On leaving. Untouched means skipped. Shown only for a completed Visit or Call.
+6. **The rest, on one quiet line.** "By you · for Elder visit", with Change opening the Caregiver, the Reason and the Note.
+7. **Save.** One full-width button that names what it saves, for example "Save Visit with the Pellworth household". On a phone it stays in reach above the bottom bar.
+
+- A pressed button never shows by color alone: it also has a heavier edge and a check.
+- Arriving with a Visitee, everything is pressed and the user taps Save. Arriving with none, Who opens as a search with the user's own due Persons first, and the rest is dimmed until a Visitee is chosen.
+- Logging for another Caregiver says so beside Mood: it is recorded as secondhand.
+
+This was chosen from three prototyped designs. The Connection written as one sentence with tappable words, and one question per screen, were not chosen. The prototypes are on the `prototype` branch.
+
+**Open:** whether the large-screen panel is this same form; whether the Outcome tiles use plain words ("We met", "Tried, no answer", "They declined") beside the glossary terms.
+
 ---
 
 ## 6. Timelines
