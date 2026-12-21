@@ -64,7 +64,7 @@ This was chosen from four prototyped designs. A sidebar listing all eight areas 
 
 1. **My Teams.** One card per Team the user belongs to or coordinates, each showing counts of Needs, Overdue, and Due soon. Opens that Team's Care list or My visits.
 2. **My Assignments.** If the user is a Caregiver: the Connections assigned to them, each loggable in one tap.
-3. **Attention.** For Coordinators and Admins: temporary Circumstances up for review, Persons flagged by the last Import, Uncovered Persons, a stale Import reminder.
+3. **Attention.** For Coordinators and Admins: temporary Circumstances up for review and Uncovered Persons. For Admins only, because Import is the Admin's job: Persons flagged by the last Import and a stale Import reminder.
 4. **Log a Connection** and **Find a Person**, prominent.
 
 **Phone:** sections stack in the order above. **Large screen:** Teams and Attention side by side.
@@ -304,7 +304,14 @@ One screen, no steps and no dropdowns. Every choice is a row of large buttons wi
 
 This was chosen from three prototyped designs. The Connection written as one sentence with tappable words, and one question per screen, were not chosen. The prototypes are on the `prototype` branch.
 
-**Open:** whether the large-screen panel is this same form; whether the Outcome tiles use plain words ("We met", "Tried, no answer", "They declined") beside the glossary terms.
+**The large-screen panel** is this same form, in a dialog over the page the user is on, with that page dimmed behind it.
+
+- Every link to Log opens it: the Log verb, and "Log a Connection" on a Person, a Care list row or a Timeline. Arriving from a Person, the Visitee is already chosen.
+- It closes by its Close button, the Escape key, or selecting the dimmed page. The page behind is as it was left: scroll position, filters and selection.
+- After saving, the dialog confirms what was saved and offers Log another, the Person's page, or closing.
+- On a phone Log remains its own screen.
+
+**Open:** whether the Outcome tiles use plain words ("We met", "Tried, no answer", "They declined") beside the glossary terms.
 
 ---
 
