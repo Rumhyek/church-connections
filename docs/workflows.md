@@ -217,7 +217,31 @@ This was chosen from three prototyped designs. One table of every Household, and
 
 **Actions:** Log a Connection with this Person; call or get directions from a phone.
 
-**Phone:** Who, State, and the Log action first; the rest below. **Large screen:** Timeline across the full width.
+### The page: a briefing, then the record
+
+The page serves two moments, and gives each its own voice. A Caregiver about to visit reads a short briefing in sentences. A Coordinator keeping the record gets tools.
+
+**Top.** The name, then Membership status, Household and address on one quiet line. Three large actions in a row: Log a Connection, Call, Directions. An action that cannot work (no phone, no address) says so in words and is not a dead button.
+
+**Before you go.** A short list of plain statements, each with its picture, only those that apply, most important first:
+
+1. One sentence per Rule, with its state shape: "Overdue: a monthly home bound visit was due 3 weeks ago. No one is going yet; Rosalind is suggested." Under it, the Team and the last completed Connection. The Uncovered warning if no Rule applies.
+2. Each open Need.
+3. **Last seen:** the most recent completed Connection, and a small one-line strip of the Timeline's marks.
+4. **Good to know:** current Circumstances with their review dates, and the Preference as a sentence.
+5. **Who is at home:** the other members of the Household, each opening their own page.
+
+**Keep the record.** One column of collapsible groups, the same pattern as Home:
+
+- **Timeline** first, always shown. It opens on the most recent months and scrolls back.
+- **Care:** Circumstances (add, end, extend), Open Needs (raise, close), Preference (change).
+- **About:** As a Caregiver (only if on a Team), Contact details, Custom fields.
+- A closed group shows its count or its answer on its line ("Preference: Familiar Caregiver"), so most questions are answered without opening it. Groups with something in them start open.
+- Gold is reserved for Log. Add and raise are quiet buttons.
+
+**Phone:** the top and the briefing fill the first screen; Keep the record is one large button that opens the groups. **Large screen:** the briefing stays in view in a narrower left column, and the record is always open on the right.
+
+This was chosen from three prototyped designs, then three variations of the winner's record side. A summary card over groups, and three tabs (Care, History, About), were not chosen; neither were the record as separate cards or as tabs. The prototypes are on the `prototype` branch.
 
 ---
 
