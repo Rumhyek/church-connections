@@ -29,6 +29,8 @@ Five projects.
 | `Web` | The host: server-rendered pages, layout, Identity, HTTP endpoints, composition of everything. | `Domain`, `Abstractions`, `Web.Client` |
 | `Tests` | Automated tests. | All |
 
+The four projects live in `src/` and the Tests project in `tests/`, all named `ChurchConnections.` plus the project name, and are listed in `ChurchConnections.slnx`. `Directory.Build.props` holds the settings they share, including the XML documentation report.
+
 Inside each project, folders are by feature, following the site map: `CareList`, `People`, `Person`, `LogConnection`, `Timelines`, `Insights`, `Settings`, `Import`.
 
 ### Services and Processors

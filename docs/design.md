@@ -130,6 +130,7 @@ A Connection on a Timeline is a round badge, 25 px across, with a white picture 
 | Card | Envelope | `--color-kind-card` | `#a3381f` |
 | Message | Speech bubble | `--color-kind-message` | `#56660f` |
 
+- A Kind's mark is a picture and a color, each chosen from a small fixed set that is kept as the `KindPicture` and `KindColor` enums in the Abstractions project. The pictures are House, Phone, Envelope and Speech bubble; the colors are Indigo, Blue, Rust and Olive, drawn with the four tokens above. A picture or color added to the set is added here and to the theme first.
 - Kind is carried by the picture; the color is a second cue. The Kind colors are kept apart from the state colors so that a Call never reads as "Current".
 - Every badge has a white edge, so badges that overlap stay separate.
 - Completed is filled. Attempted is hollow: white inside, with the edge and picture in the Kind's color. Declined is hollow with a slash.
@@ -149,3 +150,5 @@ A Connection on a Timeline is a round badge, 25 px across, with a white picture 
 - Components use the variables in [design/theme.css](design/theme.css) and never a literal color, font size or spacing value.
 - A new value is added to the theme file and to this document first, then used.
 - Plain CSS with Blazor CSS isolation, as set out in [coding-standards.md](coding-standards.md).
+- The application serves `design/theme.css` from `src/ChurchConnections.Web/wwwroot/theme.css`. Edit the file in `design/`, then copy it over the served one; a test fails when the two differ.
+- Breakpoints are the prototype's: phone up to 699 px, middle up to 999 px, and 900 px and wider for the Log dialog. They are stated in `Breakpoints.cs` in the Web.Client project, and a test fails when a stylesheet switches at a width that is not listed there.

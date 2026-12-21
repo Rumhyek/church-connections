@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Entities, the EF Core context, Processors, Service implementations and the rules module. Empty until the data model issue. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChurchConnections.Abstractions\ChurchConnections.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

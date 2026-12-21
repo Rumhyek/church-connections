@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChurchConnections.Abstractions/ChurchConnections.Abstractions.csproj" />
+    <Project Path="src/ChurchConnections.Domain/ChurchConnections.Domain.csproj" />
+    <Project Path="src/ChurchConnections.Web.Client/ChurchConnections.Web.Client.csproj" />
+    <Project Path="src/ChurchConnections.Web/ChurchConnections.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChurchConnections.Tests/ChurchConnections.Tests.csproj" />
+  </Folder>
+</Solution>
