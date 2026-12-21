@@ -148,7 +148,7 @@ Mood exists to tune the Rules over time. The motivating question: is a Person be
 ### 9. Access and privacy
 
 - A Login is given by invitation only. Signing in uses no password: a 6-digit emailed code, valid for 10 minutes. A device stays signed in for 90 days.
-- The built-in Roles are Admin and Viewer. Custom Roles with finer permissions are part of the concept; permissions are designed so they can be added without rework.
+- The built-in Roles are Admin and Viewer. A church can add custom Roles. A custom Role may be given any of three permissions: see Care lists, see Timelines, see Insights. Changing Settings, including Import, belongs to the Admin alone. Permissions are designed so more can be added without rework.
 - Coordinator is not a Role. It is a position on a Team, held by one of its Caregivers, and its abilities apply to that Team only. Circumstances and Preferences belong to a Person, so any Team's Coordinator or an Admin may set them. Membership status is set by Import, or by an Admin.
 - A Caregiver with a Login can log and correct their own Connections, whatever their Role.
 - The first Admin is named in the deployment's configuration.

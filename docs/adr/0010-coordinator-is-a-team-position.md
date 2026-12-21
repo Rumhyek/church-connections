@@ -16,7 +16,7 @@ The concept began with three Roles: Admin, Coordinator and Viewer. Writing the s
 - A Caregiver with a Login can log and correct their own Connections, whatever their Role.
 - A Connection records the Team it was made for, so "that Team's Connections" is well defined.
 - Field privacy has a Team Coordinator column beside the Roles: what a Coordinator sees for Persons on the Teams they coordinate.
-- Custom Roles stay in the first build, though few permissions are left for them to grant.
+- Custom Roles stay in the first build. They may be given three permissions: see Care lists, see Timelines, see Insights. Changing Settings is the Admin's alone, because a Role that can change Settings can make itself anything. The prototype's restriction to a Caregiver's own Standing assignments is dropped: Caregivers on a Standing Team may read each other's lists.
 
 ## Consequences
 
