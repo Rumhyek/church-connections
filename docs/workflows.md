@@ -69,6 +69,26 @@ This was chosen from four prototyped designs. A sidebar listing all eight areas 
 
 **Phone:** sections stack in the order above. **Large screen:** Teams and Attention side by side.
 
+### The page: a summary, then groups
+
+Home is two parts: every number at the top, and the names behind each number below. The number read at the top is the heading found below.
+
+- **The summary** is one card of figures and no names, in two labelled rows.
+  - **To see:** the user's own Need, Overdue, Due soon and Current, across every Team they belong to.
+  - **To decide,** for a Coordinator: "No one going" for each Committee Team they coordinate ("No Caregiver yet" for a Standing Team), Circumstances up for review, and Uncovered. An Admin also sees who the last Import flagged and the days since the last Import, marked as a warning once it is past the reminder age.
+- **A figure jumps to its group** below and opens it. Current goes on to the user's list, and the Import age to Import in Settings.
+- **The groups** are a column that open and close, in order of urgency, with the urgent ones already open: Needs, Overdue, Due soon. Then, under "As Coordinator": one group per coordinated Team for what has no one going, then Circumstances up for review, flagged by the last Import (Admin only), and Uncovered.
+- **A row** in a group is a Person or Household that opens their page, with the same state shape and words as the Care list. A long group shows its first rows and a link onward to the list it came from.
+- **Empty groups are left out,** and each part says so plainly when nothing is waiting ("Nobody on your lists is due. Everyone is Current.").
+- **Someone who coordinates two Teams** sees a figure and a group for each, named by Team.
+- There are no tabs: nothing is hidden behind a choice the user has to make first.
+
+**Phone:** the summary, then one column of groups. **Large screen:** the user's own groups on the left and the Coordinator's on the right.
+
+This replaces the "My Teams" cards in the sections above: Teams are reached from Plan, and Home is organised by what is waiting, not by Team.
+
+This was chosen from six prototyped designs. The page began as "two hats", what I should see and what I should decide, and was then split into a summary and a detail. Figures that act as tabs, and a tab for each Team, were not chosen; nor were a single ranked "next up" list or a card per Team. The prototypes are on the `prototype` branch.
+
 ---
 
 ## 2. Care list
