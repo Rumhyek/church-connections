@@ -1,0 +1,656 @@
+/* Insights variant C, "Every Rule on one table". Laptop first (1366 wide): the table in its own scroll box (a sticky
+   header row and a sticky Rule column) beside a sticky side card of about 380px, as Timelines variant B.
+   The sums, at 1366: the page content is about 1318 wide; less the card (380) and the gap (24) leaves about 912 for the
+   scroll box. The table needs Rule 200 + two Lift columns 2 x 144 + Arrival trend 160 + Current 136 + Rests on 104
+   = 888, so it fits without sideways scroll. Below 1100 the card falls under the table; the table keeps its Rule
+   column sticky and scrolls sideways when it must.
+   Colors are theme tokens only; groups are told apart by hatching, dash patterns and direct labels, never color alone. */
+
+.ic {
+    --side-w: 380px;
+    --rule-w: 200px;
+    --micro-w: 144px;
+    --trend-w: 160px;
+    --cur-w: 136px;
+    --num-w: 104px;
+    /* One bar row in a Lift micro chart; the header's legend uses the same pitch. */
+    --pitch: 20px;
+
+    max-width: 1800px;
+    gap: var(--space-4);
+}
+
+.ic-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+/* A restrained page title: the h1 at section size. */
+.ic-h1 {
+    font-size: var(--font-size-h2);
+}
+
+.ic-head p {
+    max-width: 70ch;
+}
+
+/* The pattern definitions take no room. */
+.ic-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.hatch-bg {
+    fill: var(--color-surface);
+}
+
+.hatch-line {
+    stroke: var(--color-muted);
+    stroke-width: 2;
+}
+
+/* ---------- Table and side card ---------- */
+
+.ic-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.ic-table-sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.ic-table-h {
+    font-size: var(--font-size-h3);
+}
+
+/* Its own scroll box, so the header row and the Rule column can stick. */
+.ic-scroll {
+    overflow: auto;
+    max-height: calc(100vh - 140px);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    scrollbar-width: thin;
+}
+
+.ic-table {
+    width: 100%;
+    min-width: calc(var(--rule-w) + 2 * var(--micro-w) + var(--trend-w) + var(--cur-w) + var(--num-w));
+    table-layout: fixed;
+    /* Separate borders: collapsed borders do not travel with sticky cells. */
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.col-rule { width: var(--rule-w); }
+.col-micro { width: var(--micro-w); }
+.col-trend { width: var(--trend-w); }
+.col-cur { width: var(--cur-w); }
+.col-num { width: var(--num-w); }
+
+.ic-table th,
+.ic-table td {
+    padding: var(--space-2);
+    border-bottom: var(--border);
+    vertical-align: middle;
+}
+
+/* ---------- Header row ---------- */
+
+.ic-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--color-ground);
+    border-bottom: 2px solid var(--color-line);
+    vertical-align: bottom;
+    text-align: left;
+    font-weight: var(--font-weight-normal);
+    line-height: var(--line-height-heading);
+}
+
+.ic-table thead .h-rule {
+    left: 0;
+    z-index: 6;
+    border-right: var(--border);
+}
+
+.h-t,
+.h-s {
+    display: block;
+    font-size: var(--font-size-small);
+}
+
+.h-t {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-ink);
+}
+
+.h-s {
+    color: var(--color-muted);
+}
+
+/* The order of the bars, top to bottom, at the bars' own pitch. */
+.h-legend {
+    list-style: none;
+    margin: var(--space-1) 0 0;
+    padding: 0;
+}
+
+.h-legend li {
+    height: var(--pitch);
+    font-size: var(--font-size-small);
+    line-height: var(--pitch);
+    white-space: nowrap;
+    color: var(--color-ink);
+}
+
+.h-num {
+    text-align: right;
+}
+
+/* ---------- Team row headings ---------- */
+
+.team-row th,
+.team-row td {
+    padding: var(--space-3) var(--space-2) var(--space-1);
+    background: var(--color-surface);
+    border-bottom: 2px solid var(--color-line);
+}
+
+.ic-table tbody .team {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+    text-align: left;
+    white-space: nowrap;
+}
+
+/* ---------- Rule rows ---------- */
+
+.ic-table tbody .rule-cell {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    padding: var(--space-1);
+    background: var(--color-surface);
+    border-right: var(--border);
+    text-align: left;
+    font-weight: var(--font-weight-normal);
+}
+
+/* The whole Rule cell is the button. */
+.pick {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2);
+    border: 2px solid transparent;
+    border-radius: var(--radius-row);
+    background: transparent;
+    color: var(--color-ink);
+    text-align: left;
+    line-height: var(--line-height-heading);
+    cursor: pointer;
+}
+
+.pick:hover {
+    border-color: var(--color-line);
+}
+
+.pick:hover .pick-name span {
+    text-decoration: underline;
+}
+
+.pick-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.pick-conf {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+/* The selected row: a dark rule above and below, a tinted ground, and a check mark beside the name (in the markup). */
+.rule-row.sel > th,
+.rule-row.sel > td {
+    background: var(--color-ground);
+    border-top: 2px solid var(--color-ink);
+    border-bottom: 2px solid var(--color-ink);
+}
+
+.rule-row.sel .pick {
+    border-color: var(--color-ink);
+    background: var(--color-surface);
+}
+
+/* Only where the card sits under the table: a way down to it. */
+.to-detail {
+    display: none;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--space-2);
+    font-size: var(--font-size-small);
+}
+
+/* ---------- The small pictures ---------- */
+
+.c-micro svg,
+.spark,
+.key svg,
+.dbar,
+.axis,
+.tsvg,
+.cov,
+.unc {
+    display: block;
+    overflow: visible;
+}
+
+/* The zero line every Lift bar starts from. */
+.mc-zero,
+.d-zero {
+    stroke: var(--color-ink);
+    stroke-width: 1.5;
+}
+
+/* One face of Lift, dotted, the same place in every row. */
+.mc-ref {
+    stroke: var(--color-muted);
+    stroke-width: 1;
+    stroke-dasharray: 1 3;
+}
+
+.d-tick {
+    stroke: var(--color-line);
+    stroke-width: 1;
+}
+
+.mc-bar {
+    fill: var(--color-primary);
+}
+
+/* Not enough yet: hatched, with a dashed edge, and never a number. */
+.mc-stub {
+    stroke: var(--color-muted);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+}
+
+.mc-val,
+.d-val {
+    fill: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+.grid {
+    stroke: var(--color-line);
+    stroke-width: 1;
+}
+
+.spark-line {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.trend {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-ink);
+}
+
+.trend ::deep svg,
+.faces ::deep svg {
+    flex: none;
+}
+
+.cur {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.cur-n {
+    min-width: 3.2ch;
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+}
+
+.c-num {
+    text-align: right;
+}
+
+.num {
+    display: block;
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+/* "not enough yet" in a table cell: words, never a faint figure. */
+.nye {
+    display: block;
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    line-height: var(--line-height-heading);
+}
+
+/* ---------- The side card ---------- */
+
+.ic-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.side-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.side-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.side-h {
+    font-size: var(--font-size-h3);
+}
+
+.close {
+    flex: none;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-small);
+}
+
+.rule-sentence {
+    padding: var(--space-3);
+    background: var(--color-ground);
+    border-radius: var(--radius-row);
+}
+
+.side-sub {
+    font-size: var(--font-size-body);
+}
+
+/* One comparison: its sentence, the Lift bars with counts, the Arrival trend lines. */
+.cmp {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+.cmp-h {
+    font-size: var(--font-size-body);
+}
+
+.cmp-sub {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+.gen {
+    font-weight: var(--font-weight-bold);
+}
+
+.sub-h {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.dg-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.dg {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.dg-head {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.dg-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.not-enough {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 2px dashed var(--color-line);
+    border-radius: var(--radius-row);
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.not-enough svg {
+    flex: none;
+}
+
+.axis-t,
+.t-month,
+.u-num {
+    fill: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.t-lab {
+    fill: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+/* The Arrival trend chart: the whole face scale down the left, lines told apart by their dash. */
+.tchart {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+    max-width: 100%;
+    overflow-x: auto;
+    color: var(--color-ink);
+}
+
+.faces {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+}
+
+.face-slot {
+    display: flex;
+    align-items: center;
+    height: 30px;
+}
+
+.tl {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Same Caregiver / on time: solid. */
+.tl-0 {
+    stroke: var(--color-primary);
+    stroke-width: 3;
+}
+
+/* Small set / a little late: dashed. */
+.tl-1 {
+    stroke: var(--color-ink);
+    stroke-width: 2.5;
+    stroke-dasharray: 8 5;
+}
+
+/* Rotating / very late: dotted. */
+.tl-2 {
+    stroke: var(--color-muted);
+    stroke-width: 3.5;
+    stroke-dasharray: 0.5 6;
+}
+
+.big {
+    font-size: var(--font-size-h3);
+}
+
+.cov-line {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.u-col {
+    fill: var(--color-ink);
+}
+
+.settings-link {
+    align-self: flex-start;
+    font-size: var(--font-size-small);
+}
+
+/* "How to read this". */
+.howto {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.howto dt {
+    font-weight: var(--font-weight-bold);
+}
+
+.howto dd {
+    margin: 0;
+}
+
+.key {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.key li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.key svg {
+    flex: none;
+}
+
+/* Said once, plainly, in both states of the card. */
+.limits {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    background: var(--color-ground);
+    border-radius: var(--radius-row);
+}
+
+/* ---------- 1100px and up: the card beside the table, sticky under the shell's top bar ---------- */
+
+@media (min-width: 1100px) {
+    .ic-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-w);
+        align-items: start;
+    }
+
+    .ic-side {
+        position: sticky;
+        top: calc(var(--target-min) + var(--space-6) + var(--space-3));
+        max-height: calc(100vh - var(--target-min) - var(--space-6) * 2);
+        overflow-y: auto;
+    }
+}
+
+/* Under the table, the selected row offers a way down to its detail. */
+@media (max-width: 1099px) {
+    .rule-row.sel .to-detail {
+        display: flex;
+    }
+}
+
+/* ---------- Phone: a narrower Rule column, the pictures scroll sideways ---------- */
+
+@media (max-width: 699px) {
+    .ic {
+        --rule-w: 152px;
+    }
+
+    .ic-scroll {
+        max-height: 75vh;
+    }
+
+    .howto {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0;
+    }
+
+    .howto dd {
+        margin-bottom: var(--space-2);
+    }
+}

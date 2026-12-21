@@ -1,0 +1,581 @@
+@* Insights variant C, "Every Rule on one table": the page opens on one table, in the wall-planner spirit of the chosen
+   Timelines page (variant B), so the Admin learns something before choosing anything. One row per Rule, grouped under
+   its Team as a small row heading, in the fixed order of Settings (never sorted by a figure). Each column holds a tiny,
+   identical picture on the same scale in every row, so the eye compares honestly down a column:
+   "Rule" (its name, and quietly its Continuity and Interval as configured), "Who goes" (three Lift bars from zero, one
+   per Continuity pattern, or a hatched stub for not enough yet), "How often" (the same for on time, a little late, very
+   late), "Arrival trend" (one sparkline on the whole 1 to 5 face scale with the first and last month as faces),
+   "Current" (the latest percent with a 0 to 100 sparkline) and "Rests on" (the Connections with Mood behind the row).
+   Selecting a Rule fills the side card with its detail, as the Timelines card does, so the rows never move; before
+   that the card holds "How to read this". The limits paragraph sits at the foot of the card in both states.
+   The bet: the Admin's real first question is "which Rule should we talk about?", and a calm table of identical small
+   pictures answers it without ranking anything. No Caregiver names anywhere on this page. *@
+@using System.Globalization
+
+<div class="page ic">
+    <header class="ic-head">
+        <h1 class="ic-h1">Insights</h1>
+        <p class="muted">Every Rule on one table, each row drawn the same way on the same scales. Read down a column to see which Rule is worth talking about, then select it for the detail. Insights never changes a Rule.</p>
+    </header>
+
+    @* The hatching for "not enough yet", defined once for every chart on the page. *@
+    <svg class="ic-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+            <pattern id="ic-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+                <rect class="hatch-bg" x="0" y="0" width="6" height="6" />
+                <line class="hatch-line" x1="1" y1="0" x2="1" y2="6" />
+            </pattern>
+        </defs>
+    </svg>
+
+    <div class="ic-main">
+        @* ---------- The table: every Rule, every column the same picture ---------- *@
+        <section class="ic-table-sec" aria-labelledby="ic-table-h">
+            <h2 id="ic-table-h" class="ic-table-h">Every Rule, by Team</h2>
+            <div class="ic-scroll" tabindex="0" role="region" aria-labelledby="ic-table-h">
+                <table class="ic-table">
+                    <caption class="visually-hidden">Every Rule, grouped by Team in a fixed order: Lift by Continuity and by Interval, the Arrival trend, the percent Current, and the Connections with Mood each row rests on. Select a Rule for its detail.</caption>
+                    <colgroup>
+                        <col class="col-rule" />
+                        <col class="col-micro" />
+                        <col class="col-micro" />
+                        <col class="col-trend" />
+                        <col class="col-cur" />
+                        <col class="col-num" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="h-rule">
+                                <span class="h-t">Rule</span>
+                                <span class="h-s">as configured</span>
+                            </th>
+                            @foreach (var c in Cmps(null))
+                            {
+                                <th scope="col" class="h-micro">
+                                    <span class="h-t">@c.Title</span>
+                                    <span class="h-s">@c.Sub</span>
+                                    <ol class="h-legend">
+                                        @foreach (var label in c.Labels)
+                                        {
+                                            <li>@label</li>
+                                        }
+                                    </ol>
+                                </th>
+                            }
+                            <th scope="col">
+                                <span class="h-t">Arrival trend</span>
+                                <span class="h-s">12 months, faces 1 to 5</span>
+                            </th>
+                            <th scope="col">
+                                <span class="h-t">Current</span>
+                                <span class="h-s">now, and 12 months</span>
+                            </th>
+                            <th scope="col" class="h-num">
+                                <span class="h-t">Rests on</span>
+                                <span class="h-s">Connections with Mood</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    @foreach (var team in PrototypeData.Teams)
+                    {
+                        var teamRows = rows.Where(r => r.Rule.TeamKey == team.Key).ToList();
+                        if (teamRows.Count > 0)
+                        {
+                            <tbody>
+                                <tr class="team-row">
+                                    <th scope="rowgroup" class="team">@team.Name</th>
+                                    <td colspan="5" class="team-fill"></td>
+                                </tr>
+                                @foreach (var row in teamRows)
+                                {
+                                    var id = row.Rule.Id;
+                                    var on = selectedId == id;
+                                    <tr class="@(on ? "rule-row sel" : "rule-row")">
+                                        <th scope="row" class="rule-cell">
+                                            <button type="button" class="pick" aria-pressed="@(on ? "true" : "false")" @onclick="() => Pick(id)">
+                                                <span class="pick-name">
+                                                    @if (on)
+                                                    {
+                                                        <Icon Name="check" Size="18" />
+                                                    }
+                                                    <span>@row.Rule.ShortName</span>
+                                                </span>
+                                                <span class="pick-conf">@Configured(row.Rule)</span>
+                                            </button>
+                                            @if (on)
+                                            {
+                                                <a class="to-detail" href="insights#ic-side">Detail below the table</a>
+                                            }
+                                        </th>
+
+                                        @foreach (var c in Cmps(row.Data))
+                                        {
+                                            <td class="c-micro">
+                                                <svg class="micro" width="120" height="60" viewBox="0 0 120 60" role="img" aria-label="@MicroLabel(c)">
+                                                    <line class="mc-ref" x1="@F2(1 + MicroPerFace)" x2="@F2(1 + MicroPerFace)" y1="0" y2="60" />
+                                                    @for (var i = 0; i < c.Groups.Length; i++)
+                                                    {
+                                                        var g = c.Groups[i];
+                                                        var top = i * 20;
+                                                        if (g.Connections >= Minimum)
+                                                        {
+                                                            var w = BarWidth(g.Lift, MicroPerFace);
+                                                            <rect class="mc-bar" x="1" y="@(top + 5)" width="@F2(w)" height="10" />
+                                                            <g><text class="mc-val" x="@F2(1 + w + 4)" y="@(top + 15)">@LiftText(g.Lift)</text></g>
+                                                        }
+                                                        else
+                                                        {
+                                                            <rect class="mc-stub" x="1.5" y="@(top + 4)" width="12" height="12" fill="url(#ic-hatch)" />
+                                                        }
+                                                    }
+                                                    <line class="mc-zero" x1="1" x2="1" y1="0" y2="60" />
+                                                </svg>
+                                            </td>
+                                        }
+
+                                        <td class="c-trend">
+                                            @if (row.Trend is { } t)
+                                            {
+                                                <div class="trend">
+                                                    <MoodFace Value="@Face(t[0])" Size="22" />
+                                                    <svg class="spark" width="80" height="40" viewBox="0 0 80 40" role="img" aria-label="@RowTrendLabel(t)">
+                                                        <line class="grid" x1="0" x2="80" y1="4" y2="4" />
+                                                        <line class="grid" x1="0" x2="80" y1="20" y2="20" />
+                                                        <line class="grid" x1="0" x2="80" y1="36" y2="36" />
+                                                        <polyline class="spark-line" points="@MoodSpark(t)" />
+                                                    </svg>
+                                                    <MoodFace Value="@Face(t[^1])" Size="22" />
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <span class="nye">not enough yet</span>
+                                            }
+                                        </td>
+
+                                        <td class="c-cur">
+                                            <div class="cur">
+                                                <strong class="cur-n">@(row.Data.CoveragePercent[^1])%</strong>
+                                                <svg class="spark" width="72" height="32" viewBox="0 0 72 32" role="img" aria-label="@CurrentLabel(row.Data.CoveragePercent)">
+                                                    <line class="grid" x1="0" x2="72" y1="2" y2="2" />
+                                                    <line class="grid" x1="0" x2="72" y1="30" y2="30" />
+                                                    <polyline class="spark-line" points="@CurrentSpark(row.Data.CoveragePercent)" />
+                                                </svg>
+                                            </div>
+                                        </td>
+
+                                        <td class="c-num">
+                                            <span class="num">@row.RestsOn</span>
+                                            @if (!row.AnyEnough)
+                                            {
+                                                <span class="nye">not enough yet</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        }
+                    }
+                </table>
+            </div>
+        </section>
+
+        @* ---------- The side card: "How to read this" until a Rule is selected, then that Rule ---------- *@
+        <aside id="ic-side" class="ic-side" aria-labelledby="ic-side-h">
+            @if (Selected is { } sel)
+            {
+                <div class="side-top">
+                    <div class="side-title">
+                        <p class="small muted">@sel.TeamName</p>
+                        <h2 id="ic-side-h" class="side-h">@sel.Rule.ShortName</h2>
+                    </div>
+                    <button type="button" class="btn btn-quiet close" @onclick="Clear">
+                        <Icon Name="close" Size="20" />
+                        <span>Close</span>
+                    </button>
+                </div>
+                <p class="rule-sentence">@sel.Rule.Sentence</p>
+
+                @foreach (var c in Cmps(sel.Data))
+                {
+                    var drawn = c.Groups.Select((g, i) => (g, i)).Where(x => x.g.Connections >= Minimum).ToList();
+                    <section class="cmp" aria-labelledby="@($"ic-{c.Id}-h")">
+                        <h3 id="@($"ic-{c.Id}-h")" class="cmp-h">@c.Title <span class="cmp-sub">@c.Sub</span></h3>
+                        <p class="small muted">@c.Note</p>
+                        <p class="gen">@Sentence(c.Groups)</p>
+
+                        <h4 class="sub-h">Lift, in faces</h4>
+                        <ul class="dg-list">
+                            @foreach (var g in c.Groups)
+                            {
+                                <li class="dg">
+                                    <div class="dg-head">
+                                        <span class="dg-label">@Short(g.Label)</span>
+                                        <span class="small muted">@g.Connections Connections</span>
+                                    </div>
+                                    @if (g.Connections >= Minimum)
+                                    {
+                                        var w = BarWidth(g.Lift, DetailPerFace);
+                                        <svg class="dbar" width="300" height="28" viewBox="0 0 300 28" role="img" aria-label="@($"{Short(g.Label)}: Lift {LiftText(g.Lift)} faces, from {g.Connections} Connections")">
+                                            @foreach (var tick in LiftTicks)
+                                            {
+                                                <line class="@(tick == 0 ? "d-zero" : "d-tick")" x1="@F2(1 + tick * DetailPerFace)" x2="@F2(1 + tick * DetailPerFace)" y1="0" y2="28" />
+                                            }
+                                            <rect class="mc-bar" x="1" y="6" width="@F2(w)" height="16" />
+                                            <g><text class="d-val" x="@F2(1 + w + 6)" y="20">@LiftText(g.Lift)</text></g>
+                                        </svg>
+                                    }
+                                    else
+                                    {
+                                        <p class="not-enough">
+                                            <svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Hatched: not enough yet">
+                                                <rect class="mc-stub" x="1.5" y="1.5" width="13" height="13" fill="url(#ic-hatch)" />
+                                            </svg>
+                                            <span>Not enough yet. @(Minimum - g.Connections) more Connections with Mood needed.</span>
+                                        </p>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        <svg class="axis" width="300" height="20" viewBox="0 0 300 20" role="img" aria-label="Lift scale from 0 to 1.5 faces, the same for every group">
+                            @foreach (var tick in LiftTicks)
+                            {
+                                <g><text class="axis-t" x="@F2(1 + tick * DetailPerFace)" y="15" text-anchor="@(tick == 0 ? "start" : "middle")">@F1(tick)</text></g>
+                            }
+                        </svg>
+
+                        <h4 class="sub-h">Arrival trend</h4>
+                        @if (drawn.Count == 0)
+                        {
+                            <p class="not-enough">Not enough yet in any group to draw an Arrival trend.</p>
+                        }
+                        else
+                        {
+                            <div class="tchart">
+                                <div class="faces" aria-hidden="true">
+                                    @for (var v = 5; v >= 1; v--)
+                                    {
+                                        <span class="face-slot"><MoodFace Value="@v" Size="22" /></span>
+                                    }
+                                </div>
+                                <svg class="tsvg" width="304" height="166" viewBox="0 0 304 166" role="img" aria-label="@DetailTrendLabel(c.Title, drawn)">
+                                    @for (var v = 1; v <= 5; v++)
+                                    {
+                                        <line class="grid" x1="0" x2="150" y1="@F2(TY(v))" y2="@F2(TY(v))" />
+                                    }
+                                    @foreach (var d in drawn)
+                                    {
+                                        <polyline class="@($"tl tl-{d.i}")" points="@TrendPoints(d.g.Trend)" />
+                                    }
+                                    @foreach (var lab in EndLabels(drawn))
+                                    {
+                                        <g>
+                                            <line class="@($"tl tl-{lab.Index}")" x1="156" x2="170" y1="@F2(lab.Y)" y2="@F2(lab.Y)" />
+                                            <text class="t-lab" x="174" y="@F2(lab.Y + 5)">@lab.Text</text>
+                                        </g>
+                                    }
+                                    <g><text class="t-month" x="2" y="161">@FirstMonth</text></g>
+                                    <g><text class="t-month" x="150" y="161" text-anchor="end">@LastMonth</text></g>
+                                </svg>
+                            </div>
+                            @if (drawn.Count < c.Groups.Length)
+                            {
+                                <p class="small muted">Not drawn, not enough yet: @(NotDrawn(c.Groups)).</p>
+                            }
+                        }
+                    </section>
+                }
+
+                <section class="cmp" aria-labelledby="ic-cov-h">
+                    @{
+                        var cov = sel.Data.CoveragePercent;
+                        var unc = sel.Data.Uncovered;
+                        var uMax = Math.Max(5, unc.Max());
+                    }
+                    <h3 id="ic-cov-h" class="cmp-h">Coverage</h3>
+                    <p><strong class="big">@(cov[^1])%</strong> of covered Persons are Current now; @(cov[0])% were a year ago.</p>
+                    <svg class="cov" width="300" height="116" viewBox="0 0 300 116" role="img" aria-label="@($"Percent of covered Persons Current over the last 12 months, on a scale from 0 to 100%, from {cov[0]}% to {cov[^1]}%")">
+                        @foreach (var level in new[] { 0, 50, 100 })
+                        {
+                            <line class="grid" x1="44" x2="300" y1="@F2(CY(level))" y2="@F2(CY(level))" />
+                            <g><text class="axis-t" x="0" y="@F2(CY(level) + 5)">@level%</text></g>
+                        }
+                        <polyline class="cov-line" points="@CoveragePoints(cov)" />
+                        <g><text class="t-month" x="44" y="112">@FirstMonthYear</text></g>
+                        <g><text class="t-month" x="300" y="112" text-anchor="end">@LastMonthYear</text></g>
+                    </svg>
+
+                    <p>Uncovered Persons now: <strong>@(unc[^1])</strong>; @(unc[0]) a year ago.</p>
+                    <svg class="unc" width="300" height="80" viewBox="0 0 300 80" role="img" aria-label="@($"Uncovered Persons each month for 12 months, oldest first: {string.Join(", ", unc)}")">
+                        @for (var i = 0; i < unc.Length; i++)
+                        {
+                            var h = unc[i] * 36.0 / uMax;
+                            var x = i * 25 + 5;
+                            <rect class="u-col" x="@x" y="@F2(58 - h)" width="15" height="@F2(h)" />
+                            <g><text class="u-num" x="@F2(x + 7.5)" y="@F2(58 - h - 4)" text-anchor="middle">@(unc[i])</text></g>
+                        }
+                        <line class="d-zero" x1="0" x2="300" y1="58" y2="58" />
+                        <g><text class="t-month" x="0" y="76">@FirstMonth</text></g>
+                        <g><text class="t-month" x="300" y="76" text-anchor="end">@LastMonth</text></g>
+                    </svg>
+                </section>
+
+                <a class="btn btn-quiet settings-link" href="/settings">
+                    <Icon Name="settings" Size="20" />
+                    <span>Open this Rule in Settings</span>
+                </a>
+            }
+            else
+            {
+                <h2 id="ic-side-h" class="side-h">How to read this</h2>
+                <p>Each row is one Rule. Every small picture uses the same scale in every row, so read down a column to compare. Nothing here is a grade.</p>
+                <dl class="howto">
+                    <dt>Rule</dt>
+                    <dd>Its name, then its Continuity and Interval as configured.</dd>
+                    <dt>Who goes</dt>
+                    <dd>Lift for each Continuity pattern people actually had, top to bottom: same Caregiver, small set, rotating.</dd>
+                    <dt>How often</dt>
+                    <dd>Lift by the Interval actually achieved: on time, a little late (up to half an Interval late), very late (more than half an Interval late).</dd>
+                    <dt>Arrival trend</dt>
+                    <dd>How the Person seems to be doing over time: Mood on Arrival over 12 months, on the whole scale from Distressed to Joyful. The faces are the first and the last month.</dd>
+                    <dt>Current</dt>
+                    <dd>The percent of covered Persons who are Current now, and the last 12 months on a scale from 0 to 100%.</dd>
+                    <dt>Rests on</dt>
+                    <dd>How many Connections with Mood the row rests on.</dd>
+                </dl>
+
+                <h3 class="side-sub">Lift</h3>
+                <p>Departure minus Arrival, in faces: the apparent effect of one Connection. Bars start at zero.</p>
+                <ul class="key">
+                    <li>
+                        <svg width="72" height="20" viewBox="0 0 72 20" role="img" aria-label="Sample: a bar of Lift 0.8 faces with its value">
+                            <rect class="mc-bar" x="1" y="5" width="@F2(0.8 * MicroPerFace)" height="10" />
+                            <line class="mc-zero" x1="1" x2="1" y1="0" y2="20" />
+                            <g><text class="mc-val" x="@F2(1 + 0.8 * MicroPerFace + 4)" y="15">+0.8</text></g>
+                        </svg>
+                        <span>A bar and its value</span>
+                    </li>
+                    <li>
+                        <svg width="72" height="20" viewBox="0 0 72 20" role="img" aria-label="Sample: the dotted line at one face of Lift">
+                            <line class="mc-zero" x1="1" x2="1" y1="0" y2="20" />
+                            <line class="mc-ref" x1="@F2(1 + MicroPerFace)" x2="@F2(1 + MicroPerFace)" y1="0" y2="20" />
+                        </svg>
+                        <span>The dotted line is one face</span>
+                    </li>
+                    <li>
+                        <svg width="72" height="20" viewBox="0 0 72 20" role="img" aria-label="Sample: a hatched stub, not enough yet">
+                            <rect class="mc-stub" x="1.5" y="4" width="12" height="12" fill="url(#ic-hatch)" />
+                            <line class="mc-zero" x1="1" x2="1" y1="0" y2="20" />
+                        </svg>
+                        <span>Hatched stub: not enough yet, fewer than @Minimum Connections with Mood, so no figure</span>
+                    </li>
+                </ul>
+                <p class="small muted">Select a Rule to see its detail here.</p>
+            }
+
+            <div class="limits">
+                <h3 class="side-sub">What this can show</h3>
+                <p>One congregation produces small numbers, and the faces are subjective. Insights shows patterns worth discussing, not proof. A Person's stated Preference always outranks an inferred pattern.</p>
+            </div>
+        </aside>
+    </div>
+</div>
+
+@code {
+    // A comparison below this many Connections with Mood shows its count and "not enough yet", never a figure.
+    private const int Minimum = 20;
+
+    // Every Lift picture runs from zero to one and a half faces, the same in every row and in the card.
+    private const double LiftMax = 1.5;
+    private const double MicroPerFace = 48;
+    private const double DetailPerFace = 140;
+    private static readonly double[] LiftTicks = [0, 0.5, 1, 1.5];
+
+    private static readonly string[] ContinuityLabels = ["Same Caregiver", "Small set", "Rotating"];
+    private static readonly string[] IntervalLabels = ["On time", "A little late", "Very late"];
+
+    /// <summary>One Rule's row: its Insights, its Arrival trend as a whole (null when no group has enough), what it rests on.</summary>
+    private sealed record RowView(Rule Rule, string TeamName, InsightSet Data, double[]? Trend, int RestsOn, bool AnyEnough);
+
+    /// <summary>One comparison (Who goes or How often) and its groups, in their fixed order.</summary>
+    private sealed record Cmp(string Id, string Title, string Sub, string Note, string[] Labels, InsightGroup[] Groups);
+
+    /// <summary>A direct label at the end of an Arrival trend line, pushed apart from its neighbours.</summary>
+    private sealed record EndLabel(int Index, string Text, double Y);
+
+    private List<RowView> rows = [];
+    private int? selectedId;
+
+    private RowView? Selected => rows.FirstOrDefault(r => r.Rule.Id == selectedId);
+
+    protected override void OnInitialized()
+    {
+        // Fixed order: by Team, then the Rules as listed in Settings. Never sorted by a figure.
+        rows = PrototypeData.Teams
+            .SelectMany(t => PrototypeData.Rules.Where(r => r.TeamKey == t.Key))
+            .Select(Build)
+            .ToList();
+    }
+
+    private static RowView Build(Rule rule)
+    {
+        var data = PrototypeData.InsightsFor(rule.Id);
+
+        // Every Connection with Mood falls in exactly one Continuity pattern, so those groups are the Rule's whole:
+        // the row rests on their total, and its Arrival trend is their average, weighted by Connections, over the
+        // groups with enough.
+        var enough = data.Continuity.Where(g => g.Connections >= Minimum).ToList();
+        double[]? trend = null;
+        if (enough.Count > 0)
+        {
+            var total = enough.Sum(g => g.Connections);
+            trend = Enumerable.Range(0, 12)
+                .Select(i => enough.Sum(g => g.Trend[i] * g.Connections) / total)
+                .ToArray();
+        }
+
+        var restsOn = data.Continuity.Sum(g => g.Connections);
+        var anyEnough = data.Continuity.Concat(data.Interval).Any(g => g.Connections >= Minimum);
+        return new RowView(rule, PrototypeData.TeamByKey(rule.TeamKey).Name, data, trend, restsOn, anyEnough);
+    }
+
+    // The two comparisons; with no data, only their titles and labels (for the table header).
+    private static Cmp[] Cmps(InsightSet? d) =>
+    [
+        new("who", "Who goes", "Lift by Continuity", "Who actually went: the same Caregiver, a small set, or someone different each time.",
+            ContinuityLabels, d?.Continuity ?? Array.Empty<InsightGroup>()),
+        new("often", "How often", "Lift by Interval", "How often Connections actually happened against the Rule's Interval: on time, up to half an Interval late, or more than half an Interval late.",
+            IntervalLabels, d?.Interval ?? Array.Empty<InsightGroup>()),
+    ];
+
+    // "Rotating (8 Connections)", for the groups an Arrival trend chart leaves out.
+    private static string NotDrawn(InsightGroup[] groups) =>
+        JoinAnd(groups.Where(g => g.Connections < Minimum).Select(g => $"{Short(g.Label)} ({g.Connections} Connections)").ToList());
+
+    private void Pick(int id) => selectedId = selectedId == id ? null : id;
+
+    private void Clear() => selectedId = null;
+
+    // ---------- Words ----------
+
+    // "Same Caregiver, every year".
+    private static string Configured(Rule r)
+    {
+        var who = r.Continuity switch
+        {
+            "Any" => "Anyone",
+            "Rotate" => "Rotating",
+            _ => r.Continuity,
+        };
+        return $"{who}, {r.IntervalText}";
+    }
+
+    private static string Short(string label) => label switch
+    {
+        "Up to half an Interval late" => "A little late",
+        "More than half an Interval late" => "Very late",
+        _ => label,
+    };
+
+    private static string Phrase(string label) => label switch
+    {
+        "Same Caregiver" => "with the same Caregiver",
+        "Small set" => "with a small set",
+        "Rotating" => "with someone different each time",
+        "On time" => "when on time",
+        "Up to half an Interval late" => "when a little late",
+        "More than half an Interval late" => "when very late",
+        _ => label,
+    };
+
+    private static string JoinAnd(List<string> items) => items.Count switch
+    {
+        0 => "",
+        1 => items[0],
+        _ => string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1],
+    };
+
+    // One sentence per comparison. A difference is stated only between groups that both have enough.
+    private static string Sentence(InsightGroup[] groups)
+    {
+        var enough = groups.Where(g => g.Connections >= Minimum).ToList();
+        var few = groups.Where(g => g.Connections < Minimum).Select(g => Short(g.Label)).ToList();
+        var fewTail = few.Count == 0 ? "" : $"; not enough yet for {JoinAnd(few)}";
+
+        if (enough.Count == 0)
+            return $"Not enough yet to compare: no group has {Minimum} Connections with Mood.";
+        if (enough.Count == 1)
+            return $"Not enough yet to compare: only {Short(enough[0].Label)} has {Minimum} or more Connections with Mood.";
+
+        var hi = enough.OrderByDescending(g => R(g.Lift)).First();
+        var lo = enough.OrderBy(g => R(g.Lift)).First();
+        var diff = R(hi.Lift) - R(lo.Lift);
+        if (diff < 0.15)
+            return $"Lift was about the same {JoinAnd(enough.Select(g => Phrase(g.Label)).ToList())}, {F1(diff)} faces apart{fewTail}.";
+        return $"Lift was {LiftText(hi.Lift)} faces {Phrase(hi.Label)} and {LiftText(lo.Lift)} {Phrase(lo.Label)}, a difference of {F1(diff)} faces{fewTail}.";
+    }
+
+    private static string MicroLabel(Cmp c) =>
+        $"{c.Title}, Lift from zero: " + string.Join("; ", c.Groups.Select(g => g.Connections >= Minimum
+            ? $"{Short(g.Label)} {LiftText(g.Lift)} faces from {g.Connections} Connections"
+            : $"{Short(g.Label)} not enough yet, {g.Connections} Connections"));
+
+    private static string RowTrendLabel(double[] t) =>
+        $"Arrival trend for the Rule over 12 months, on the face scale 1 to 5: from {F1(t[0])}, {Anchor(t[0])}, to {F1(t[^1])}, {Anchor(t[^1])}";
+
+    private static string CurrentLabel(int[] p) =>
+        $"Percent Current over 12 months, on a scale from 0 to 100%: from {p[0]}% to {p[^1]}%";
+
+    private static string DetailTrendLabel(string title, List<(InsightGroup g, int i)> drawn) =>
+        $"Arrival trend over 12 months by {title}, on the face scale 1 to 5: " +
+        string.Join("; ", drawn.Select(d => $"{Short(d.g.Label)} from {F1(d.g.Trend[0])}, {Anchor(d.g.Trend[0])}, to {F1(d.g.Trend[^1])}, {Anchor(d.g.Trend[^1])}"));
+
+    private static string FirstMonth => PrototypeData.Today.AddMonths(-11).ToString("MMM", CultureInfo.InvariantCulture);
+    private static string LastMonth => PrototypeData.Today.ToString("MMM", CultureInfo.InvariantCulture);
+    private static string FirstMonthYear => PrototypeData.Today.AddMonths(-11).ToString("MMM yyyy", CultureInfo.InvariantCulture);
+    private static string LastMonthYear => PrototypeData.Today.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+
+    // ---------- Numbers ----------
+
+    private static double R(double v) => Math.Round(v, 1);
+    private static string F1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+    private static string F2(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string LiftText(double v) => (R(v) < 0 ? "-" : "+") + Math.Abs(R(v)).ToString("0.0", CultureInfo.InvariantCulture);
+    private static int Face(double v) => Math.Clamp((int)Math.Round(v), 1, 5);
+    private static string Anchor(double v) => PrototypeData.MoodAnchors[Face(v) - 1];
+
+    // A Lift bar from zero; a negative Lift draws nothing and its value says so.
+    private static double BarWidth(double lift, double perFace) => Math.Clamp(lift, 0, LiftMax) * perFace;
+
+    // Table sparklines: the whole 1 to 5 face scale (y 4 to 36) and 0 to 100% (y 2 to 30).
+    private static string MoodSpark(double[] values) => string.Join(" ",
+        values.Select((v, i) => $"{F2(2 + i * 76.0 / (values.Length - 1))},{F2(4 + (5 - v) * 8)}"));
+
+    private static string CurrentSpark(int[] values) => string.Join(" ",
+        values.Select((v, i) => $"{F2(2 + i * 68.0 / (values.Length - 1))},{F2(2 + (100 - v) * 0.28)}"));
+
+    // Card charts: faces 1 to 5 at y 135 to 15, so the face column beside them lines up; 0 to 100% at y 88 to 8.
+    private static double TY(double v) => 15 + (5 - v) * 30;
+    private static double CY(double v) => 8 + (100 - v) * 0.8;
+
+    private static string TrendPoints(double[] values) => string.Join(" ",
+        values.Select((v, i) => $"{F2(4 + i * 146.0 / (values.Length - 1))},{F2(TY(v))}"));
+
+    private static string CoveragePoints(int[] values) => string.Join(" ",
+        values.Select((v, i) => $"{F2(48 + i * 248.0 / (values.Length - 1))},{F2(CY(v))}"));
+
+    private static List<EndLabel> EndLabels(List<(InsightGroup g, int i)> drawn)
+    {
+        var list = drawn
+            .Select(d => new EndLabel(d.i, Short(d.g.Label), TY(d.g.Trend[^1])))
+            .OrderBy(l => l.Y)
+            .ToList();
+        for (var k = 1; k < list.Count; k++)
+        {
+            if (list[k].Y - list[k - 1].Y < 18) list[k] = list[k] with { Y = list[k - 1].Y + 18 };
+        }
+        var overflow = list.Count > 0 ? list[^1].Y - 140 : 0;
+        if (overflow > 0) list = list.Select(l => l with { Y = l.Y - overflow }).ToList();
+        return list;
+    }
+}

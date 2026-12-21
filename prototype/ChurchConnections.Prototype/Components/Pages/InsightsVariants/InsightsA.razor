@@ -1,0 +1,465 @@
+@* Insights variant A, "A report you can read aloud": the page is a short written report for the chosen Rule, the
+   kind an Admin could read out at an elders' meeting or print. One centered column about 760px wide, like a document.
+   At the top the Rule chooser: pressable chips grouped by Team. Then the report on a white sheet: the Rule's name and
+   sentence, then three numbered findings. Each finding is a plain-language sentence generated from the data first,
+   then a small supporting picture, then the evidence line:
+   1. "Does it matter who goes?" For each Continuity group, the typical Arrival face and the typical Departure face
+      placed on the whole five-face scale and joined by an arrow whose length is the Lift, with the Lift in words and
+      the count of Connections beside it. A group under the minimum shows "Not enough yet" and its count instead.
+   2. "Does it matter how often?" The same form for the three Interval groups.
+   3. "Are we reaching everyone?" One 12-month line of Current covered Persons (0 to 100 shown whole, first and last
+      points labelled) and a row of monthly Uncovered counts.
+   Under findings 1 and 2, a collapsed "See the Arrival trend" disclosure with the 12-month lines, labelled at their
+   ends, a different dash per line as well as color, groups under the minimum left out with a note.
+   It ends with the limits paragraph and "Open this Rule in Settings". Print hides the chips and buttons.
+   No Caregiver is named anywhere on the page, and nothing here changes a Rule.
+   The bet: Admins are pastors and elders, not analysts; words first with a small honest picture is what they can
+   act on and repeat. *@
+@using System.Globalization
+
+<div class="page ia">
+    <header class="ia-head">
+        <h1 class="ia-h1">Insights</h1>
+        <p class="muted">A short report on whether a Rule is serving people, to read and talk over. Insights never changes a Rule: you read it and decide.</p>
+    </header>
+
+    @* ---------- Choose a Rule ---------- *@
+    <section class="chooser no-print" aria-labelledby="ia-rule-h">
+        <h2 id="ia-rule-h" class="chooser-h">Choose a Rule</h2>
+        @foreach (var team in PrototypeData.Teams.Where(t => PrototypeData.Rules.Any(r => r.TeamKey == t.Key)))
+        {
+            var labelId = $"ia-team-{team.Key}";
+            <div class="team-row">
+                <p class="label" id="@labelId">@team.Name</p>
+                <ul class="chips" aria-labelledby="@labelId">
+                    @foreach (var r in PrototypeData.Rules.Where(x => x.TeamKey == team.Key))
+                    {
+                        var id = r.Id;
+                        var on = ruleId == id;
+                        <li>
+                            <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => Choose(id)">
+                                @if (on)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                <span>@r.ShortName</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </section>
+
+    @* ---------- The report ---------- *@
+    <article class="report" aria-labelledby="ia-report-h">
+        <header class="report-head">
+            <div class="report-title">
+                <p class="label">Report for the Rule · @RuleTeam.Name · @PrototypeData.Period</p>
+                <h2 id="ia-report-h" class="report-h">@rule.ShortName</h2>
+                <p class="rule-says">@rule.Sentence</p>
+                <p class="small muted">Each comparison needs at least @Minimum Connections with Mood recorded. Below that it says "Not enough yet" and shows only the count.</p>
+            </div>
+            <button type="button" class="btn btn-quiet no-print" onclick="window.print()"><Icon Name="print" /> Print this report</button>
+        </header>
+
+        @foreach (var c in Comparisons)
+        {
+            var drawn = c.Groups.Where(g => g.Connections >= Minimum).ToList();
+            var omitted = c.Groups.Where(g => g.Connections < Minimum).ToList();
+            var total = c.Groups.Sum(g => g.Connections);
+            <section class="finding" aria-labelledby="@($"ia-f{c.Number}-h")">
+                <h3 id="@($"ia-f{c.Number}-h")" class="finding-h"><span class="num" aria-hidden="true">@c.Number</span><span><span class="visually-hidden">Finding @c.Number: </span>@c.Question</span></h3>
+
+                <p class="answer">@Finding(c.Groups)</p>
+
+                <div class="pic">
+                    <p class="how small muted">
+                        <span class="how-face how-a"><MoodFace Value="3" Size="20" /></span> typical Arrival,
+                        <span class="how-face how-d"><MoodFace Value="4" Size="20" /></span> typical Departure.
+                        The arrow's length is the Lift, on the whole five-face scale.
+                    </p>
+                    <ul class="rows">
+                        @foreach (var g in c.Groups)
+                        {
+                            var w = WordsFor(g.Label);
+                            <li class="row">
+                                <div class="row-head">
+                                    <span class="row-name">@w.Long</span>
+                                    @if (g.Connections >= Minimum)
+                                    {
+                                        <span class="row-count">from @Count(g.Connections)</span>
+                                    }
+                                </div>
+                                @if (g.Connections < Minimum)
+                                {
+                                    <p class="not-enough"><strong>Not enough yet:</strong> @Count(g.Connections) <span class="muted">(@Minimum needed)</span></p>
+                                }
+                                else
+                                {
+                                    var arr = Arrival(g);
+                                    var dep = Departure(g);
+                                    var down = dep < arr;
+                                    <div class="track-wrap">
+                                        <div class="track @(down ? "down" : "")" role="img" aria-label="@RowLabel(g)"
+                                             style="--a: @Pos(arr); --d: @Pos(dep); --lo: @Pos(Math.Min(arr, dep)); --hi: @Pos(Math.Max(arr, dep))">
+                                            @for (var t = 1; t <= 5; t++)
+                                            {
+                                                <span class="tick" style="left: @Pos(t)"></span>
+                                            }
+                                            <span class="arrow"></span>
+                                            <span class="mf mf-a"><MoodFace Value="@Face(arr)" Size="32" /></span>
+                                            <span class="mf mf-d"><MoodFace Value="@Face(dep)" Size="32" /></span>
+                                        </div>
+                                    </div>
+                                    <p class="row-lift">Lift: <strong>@Change(g.Lift)</strong></p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <div class="axis-wrap" aria-hidden="true">
+                        <div class="axis">
+                            @for (var v = 1; v <= 5; v++)
+                            {
+                                <span class="axis-tick @(v == 1 ? "first" : v == 5 ? "last" : "mid")" style="left: @Pos(v)">
+                                    <MoodFace Value="@v" Size="20" />
+                                    <span class="axis-word">@PrototypeData.MoodAnchors[v - 1]</span>
+                                </span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <p class="evidence small muted">Based on @Count(total) with Mood recorded under this Rule in the last 12 months, grouped by @c.GroupedBy.</p>
+
+                <details class="more">
+                    <summary>
+                        <span class="chev"><Icon Name="forward" Size="20" /></span>
+                        <span class="more-name">See the Arrival trend</span>
+                    </summary>
+                    <div class="more-body">
+                        <p class="small muted">The Arrival trend: how people seemed to be doing when the Caregiver arrived, month by month.</p>
+                        <p>@TrendSentence(c.Groups)</p>
+                        @if (drawn.Count > 0)
+                        {
+                            var ends = Spread(drawn.Select(g => YPct(g.Trend[^1])).ToArray(), LabelGap);
+                            <div class="tc" role="img" aria-label="@TrendLabel(drawn)">
+                                <div class="tc-y">
+                                    @for (var v = 5; v >= 1; v--)
+                                    {
+                                        <span class="tc-face" style="top: @P(YPct(v))"><MoodFace Value="@v" Size="18" /></span>
+                                    }
+                                </div>
+                                <div class="tc-plot">
+                                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                                        @for (var v = 1; v <= 5; v++)
+                                        {
+                                            <line class="grid" x1="0" x2="100" y1="@F(YPct(v))" y2="@F(YPct(v))" vector-effect="non-scaling-stroke" />
+                                        }
+                                        @for (var i = 0; i < drawn.Count; i++)
+                                        {
+                                            <polyline class="ln l@(i)" points="@TrendPoints(drawn[i].Trend)" vector-effect="non-scaling-stroke" />
+                                        }
+                                    </svg>
+                                </div>
+                                <div class="tc-labels">
+                                    @for (var i = 0; i < drawn.Count; i++)
+                                    {
+                                        <span class="tc-label" style="top: @P(ends[i])">
+                                            <svg class="swatch" width="28" height="10" aria-hidden="true" focusable="false"><line class="ln l@(i)" x1="2" y1="5" x2="26" y2="5" /></svg>
+                                            @WordsFor(drawn[i].Label).Short
+                                        </span>
+                                    }
+                                </div>
+                                <div class="tc-x small muted">
+                                    <span>@(MonthName(Months[0]))</span>
+                                    <span>@(MonthName(Months[^1]))</span>
+                                </div>
+                            </div>
+                        }
+                        @if (omitted.Count > 0)
+                        {
+                            <p class="small muted">@OmittedText(omitted)</p>
+                        }
+                    </div>
+                </details>
+            </section>
+        }
+
+        @* ---------- Finding 3: Coverage ---------- *@
+        <section class="finding" aria-labelledby="ia-f3-h">
+            <h3 id="ia-f3-h" class="finding-h"><span class="num" aria-hidden="true">3</span><span><span class="visually-hidden">Finding 3: </span>Are we reaching everyone?</span></h3>
+
+            <p class="answer">@CoverageSentence()</p>
+
+            <div class="pic">
+                <p class="label">Current, out of every 100 Persons this Rule covers</p>
+                <div class="cc" role="img" aria-label="@CoverageLabel()">
+                    <div class="cc-y">
+                        <span style="top: 0%">100</span>
+                        <span style="top: 50%">50</span>
+                        <span style="top: 100%">0</span>
+                    </div>
+                    <div class="cc-plot">
+                        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                            <line class="grid" x1="0" x2="100" y1="0" y2="0" vector-effect="non-scaling-stroke" />
+                            <line class="grid" x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke" />
+                            <line class="base" x1="0" x2="100" y1="100" y2="100" vector-effect="non-scaling-stroke" />
+                            <polyline class="ln l0" points="@CoveragePoints()" vector-effect="non-scaling-stroke" />
+                        </svg>
+                        <span class="dot" style="left: 0%; top: @P(100 - Cov[0])"></span>
+                        <span class="dot" style="left: 100%; top: @P(100 - Cov[^1])"></span>
+                        <span class="pt-label first" style="top: @P(100 - Cov[0])">@Cov[0] in 100</span>
+                        <span class="pt-label last" style="top: @P(100 - Cov[^1])">@Cov[^1] in 100</span>
+                    </div>
+                    <div class="cc-x small muted">
+                        <span>@(MonthName(Months[0]))</span>
+                        <span>@(MonthName(Months[^1]))</span>
+                    </div>
+                </div>
+
+                <p class="label" id="ia-unc-l">Uncovered Persons each month</p>
+                <ul class="unc" aria-labelledby="ia-unc-l">
+                    @for (var i = 0; i < 12; i++)
+                    {
+                        <li class="@(i == 11 ? "now" : "")">
+                            <span class="u-n">@data.Uncovered[i]</span>
+                            <span class="u-m"><span class="visually-hidden">Uncovered in </span>@(Months[i].ToString("MMM", CultureInfo.InvariantCulture))</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+
+            <p class="evidence small muted">Current: a completed Connection inside the Interval. Uncovered: a Person with an active Membership status whom no Rule covers.</p>
+        </section>
+
+        @* ---------- Limits and next step ---------- *@
+        <footer class="report-foot">
+            <p class="limits">One congregation produces small numbers, and the faces are subjective. Insights shows patterns worth discussing, not proof. A Person's stated Preference always outranks an inferred pattern.</p>
+            <a class="btn btn-quiet no-print" href="/settings"><Icon Name="settings" /> Open this Rule in Settings</a>
+        </footer>
+    </article>
+</div>
+
+@code {
+    // A comparison group needs this many Connections with Mood before it shows a figure or a line.
+    private const int Minimum = 20;
+
+    // The smallest gap between two line-end labels, in percent of the trend chart's height (200px: about 24px).
+    private const double LabelGap = 12;
+
+    /// <summary>One of the two comparisons the report makes: its number, its question and its groups.</summary>
+    private sealed record FindingSpec(int Number, string Question, string GroupedBy, InsightGroup[] Groups);
+
+    /// <summary>How a group is spoken of: a short line label, a longer row label, a sentence subject and a lead-in.</summary>
+    private sealed record Words(string Short, string Long, string Subject, string Lead);
+
+    private int ruleId = 2;
+    private InsightSet data = PrototypeData.InsightsFor(2);
+
+    private Rule rule => PrototypeData.Rules.First(r => r.Id == ruleId);
+    private Team RuleTeam => PrototypeData.TeamByKey(rule.TeamKey);
+    private int[] Cov => data.CoveragePercent;
+
+    private FindingSpec[] Comparisons =>
+    [
+        new(1, "Does it matter who goes?", "the Continuity people actually experienced", data.Continuity),
+        new(2, "Does it matter how often?", "the Interval actually achieved", data.Interval),
+    ];
+
+    // The last 12 months, oldest first, ending with this month.
+    private static readonly DateOnly[] Months = Enumerable.Range(0, 12)
+        .Select(i => new DateOnly(PrototypeData.Today.Year, PrototypeData.Today.Month, 1).AddMonths(i - 11))
+        .ToArray();
+
+    private void Choose(int id)
+    {
+        ruleId = id;
+        data = PrototypeData.InsightsFor(id);
+    }
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    // ---------- Words ----------
+
+    private static Words WordsFor(string label) => label switch
+    {
+        "Same Caregiver" => new("Same Caregiver", "The same Caregiver", "People seen by the same Caregiver", "With the same Caregiver"),
+        "Small set" => new("Small set", "A small set of Caregivers", "People seen by a small set of Caregivers", "With a small set of Caregivers"),
+        "Rotating" => new("Rotating", "A rotating Caregiver", "People seen by a rotating Caregiver", "With a rotating Caregiver"),
+        "On time" => new("On time", "On time", "People seen on time", "When people were seen on time"),
+        "Up to half an Interval late" => new("A little late", "A little late: up to half an Interval", "People seen a little late", "When people were seen a little late"),
+        "More than half an Interval late" => new("Very late", "Very late: more than half an Interval", "People seen very late", "When people were seen very late"),
+        _ => new(label, label, $"People in the group {label}", $"In the group {label}"),
+    };
+
+    private static string Count(int n) => n == 1 ? "1 Connection" : $"{n} Connections";
+
+    // A Lift (or any difference in faces) as a plain phrase.
+    private static string Amount(double faces) => Math.Abs(faces) switch
+    {
+        < 0.15 => "no change",
+        < 0.375 => "about a quarter of a face",
+        < 0.625 => "about half a face",
+        < 0.875 => "about three quarters of a face",
+        < 1.25 => "about one face",
+        < 1.75 => "about one and a half faces",
+        _ => "about two faces or more",
+    };
+
+    // "about one face brighter", "about half a face lower", "no change".
+    private static string Change(double lift) =>
+        Math.Abs(lift) < 0.15 ? "no change" : $"{Amount(lift)} {(lift > 0 ? "brighter" : "lower")}";
+
+    private static string LowerFirst(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
+
+    private static string JoinAnd(IReadOnlyList<string> parts) => parts.Count switch
+    {
+        0 => "",
+        1 => parts[0],
+        2 => $"{parts[0]} and {parts[1]}",
+        _ => string.Join(", ", parts.Take(parts.Count - 1)) + ", and " + parts[^1],
+    };
+
+    // The finding: the group with the most Lift and the one with the least, among those with enough Connections.
+    // No difference is ever stated when a side is under the minimum; those groups are named with their count.
+    private static string Finding(InsightGroup[] groups)
+    {
+        var enough = groups.Where(g => g.Connections >= Minimum).OrderByDescending(g => g.Lift).ToList();
+        var few = groups.Where(g => g.Connections < Minimum).ToList();
+
+        if (enough.Count == 0)
+        {
+            var most = groups.Length == 0 ? 0 : groups.Max(g => g.Connections);
+            return $"There is not enough yet to say. Each group needs at least {Minimum} Connections with Mood, and the largest so far has {most}.";
+        }
+
+        var parts = new List<string>();
+        var top = enough[0];
+        var tw = WordsFor(top.Label);
+        parts.Add(Math.Abs(top.Lift) < 0.15
+            ? $"{tw.Subject} left much as they arrived."
+            : $"{tw.Subject} left {Change(top.Lift)} than they arrived.");
+
+        if (enough.Count > 1)
+        {
+            var bottom = enough[^1];
+            var bw = WordsFor(bottom.Label);
+            if (top.Lift - bottom.Lift < 0.15)
+                parts.Add($"{bw.Lead}, it was much the same.");
+            else if (Math.Abs(bottom.Lift) < 0.15)
+                parts.Add($"{bw.Lead}, people left much as they arrived.");
+            else
+                parts.Add($"{bw.Lead}, it was {Change(bottom.Lift)}.");
+        }
+
+        foreach (var g in few)
+            parts.Add($"{WordsFor(g.Label).Lead}, there is not enough yet to say ({Count(g.Connections)}).");
+
+        return string.Join(" ", parts);
+    }
+
+    // "Over the year, the Arrival trend rose about half a face with the same Caregiver and stayed level with a small set of Caregivers."
+    private static string TrendSentence(InsightGroup[] groups)
+    {
+        var drawn = groups.Where(g => g.Connections >= Minimum).ToList();
+        if (drawn.Count == 0) return "No group has enough Connections yet to draw its Arrival trend.";
+        var bits = drawn.Select(g =>
+        {
+            var change = g.Trend.TakeLast(3).Average() - g.Trend.Take(3).Average();
+            var how = Math.Abs(change) < 0.15 ? "stayed level" : $"{(change > 0 ? "rose" : "fell")} {Amount(change)}";
+            return $"{how} {LowerFirst(WordsFor(g.Label).Lead)}";
+        }).ToList();
+        return $"Over the year, the Arrival trend {JoinAnd(bits)}.";
+    }
+
+    private static string TrendLabel(List<InsightGroup> drawn) =>
+        $"Arrival trend, {MonthName(Months[0])} to {MonthName(Months[^1])}, on the five-face scale. " +
+        string.Join(" ", drawn.Select(g =>
+            $"{WordsFor(g.Label).Long}: from {Anchor(g.Trend[0])} to {Anchor(g.Trend[^1])}, {Count(g.Connections)}."));
+
+    // "Not drawn, not enough yet: Rotating (9 Connections)."
+    private static string OmittedText(List<InsightGroup> omitted) =>
+        "Not drawn, not enough yet: " +
+        string.Join(", ", omitted.Select(g => $"{WordsFor(g.Label).Short} ({Count(g.Connections)})")) + ".";
+
+    // ---------- The face picture ----------
+
+    // The typical Arrival: the average of the year's Arrival trend. The typical Departure: that plus the Lift.
+    private static double Arrival(InsightGroup g) => g.Trend.Average();
+    private static double Departure(InsightGroup g) => Math.Clamp(Arrival(g) + g.Lift, 1, 5);
+
+    private static int Face(double v) => Math.Clamp((int)Math.Round(v), 1, 5);
+    private static string Anchor(double v) => PrototypeData.MoodAnchors[Face(v) - 1];
+
+    private static string RowLabel(InsightGroup g) =>
+        $"{WordsFor(g.Label).Long}: typical Arrival about {Anchor(Arrival(g))}, typical Departure about {Anchor(Departure(g))}. " +
+        $"Lift: {Change(g.Lift)}, from {Count(g.Connections)}.";
+
+    // A face value 1 to 5 as a position along the whole scale.
+    private static string Pos(double v) => P((v - 1) / 4 * 100);
+
+    // ---------- Coverage ----------
+
+    private string CoverageSentence()
+    {
+        var first = Cov[0];
+        var last = Cov[^1];
+        var s = $"{last} in 100 covered Persons were Current this month, " + (last - first >= 2
+            ? $"up from {first} a year ago."
+            : first - last >= 2
+                ? $"down from {first} a year ago."
+                : $"about the same as a year ago ({first}).");
+
+        var u = data.Uncovered[^1];
+        var u0 = data.Uncovered[0];
+        var since = u < u0 ? $", down from {u0} a year ago." : u > u0 ? $", up from {u0} a year ago." : ", the same as a year ago.";
+        s += u switch
+        {
+            0 => u0 > 0 ? $" No Person is Uncovered now, down from {u0} a year ago." : " No Person is Uncovered.",
+            1 => $" 1 Person is Uncovered{since}",
+            _ => $" {u} Persons are Uncovered{since}",
+        };
+        return s;
+    }
+
+    private string CoverageLabel() =>
+        $"Current covered Persons out of 100, {MonthName(Months[0])} to {MonthName(Months[^1])}, on a scale from 0 to 100: " +
+        $"{Cov[0]} at the start, {Cov[^1]} now, lowest {Cov.Min()}, highest {Cov.Max()}.";
+
+    private string CoveragePoints() => string.Join(" ",
+        Cov.Select((v, i) => $"{F(i * 100.0 / (Cov.Length - 1))},{F(100 - v)}"));
+
+    // ---------- Chart helpers ----------
+
+    // A face value as a percent down the trend chart: 5 at the top, 1 at the bottom.
+    private static double YPct(double v) => (5 - v) / 4 * 100;
+
+    private static string TrendPoints(double[] values) => string.Join(" ",
+        values.Select((v, i) => $"{F(i * 100.0 / (values.Length - 1))},{F(YPct(v))}"));
+
+    // Line-end labels pushed apart so none overlap, kept inside the chart.
+    private static double[] Spread(double[] ys, double gap)
+    {
+        var order = Enumerable.Range(0, ys.Length).OrderBy(i => ys[i]).ToArray();
+        var placed = new double[ys.Length];
+        var prev = double.NegativeInfinity;
+        foreach (var i in order)
+        {
+            placed[i] = Math.Max(ys[i], prev + gap);
+            prev = placed[i];
+        }
+        var next = 100 + gap;
+        for (var k = order.Length - 1; k >= 0; k--)
+        {
+            var i = order[k];
+            placed[i] = Math.Min(placed[i], next - gap);
+            next = placed[i];
+        }
+        return placed;
+    }
+
+    private static string MonthName(DateOnly m) => m.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+    private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string P(double pct) => F(pct) + "%";
+}

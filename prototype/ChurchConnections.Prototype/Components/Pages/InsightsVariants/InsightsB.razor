@@ -1,0 +1,489 @@
+@* Insights variant B, "The whole picture on one screen": a chart-forward page where everything for the chosen Rule is
+   visible at once at 1366x768, as a deliberate small-multiples grid.
+   Top: one compact row with the title, the Rule chooser (a select grouped by Team: seven Rules, two of them both
+   "Weekly hospital visit", do not fit one row of chips) and the Rule's sentence beside it.
+   Then a 2 by 2 grid: Continuity on the first row, Interval on the second; Lift on the left, Arrival trend on the right.
+   Lift: horizontal bars from zero with the value at the bar's end, and under each label the evidence as a small
+   proportional count bar plus the number. A group under the minimum of 20 gets a hatched placeholder, never a bar.
+   Arrival trend: one line per pattern on the whole 1 to 5 face scale (faces as the axis labels at 1, 3 and 5), each
+   line with its own dash pattern, labelled at its right end with its count; groups under the minimum are left out and
+   named in the caption. Both Lift charts share one scale, both Arrival trend charts another, and the evidence bars a
+   third, so Continuity and Interval compare directly.
+   A full-width strip below: percent of covered Persons Current (0 to 100 shown whole) and Uncovered Persons per month,
+   each with the latest value called out. Every chart has a one-sentence caption generated from the data.
+   A side card on the right holds "How to read this", the limits paragraph and "Open this Rule in Settings".
+   Below 1100px everything stacks in one column, the card last.
+   The bet: an Admin tuning a Rule wants who-goes and how-often side by side with coverage in one glance, and shared
+   scales make an honest comparison possible. No Caregiver is named anywhere on this page. *@
+@using System.Globalization
+
+@{
+    var data = PrototypeData.InsightsFor(ruleId);
+    var all = data.Continuity.Concat(data.Interval).ToList();
+    // Shared scales: one for both Lift charts, one for both evidence bars.
+    var liftLo = Math.Min(0, Math.Floor(all.Min(g => g.Lift) * 2) / 2);
+    var liftHi = Math.Max(1.5, Math.Ceiling((all.Max(g => g.Lift) + 0.3) * 2) / 2);
+    var zero = (0 - liftLo) / (liftHi - liftLo);
+    var evidenceMax = Math.Max(Minimum, all.Max(g => g.Connections));
+    var asked = AskedPattern(rule.Continuity);
+}
+
+<div class="page ib">
+    <header class="ib-head">
+        <h1 class="ib-h1">Insights</h1>
+        <div class="ib-choose">
+            <label class="label" for="ib-rule">Rule</label>
+            <select id="ib-rule" @bind="ruleId">
+                @foreach (var team in PrototypeData.Teams.Where(x => PrototypeData.Rules.Any(y => y.TeamKey == x.Key)))
+                {
+                    <optgroup label="@team.Name">
+                        @foreach (var r in PrototypeData.Rules.Where(y => y.TeamKey == team.Key))
+                        {
+                            <option value="@r.Id">@r.ShortName</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </div>
+        <p class="ib-sentence">@rule.Sentence</p>
+    </header>
+
+    <div class="ib-main">
+        <div class="ib-charts">
+            <div class="ib-grid">
+                @foreach (var (k, title, groups) in Sets(data))
+                {
+                    var lines = Lines(groups);
+                    var thin = TrendNote(groups);
+
+                    @* ---------- Lift ---------- *@
+                    <section class="pn" aria-labelledby="@($"ib-{k}-lift-h")">
+                        <h2 id="@($"ib-{k}-lift-h")" class="pn-h">@title: Lift <span class="unit">in faces</span></h2>
+                        <ul class="lift">
+                            @foreach (var g in groups)
+                            {
+                                var style = Array.IndexOf(groups, g);
+                                var f = (g.Lift - liftLo) / (liftHi - liftLo);
+                                <li class="lift-row">
+                                    <div class="lift-lab">
+                                        <span class="lift-name">
+                                            <svg class="sw" width="24" height="10" viewBox="0 0 24 10" aria-hidden="true" focusable="false">
+                                                <line class="@($"s s{style}")" x1="2" x2="22" y1="5" y2="5" />
+                                            </svg>
+                                            <span>@Name(g)</span>
+                                            @if (k == "con" && asked == g.Label)
+                                            {
+                                                <span class="ask">This Rule</span>
+                                            }
+                                        </span>
+                                        <span class="ev">
+                                            <span class="ev-track" aria-hidden="true"><span class="ev-fill" style="width: @P((double)g.Connections / evidenceMax)"></span></span>
+                                            <span>@g.Connections Connections</span>
+                                        </span>
+                                    </div>
+                                    <div class="lift-track">
+                                        @if (Enough(g))
+                                        {
+                                            <span class="zero" style="left: @P(zero)" aria-hidden="true"></span>
+                                            <span class="lift-bar" style="left: @P(Math.Min(zero, f)); width: @P(Math.Abs(f - zero))" aria-hidden="true"></span>
+                                            <span class="lift-val" style="left: @P(Math.Max(zero, f))"><span class="visually-hidden">Lift </span>@Signed(g.Lift)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="nyet"><span class="nyet-text">Not enough yet (@g.Connections)</span></span>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                        <div class="lift-axis" aria-hidden="true">
+                            <span></span>
+                            <div class="ticks">
+                                @for (var tick = liftLo; tick <= liftHi + 0.001; tick += 0.5)
+                                {
+                                    var lastTick = tick + 0.5 > liftHi + 0.001;
+                                    <span class="@(lastTick ? "t-end" : "")" style="left: @P((tick - liftLo) / (liftHi - liftLo))">@(Math.Abs(tick) < 0.001 ? "0" : Signed(tick))</span>
+                                }
+                            </div>
+                        </div>
+                        <p class="cap">@LiftFinding(groups)</p>
+                    </section>
+
+                    @* ---------- Arrival trend ---------- *@
+                    <section class="pn" aria-labelledby="@($"ib-{k}-trend-h")">
+                        <h2 id="@($"ib-{k}-trend-h")" class="pn-h">@title: Arrival trend <span class="unit">12 months</span></h2>
+                        <div class="tr" style="--plot-h: @(TrendH)px">
+                            <div class="tr-faces" aria-hidden="true">
+                                @foreach (var v in new[] { 5, 3, 1 })
+                                {
+                                    <span class="face" style="top: @(F(TY(v)))px"><MoodFace Value="v" Size="20" /></span>
+                                }
+                            </div>
+                            <div class="tr-plot">
+                                <svg viewBox="0 0 100 @TrendH" preserveAspectRatio="none" width="100%" height="@TrendH" role="img" aria-label="@TrendLabel(groups)">
+                                    @foreach (var v in new[] { 1, 2, 3, 4, 5 })
+                                    {
+                                        <line class="grid" x1="0" x2="100" y1="@F(TY(v))" y2="@F(TY(v))" vector-effect="non-scaling-stroke" />
+                                    }
+                                    @foreach (var l in lines)
+                                    {
+                                        <polyline class="@($"s s{l.Style}")" points="@l.Points" vector-effect="non-scaling-stroke" />
+                                    }
+                                </svg>
+                                @if (lines.Count == 0)
+                                {
+                                    <span class="nyet nyet-over" aria-hidden="true"><span class="nyet-text">Not enough yet</span></span>
+                                }
+                            </div>
+                            <ul class="tr-ends" aria-hidden="true">
+                                @foreach (var l in lines)
+                                {
+                                    <li class="end" style="top: @(F(l.LabelY))px">
+                                        <svg class="sw" width="24" height="10" viewBox="0 0 24 10" focusable="false">
+                                            <line class="@($"s s{l.Style}")" x1="2" x2="22" y1="5" y2="5" />
+                                        </svg>
+                                        <strong>@Name(l.Group)</strong>
+                                        <span class="muted">@l.Group.Connections</span>
+                                    </li>
+                                }
+                            </ul>
+                            <span></span>
+                            <div class="months" aria-hidden="true">
+                                @foreach (var (left, text, cls) in Ticks(bars: false))
+                                {
+                                    <span class="@cls" style="left: @left">@text</span>
+                                }
+                            </div>
+                            <span></span>
+                        </div>
+                        <p class="cap">
+                            @TrendFinding(groups)
+                            @if (thin.Length > 0)
+                            {
+                                <span class="note"> @thin</span>
+                            }
+                        </p>
+                    </section>
+                }
+            </div>
+
+            @* ---------- Coverage ---------- *@
+            @{
+                var cov = data.CoveragePercent;
+                var unc = data.Uncovered;
+                var uncMax = Math.Max(1, unc.Max());
+            }
+            <section class="pn strip" aria-labelledby="ib-cov-h">
+                <h2 id="ib-cov-h" class="visually-hidden">Coverage</h2>
+                <div class="strip-in">
+                    <div class="sub">
+                        <h3 class="pn-h">Coverage: Current <span class="unit">percent of covered Persons</span></h3>
+                        <div class="cv" style="--plot-h: @(CovH)px">
+                            <div class="cv-axis" aria-hidden="true">
+                                <span style="top: 0px">100%</span>
+                                <span style="top: @(CovH / 2)px">50%</span>
+                                <span style="top: @(CovH)px">0%</span>
+                            </div>
+                            <div class="cv-plot">
+                                <svg viewBox="0 0 100 @CovH" preserveAspectRatio="none" width="100%" height="@CovH" role="img" aria-label="@($"Percent of covered Persons Current, on a scale of 0 to 100%, {MonthName(0)} to {MonthName(11)}. {CoverageFinding(cov)}")">
+                                    @foreach (var pct in new[] { 0, 50, 100 })
+                                    {
+                                        <line class="grid" x1="0" x2="100" y1="@F(CY(pct))" y2="@F(CY(pct))" vector-effect="non-scaling-stroke" />
+                                    }
+                                    <polygon class="area" points="@($"0,{CovH} {CovPoints(cov)} 100,{CovH}")" />
+                                    <polyline class="cov-line" points="@CovPoints(cov)" vector-effect="non-scaling-stroke" />
+                                </svg>
+                            </div>
+                            <div class="cv-end" aria-hidden="true">
+                                <span class="end" style="top: @(F(Math.Clamp(CY(cov[^1]), 10, CovH - 10)))px"><strong>@(cov[^1])%</strong>&nbsp;Current now</span>
+                            </div>
+                            <span></span>
+                            <div class="months" aria-hidden="true">
+                                @foreach (var (left, text, cls) in Ticks(bars: false))
+                                {
+                                    <span class="@cls" style="left: @left">@text</span>
+                                }
+                            </div>
+                            <span></span>
+                        </div>
+                        <p class="cap">@CoverageFinding(cov)</p>
+                    </div>
+
+                    <div class="sub">
+                        <h3 class="pn-h">Coverage: Uncovered <span class="unit">Persons, by month</span></h3>
+                        <div class="cv cv-unc" style="--plot-h: @(CovH)px">
+                            <div class="cv-axis" aria-hidden="true">
+                                <span style="top: 0px">@uncMax</span>
+                                <span style="top: @(CovH)px">0</span>
+                            </div>
+                            <div class="cv-plot">
+                                <svg viewBox="0 0 120 @CovH" preserveAspectRatio="none" width="100%" height="@CovH" role="img" aria-label="@($"Uncovered Persons each month, {MonthName(0)} to {MonthName(11)}. {UncoveredFinding(unc)}")">
+                                    <line class="grid" x1="0" x2="120" y1="0" y2="0" vector-effect="non-scaling-stroke" />
+                                    @for (var i = 0; i < unc.Length; i++)
+                                    {
+                                        var h = (double)unc[i] / uncMax * CovH;
+                                        <rect class="@(i == unc.Length - 1 ? "bar bar-now" : "bar")" x="@F(i * 10 + 2)" y="@F(CovH - h)" width="6" height="@F(h)" />
+                                    }
+                                    <line class="base" x1="0" x2="120" y1="@CovH" y2="@CovH" vector-effect="non-scaling-stroke" />
+                                </svg>
+                            </div>
+                            <div class="cv-end" aria-hidden="true">
+                                <span class="end" style="top: @(F(Math.Clamp(CovH - (double)unc[^1] / uncMax * CovH, 10, CovH - 10)))px"><strong>@(unc[^1])</strong>&nbsp;Uncovered now</span>
+                            </div>
+                            <span></span>
+                            <div class="months" aria-hidden="true">
+                                @foreach (var (left, text, cls) in Ticks(bars: true))
+                                {
+                                    <span class="@cls" style="left: @left">@text</span>
+                                }
+                            </div>
+                            <span></span>
+                        </div>
+                        <p class="cap">@UncoveredFinding(unc)</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        @* ---------- How to read this ---------- *@
+        <aside class="side" aria-labelledby="ib-side-h">
+            <h2 id="ib-side-h" class="side-h">How to read this</h2>
+            <dl class="defs">
+                <div>
+                    <dt>Lift</dt>
+                    <dd>Departure minus Arrival, in faces: the apparent effect of one Connection. Bars start at zero.</dd>
+                </div>
+                <div>
+                    <dt>Arrival trend</dt>
+                    <dd>How the Person seems to be doing over time: the Mood on Arrival, month by month, on the whole scale.</dd>
+                    <dd>
+                        <ul class="scale">
+                            @for (var i = 1; i <= 5; i++)
+                            {
+                                var anchor = PrototypeData.MoodAnchors[i - 1];
+                                <li title="@anchor"><MoodFace Value="i" Size="24" /><span class="visually-hidden">@i @anchor</span></li>
+                            }
+                        </ul>
+                        <span class="scale-ends small muted" aria-hidden="true"><span>Distressed</span><span>Joyful</span></span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Continuity</dt>
+                    <dd>Who went: the Same Caregiver, a Small set, or Rotating (someone different each time).</dd>
+                </div>
+                <div>
+                    <dt>Interval</dt>
+                    <dd>How often Connections actually happened. A little late: up to half an Interval late. Very late: more than half.</dd>
+                </div>
+                <div>
+                    <dt>At least @Minimum Connections</dt>
+                    <dd>
+                        <span class="nyet nyet-key" aria-hidden="true"></span>
+                        A comparison needs @Minimum Connections with Mood. Fewer shows its count and "Not enough yet", never a bar or a line.
+                    </dd>
+                </div>
+                <div>
+                    <dt>Shared scales</dt>
+                    <dd>Both Lift charts use one scale and both Arrival trend charts another, so Continuity and Interval compare directly.</dd>
+                </div>
+            </dl>
+            <p class="limits">One congregation produces small numbers, and the faces are subjective. Insights shows patterns worth discussing, not proof. A Person's stated Preference always outranks an inferred pattern.</p>
+            <p class="small muted">Insights never changes a Rule. You read, then decide.</p>
+            <a class="btn btn-quiet" href="/settings"><Icon Name="settings" Size="20" /><span>Open this Rule in Settings</span></a>
+        </aside>
+    </div>
+</div>
+
+@code {
+    // A comparison below this many Connections with Mood shows its count and "Not enough yet" instead of a mark.
+    private const int Minimum = 20;
+
+    // The Arrival trend plot's height in px, and its inset so the faces at 1 and 5 are not cut off.
+    private const int TrendH = 148;
+    private const int TrendPad = 10;
+
+    // The Coverage plots' height in px.
+    private const int CovH = 104;
+
+    // The least vertical distance between two line-end labels, in px.
+    private const double LabelGap = 20;
+
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>One line on an Arrival trend chart: its group, its dash style (the group's place in its set), its points and where its end label sits.</summary>
+    private sealed record TrendLine(InsightGroup Group, int Style, string Points, double LabelY);
+
+    private int ruleId = 2;
+
+    private Rule rule => PrototypeData.Rules.First(r => r.Id == ruleId);
+
+    private static (string Key, string Title, InsightGroup[] Groups)[] Sets(InsightSet d) =>
+        [("con", "Continuity", d.Continuity), ("int", "Interval", d.Interval)];
+
+    private static bool Enough(InsightGroup g) => g.Connections >= Minimum;
+
+    // The Continuity pattern this Rule asks for, as the data labels it; "Any" asks for none.
+    private static string? AskedPattern(string continuity) => continuity switch
+    {
+        "Same Caregiver" => "Same Caregiver",
+        "Small set" => "Small set",
+        "Rotate" => "Rotating",
+        _ => null,
+    };
+
+    // Short names so the line-end labels fit; the side card defines them.
+    private static string Name(InsightGroup g) => g.Label switch
+    {
+        "Up to half an Interval late" => "A little late",
+        "More than half an Interval late" => "Very late",
+        _ => g.Label,
+    };
+
+    private static string F(double v) => v.ToString("0.##", Inv);
+
+    private static string P(double fraction) => F(Math.Clamp(fraction, 0, 1) * 100) + "%";
+
+    private static string Signed(double v) => (v >= 0 ? "+" : "-") + Math.Abs(v).ToString("0.0", Inv);
+
+    private static string Anchor(double v) => PrototypeData.MoodAnchors[(int)Math.Round(Math.Clamp(v, 1, 5)) - 1];
+
+    private static string MonthName(int index) => PrototypeData.Today.AddMonths(index - 11).ToString("MMMM", Inv);
+
+    private static string Join(IReadOnlyList<string> xs) => xs.Count switch
+    {
+        0 => "",
+        1 => xs[0],
+        2 => $"{xs[0]} and {xs[1]}",
+        _ => string.Join(", ", xs.Take(xs.Count - 1)) + " and " + xs[^1],
+    };
+
+    // ---------- Arrival trend geometry ----------
+
+    // A face value (1 to 5) to px down the plot; the whole scale is always shown.
+    private static double TY(double v) => TrendPad + (5 - Math.Clamp(v, 1, 5)) / 4 * (TrendH - 2 * TrendPad);
+
+    private static string TrendPoints(double[] values) => string.Join(" ",
+        values.Select((v, i) => $"{F(i * 100.0 / (values.Length - 1))},{F(TY(v))}"));
+
+    // Only groups with enough Connections get a line; their end labels are spread so they never overlap.
+    private static List<TrendLine> Lines(InsightGroup[] groups)
+    {
+        var shown = groups.Select((g, i) => (Group: g, Style: i)).Where(x => Enough(x.Group)).ToList();
+        var labels = Spread(shown.Select(x => TY(x.Group.Trend[^1])).ToArray());
+        return shown.Select((x, n) => new TrendLine(x.Group, x.Style, TrendPoints(x.Group.Trend), labels[n])).ToList();
+    }
+
+    // Keeps labels at least LabelGap apart and inside the plot: push down from the top, then up from the bottom.
+    private static double[] Spread(double[] ys)
+    {
+        var order = Enumerable.Range(0, ys.Length).OrderBy(i => ys[i]).ToArray();
+        var placed = new double[ys.Length];
+        var prev = double.NegativeInfinity;
+        foreach (var i in order)
+        {
+            placed[i] = Math.Max(Math.Max(ys[i], LabelGap / 2), prev + LabelGap);
+            prev = placed[i];
+        }
+        var next = double.PositiveInfinity;
+        for (var n = order.Length - 1; n >= 0; n--)
+        {
+            var i = order[n];
+            placed[i] = Math.Min(Math.Min(placed[i], TrendH - LabelGap / 2), next - LabelGap);
+            next = placed[i];
+        }
+        return placed;
+    }
+
+    // Month labels under a 12-month chart: first, middle and last for lines; first and last under the bars.
+    private static List<(string Left, string Text, string Cls)> Ticks(bool bars)
+    {
+        var at = bars ? new[] { 0, 11 } : new[] { 0, 6, 11 };
+        return at.Select(i =>
+        {
+            var frac = bars ? (i * 10 + 5) / 120.0 : i / 11.0;
+            var cls = bars ? (i == 0 ? "t-mid" : "t-end") : i == 0 ? "t-start" : i == 11 ? "t-end" : "t-mid";
+            if (bars && i == 11) frac = 1;
+            return (P(frac), PrototypeData.Today.AddMonths(i - 11).ToString("MMM", Inv), cls);
+        }).ToList();
+    }
+
+    // ---------- Coverage geometry ----------
+
+    private static double CY(double pct) => CovH - pct / 100.0 * CovH;
+
+    private static string CovPoints(int[] values) => string.Join(" ",
+        values.Select((v, i) => $"{F(i * 100.0 / (values.Length - 1))},{F(CY(v))}"));
+
+    // ---------- Findings: one sentence each, never a difference when a side is not enough yet ----------
+
+    private static string LiftFinding(InsightGroup[] groups)
+    {
+        var ok = groups.Where(Enough).OrderByDescending(g => g.Lift).ToList();
+        if (ok.Count == 0) return "None of these has enough Connections yet to show Lift.";
+        if (ok.Count == 1) return $"Only {Name(ok[0])} has enough Connections to show Lift ({Signed(ok[0].Lift)} faces); nothing to compare it with yet.";
+        var hi = ok[0];
+        var lo = ok[^1];
+        if (hi.Lift - lo.Lift < 0.15)
+            return $"Lift is about the same for {Join(ok.Select(Name).ToList())}, near {Signed(ok.Average(g => g.Lift))} faces.";
+        return ok.Count == 2
+            ? $"Lift is higher for {Name(hi)} ({Signed(hi.Lift)} faces) than for {Name(lo)} ({Signed(lo.Lift)})."
+            : $"Lift is highest for {Name(hi)} ({Signed(hi.Lift)} faces) and lowest for {Name(lo)} ({Signed(lo.Lift)}).";
+    }
+
+    private static double Start(InsightGroup g) => g.Trend.Take(3).Average();
+
+    private static double End(InsightGroup g) => g.Trend.TakeLast(3).Average();
+
+    private static string TrendFinding(InsightGroup[] groups)
+    {
+        var ok = groups.Where(Enough).ToList();
+        if (ok.Count == 0) return "None of these has enough Connections yet to show an Arrival trend.";
+        var parts = ok.Select(g =>
+        {
+            var change = End(g) - Start(g);
+            var from = Anchor(Start(g));
+            var to = Anchor(End(g));
+            var span = from == to ? $"within {to}" : $"{from} to {to}";
+            return change > 0.3 ? $"rose for {Name(g)} ({span})"
+                : change < -0.3 ? $"fell for {Name(g)} ({span})"
+                : $"held about level for {Name(g)} (around {to})";
+        }).ToList();
+        return $"Over 12 months, Arrival {Join(parts)}.";
+    }
+
+    private static string TrendNote(InsightGroup[] groups)
+    {
+        var thin = groups.Where(g => !Enough(g)).Select(g => $"{Name(g)} ({g.Connections} Connections)").ToList();
+        return thin.Count == 0 ? "" : $" Not shown, not enough yet: {Join(thin)}.";
+    }
+
+    private static string TrendLabel(InsightGroup[] groups)
+    {
+        var ends = groups.Where(Enough).Select(g => $"{Name(g)}, {g.Connections} Connections, ending near {Anchor(g.Trend[^1])}").ToList();
+        var lines = ends.Count == 0 ? "" : " Lines: " + string.Join("; ", ends) + ".";
+        var note = TrendNote(groups);
+        return $"Arrival trend over 12 months on the whole scale from 1 Distressed to 5 Joyful. {TrendFinding(groups)}{lines}{(note.Length > 0 ? " " + note : "")}";
+    }
+
+    private static string CoverageFinding(int[] c)
+    {
+        var first = c[0];
+        var last = c[^1];
+        var change = last - first;
+        var tail = Math.Abs(change) < 3 ? $"about the same as in {MonthName(0)} ({first}%)."
+            : change > 0 ? $"up from {first}% in {MonthName(0)}."
+            : $"down from {first}% in {MonthName(0)}.";
+        return $"{last}% of covered Persons are Current now, {tail}";
+    }
+
+    private static string UncoveredFinding(int[] u)
+    {
+        var first = u[0];
+        var last = u[^1];
+        var now = last == 1 ? "1 Person is Uncovered now" : $"{last} Persons are Uncovered now";
+        var tail = last == first ? $"the same as in {MonthName(0)}."
+            : last < first ? $"down from {first} in {MonthName(0)}."
+            : $"up from {first} in {MonthName(0)}.";
+        return $"{now}, {tail}";
+    }
+}

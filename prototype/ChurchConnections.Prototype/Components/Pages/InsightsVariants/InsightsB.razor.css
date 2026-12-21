@@ -1,0 +1,574 @@
+/* Insights variant B, "The whole picture on one screen". Laptop first (1366 wide): a tight page so the title row,
+   the 2 by 2 grid and the Coverage strip fit above the fold beside the side card. The sums, at 1366: the page content
+   is 1318 wide; less the card (252) and the gap (12) leaves 1054, so each grid column is 521 and a panel's inside 487.
+   A Lift row: label 200 + gap 12 + track 275. An Arrival trend chart: faces 24 + plot about 290 + labels 156.
+   Below 1100 everything is one column, the card last. Phone: the Lift label sits above its bar. */
+
+.ib {
+    --side-w: 252px;
+    --lab-w: 200px;
+    --faces-w: 24px;
+    --ends-w: 156px;
+    --axis-w: 44px;
+    --cov-end-w: 132px;
+
+    max-width: 1600px;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-4);
+}
+
+/* ---------- Title row: title, Rule chooser, the Rule's sentence ---------- */
+
+.ib-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+}
+
+/* A restrained page title: the h1 at section size. */
+.ib-h1 {
+    font-size: var(--font-size-h2);
+}
+
+.ib-choose {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ib-choose select {
+    max-width: 20rem;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.ib-choose select:hover {
+    border-color: var(--color-primary);
+}
+
+.ib-sentence {
+    flex: 1 1 320px;
+    min-width: 0;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+/* Quiet labels. */
+.label {
+    margin: 0;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+/* ---------- The grid, the strip and the side card ---------- */
+
+.ib-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.ib-charts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.ib-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+}
+
+/* A chart panel. */
+.pn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* Chart titles: bold at body size. */
+.pn-h {
+    font-size: var(--font-size-body);
+}
+
+.unit {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+/* The finding, one sentence, at the panel's foot. */
+.cap {
+    margin-top: auto;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.note {
+    color: var(--color-muted);
+}
+
+/* A line sample: the same stroke as the line it stands for. */
+.sw {
+    display: block;
+    flex: none;
+}
+
+/* ---------- Lift ---------- */
+
+.lift {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.lift-row,
+.lift-axis {
+    display: grid;
+    grid-template-columns: var(--lab-w) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+}
+
+.lift-lab {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.lift-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+/* The pattern this Rule asks for: a word, not a color. */
+.ask {
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius-pill);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+/* The evidence: a small bar on one scale for every group on the page, and the count. */
+.ev {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ev-track {
+    flex: none;
+    width: 40px;
+    height: var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    overflow: hidden;
+}
+
+.ev-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-muted);
+}
+
+.lift-track {
+    position: relative;
+    height: var(--space-6);
+}
+
+.zero {
+    position: absolute;
+    top: calc(var(--space-1) * -1);
+    bottom: calc(var(--space-1) * -1);
+    width: 2px;
+    margin-left: -1px;
+    background: var(--color-ink);
+}
+
+.lift-bar {
+    position: absolute;
+    top: var(--space-1);
+    bottom: var(--space-1);
+    background: var(--color-primary);
+    border-radius: 0 var(--space-1) var(--space-1) 0;
+}
+
+.lift-val {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: var(--space-2);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Not enough yet: a hatched placeholder with the count, in place of a bar or a line. */
+.nyet {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 var(--space-2);
+    border: 2px dashed var(--color-line);
+    border-radius: var(--radius-row);
+    background: repeating-linear-gradient(135deg, var(--color-line) 0 2px, transparent 2px 8px);
+}
+
+.nyet-text {
+    padding: 0 var(--space-1);
+    background: var(--color-surface);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+/* The Lift scale under the bars. */
+.ticks,
+.months {
+    position: relative;
+    height: 20px;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ticks span,
+.months span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.ticks .t-end,
+.months .t-end {
+    transform: translateX(-100%);
+}
+
+.months .t-start {
+    transform: none;
+}
+
+/* ---------- Arrival trend ---------- */
+
+.tr {
+    display: grid;
+    grid-template-columns: var(--faces-w) minmax(0, 1fr) var(--ends-w);
+    grid-template-rows: var(--plot-h) auto;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+}
+
+.tr-faces {
+    position: relative;
+    color: var(--color-muted);
+}
+
+.face {
+    position: absolute;
+    left: 0;
+    display: block;
+    line-height: 0;
+    transform: translateY(-50%);
+}
+
+.tr-plot,
+.cv-plot {
+    position: relative;
+    min-width: 0;
+}
+
+.tr-plot svg,
+.cv-plot svg {
+    display: block;
+    overflow: visible;
+}
+
+.nyet-over {
+    position: absolute;
+    inset: 0;
+    justify-content: center;
+}
+
+.grid {
+    stroke: var(--color-line);
+    stroke-width: 1;
+}
+
+/* The three series: ink solid, primary dashed, muted dotted. Never color alone. */
+.s {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.s0 {
+    stroke: var(--color-ink);
+}
+
+.s1 {
+    stroke: var(--color-primary);
+    stroke-dasharray: 10 6;
+}
+
+.s2 {
+    stroke: var(--color-muted);
+    stroke-dasharray: 1 6;
+}
+
+.tr-ends {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+}
+
+/* A label at a line's (or a series') right end, centred on its last value. */
+.end {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+
+/* ---------- Coverage ---------- */
+
+.strip-in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3) var(--space-6);
+}
+
+.sub {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.cv {
+    display: grid;
+    grid-template-columns: var(--axis-w) minmax(0, 1fr) var(--cov-end-w);
+    grid-template-rows: var(--plot-h) auto;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    /* Room for the top axis label, which is centred on the plot's top edge. */
+    margin-top: var(--space-2);
+}
+
+.cv-unc {
+    --axis-w: 24px;
+}
+
+.cv-axis {
+    position: relative;
+    font-size: var(--font-size-small);
+    line-height: 1;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.cv-axis span {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
+}
+
+.cv-end {
+    position: relative;
+}
+
+.area {
+    fill: var(--color-line);
+}
+
+.cov-line {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 3;
+    stroke-linejoin: round;
+}
+
+.bar {
+    fill: var(--color-muted);
+}
+
+/* This month's bar: darker, and called out in words beside it. */
+.bar-now {
+    fill: var(--color-ink);
+}
+
+.base {
+    stroke: var(--color-ink);
+    stroke-width: 1;
+}
+
+/* ---------- How to read this ---------- */
+
+.side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.side-h {
+    font-size: var(--font-size-body);
+}
+
+.defs {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.defs dt {
+    font-weight: var(--font-weight-bold);
+}
+
+.defs dd {
+    margin: var(--space-1) 0 0;
+}
+
+.scale {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    justify-content: space-between;
+    max-width: 180px;
+    color: var(--color-ink);
+}
+
+.scale li {
+    line-height: 0;
+}
+
+.scale-ends {
+    display: flex;
+    justify-content: space-between;
+    max-width: 180px;
+}
+
+.nyet-key {
+    display: inline-block;
+    vertical-align: middle;
+    width: var(--space-6);
+    height: var(--space-4);
+    margin-right: var(--space-1);
+    padding: 0;
+}
+
+.limits {
+    padding: var(--space-3);
+    border-radius: var(--radius-row);
+    background: var(--color-ground);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.side .btn {
+    align-self: flex-start;
+    font-size: var(--font-size-small);
+    white-space: normal;
+    text-align: left;
+}
+
+/* ---------- Large screen: the 2 by 2 grid, the strip side by side, the card on the right ---------- */
+
+@media (min-width: 1100px) {
+    .ib-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-w);
+        align-items: start;
+    }
+
+    .ib-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .strip-in {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+
+    .side {
+        position: sticky;
+        top: calc(var(--target-min) + var(--space-6) + var(--space-3));
+        max-height: calc(100vh - var(--target-min) - var(--space-6) * 2);
+        overflow-y: auto;
+    }
+}
+
+/* ---------- Phone: the Lift label above its bar, narrower gutters ---------- */
+
+@media (max-width: 599px) {
+    .ib {
+        --ends-w: 140px;
+        --cov-end-w: 112px;
+        --axis-w: 40px;
+    }
+
+    .lift-row {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: var(--space-1);
+    }
+
+    .lift-axis {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lift-axis > span:first-child {
+        display: none;
+    }
+
+    .ib-choose {
+        flex-wrap: wrap;
+    }
+
+    .ib-choose select {
+        max-width: 100%;
+    }
+}

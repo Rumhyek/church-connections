@@ -1,0 +1,653 @@
+/* Insights variant A, "A report you can read aloud". One centered column about 760px wide, like a document: the Rule
+   chips on the page ground, then the report on a white sheet. Each finding: the sentence, a small picture, the
+   evidence line, then a collapsed "See the Arrival trend". Phone: the same column, the sheet's padding narrows and the
+   face scale's middle words drop (the faces stay). Print: chips and buttons hidden, the sheet prints plain. */
+
+.ia {
+    max-width: calc(760px + var(--space-5) * 2);
+    gap: var(--space-5);
+}
+
+.ia-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* A restrained page title: the h1 at section size. */
+.ia-h1 {
+    font-size: var(--font-size-h2);
+}
+
+/* Quiet labels. */
+.label {
+    margin: 0;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+/* ---------- Choose a Rule ---------- */
+
+.chooser {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.chooser-h {
+    font-size: var(--font-size-body);
+}
+
+.team-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A toggle chip, as People variant A. */
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-4);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    text-align: left;
+    cursor: pointer;
+}
+
+.chip-btn:hover {
+    border-color: var(--color-primary);
+}
+
+/* Pressed: filled, a dark edge and a check mark (the check is in the markup). */
+.chip-btn[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+/* ---------- The report sheet ---------- */
+
+.report {
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    padding: var(--space-6);
+}
+
+.report-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+    padding-bottom: var(--space-5);
+}
+
+.report-title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    flex: 1 1 26rem;
+    min-width: 0;
+}
+
+.report-h {
+    font-size: var(--font-size-h2);
+}
+
+.rule-says {
+    font-size: var(--font-size-body);
+}
+
+/* ---------- A finding ---------- */
+
+.finding {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5) 0;
+    border-top: var(--border);
+}
+
+.finding-h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--font-size-h3);
+}
+
+/* The finding's number: a ring with the digit, quiet. */
+.num {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--space-6);
+    height: var(--space-6);
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+    color: var(--color-primary);
+    font-size: var(--font-size-small);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The sentence comes first: the thing to read aloud. */
+.answer {
+    font-size: var(--font-size-body);
+    max-width: 65ch;
+}
+
+.pic {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-ground);
+    border-radius: var(--radius-row);
+}
+
+.evidence {
+    max-width: 65ch;
+}
+
+/* "How to read": the two faces in their two colors, with words. */
+.how {
+    line-height: var(--line-height-body);
+}
+
+.how-face {
+    display: inline-flex;
+    vertical-align: middle;
+}
+
+.how-a {
+    color: var(--color-muted);
+}
+
+.how-d {
+    color: var(--color-primary);
+}
+
+/* ---------- The face picture: one row per group, a shared face scale under them ---------- */
+
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border-radius: var(--radius-row);
+}
+
+.row-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+}
+
+.row-name {
+    font-weight: var(--font-weight-bold);
+}
+
+.row-count {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.row-lift {
+    font-size: var(--font-size-small);
+}
+
+/* Under the minimum: the count and the words, never a figure. */
+.not-enough {
+    padding: var(--space-2) var(--space-3);
+    border: 2px dashed var(--color-line);
+    border-radius: var(--radius-row);
+    font-size: var(--font-size-small);
+}
+
+/* Half a face of room each side, so a face at 1 or 5 stays inside. The axis uses the same room, so they line up. */
+.track-wrap,
+.axis-wrap {
+    padding: 0 var(--space-4);
+}
+
+.track {
+    /* The face's radius plus a little: the arrow runs from edge to edge of the two faces. */
+    --r: 18px;
+    position: relative;
+    height: var(--target-min);
+}
+
+/* The whole 1 to 5 scale as a thin line with a tick at each face. */
+.track::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: var(--color-line);
+}
+
+.tick {
+    position: absolute;
+    top: calc(50% - var(--space-2));
+    width: 1px;
+    height: var(--space-4);
+    background: var(--color-line);
+}
+
+.arrow {
+    position: absolute;
+    top: calc(50% - 1.5px);
+    left: calc(var(--lo) + var(--r));
+    width: max(0px, calc(var(--hi) - var(--lo) - var(--r) * 2));
+    height: 3px;
+    background: var(--color-primary);
+}
+
+/* The head at the Departure end. */
+.arrow::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    border-left: 10px solid var(--color-primary);
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+}
+
+.down .arrow::after {
+    right: auto;
+    left: 0;
+    border-left: none;
+    border-right: 10px solid var(--color-primary);
+}
+
+.mf {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    background: var(--color-surface);
+    border-radius: 50%;
+}
+
+.mf-a {
+    left: var(--a);
+    color: var(--color-muted);
+}
+
+.mf-d {
+    left: var(--d);
+    color: var(--color-primary);
+}
+
+/* The shared scale: every face, with its word. */
+.axis {
+    position: relative;
+    height: calc(var(--space-6) + var(--space-5));
+}
+
+.axis-tick {
+    position: absolute;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transform: translateX(-50%);
+    color: var(--color-ink);
+}
+
+/* The two ends hang inward so their words stay inside. */
+.axis-tick.first {
+    align-items: flex-start;
+    transform: translateX(-10px);
+}
+
+.axis-tick.last {
+    align-items: flex-end;
+    transform: translateX(calc(-100% + 10px));
+}
+
+.axis-word {
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+/* ---------- See the Arrival trend ---------- */
+
+.more > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding-right: var(--space-2);
+    list-style: none;
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.more > summary::-webkit-details-marker {
+    display: none;
+}
+
+.more > summary:hover .more-name {
+    text-decoration: underline;
+}
+
+.chev {
+    display: inline-flex;
+    flex: none;
+    transition: transform 0.15s;
+}
+
+.more[open] > summary .chev {
+    transform: rotate(90deg);
+}
+
+.more-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
+}
+
+/* The trend chart: faces down the left, the plot, the line names at the right ends. */
+.tc {
+    display: grid;
+    grid-template-columns: var(--space-5) minmax(0, 1fr) 9rem;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+.tc-y,
+.tc-plot,
+.tc-labels {
+    position: relative;
+    height: 200px;
+}
+
+.tc-face {
+    position: absolute;
+    left: 0;
+    display: flex;
+    transform: translateY(-50%);
+    color: var(--color-muted);
+}
+
+.tc-plot svg,
+.cc-plot svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.grid {
+    stroke: var(--color-line);
+    stroke-width: 1;
+}
+
+.base {
+    stroke: var(--color-muted);
+    stroke-width: 1;
+}
+
+/* Three lines: ink solid, primary dashed, muted dotted. Never color alone. */
+.ln {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.l0 {
+    stroke: var(--color-ink);
+}
+
+.l1 {
+    stroke: var(--color-primary);
+    stroke-dasharray: 9 6;
+    stroke-linecap: butt;
+}
+
+.l2 {
+    stroke: var(--color-muted);
+    stroke-dasharray: 1 7;
+}
+
+.tc-label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    transform: translateY(-50%);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.swatch {
+    flex: none;
+}
+
+.tc-x,
+.cc-x {
+    grid-column: 2;
+    display: flex;
+    justify-content: space-between;
+}
+
+/* ---------- Coverage ---------- */
+
+.cc {
+    display: grid;
+    grid-template-columns: var(--space-6) minmax(0, 1fr);
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+    /* Room for the label over a point near 100. */
+    padding-top: var(--space-5);
+}
+
+.cc-y,
+.cc-plot {
+    position: relative;
+    height: 180px;
+}
+
+.cc-y span {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
+    font-size: var(--font-size-small);
+    line-height: 1;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.dot {
+    position: absolute;
+    width: var(--space-3);
+    height: var(--space-3);
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--color-ink);
+    border: 2px solid var(--color-surface);
+}
+
+.pt-label {
+    position: absolute;
+    transform: translate(0, calc(-100% - var(--space-2)));
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    white-space: nowrap;
+    background: var(--color-ground);
+    padding: 0 var(--space-1);
+}
+
+.pt-label.first {
+    left: 0;
+}
+
+.pt-label.last {
+    left: 100%;
+    transform: translate(-100%, calc(-100% - var(--space-2)));
+}
+
+/* Uncovered: a row of small counts, one per month. */
+.unc {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-1);
+}
+
+.unc li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-1) 0;
+    background: var(--color-surface);
+    border-radius: var(--radius-row);
+    font-variant-numeric: tabular-nums;
+}
+
+.u-n {
+    font-weight: var(--font-weight-bold);
+}
+
+.u-m {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+/* This month: a dark edge and bold month (not color alone). */
+.unc li.now {
+    box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+.unc li.now .u-m {
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- Limits and next step ---------- */
+
+.report-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding-top: var(--space-5);
+    border-top: var(--border);
+}
+
+.limits {
+    max-width: 65ch;
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 699px) {
+    .report {
+        padding: var(--space-4);
+    }
+
+    .pic {
+        padding: var(--space-3);
+    }
+
+    .row {
+        padding: var(--space-2);
+    }
+
+    /* The middle words drop; every face stays, and the ends keep their words. */
+    .axis-tick.mid .axis-word {
+        display: none;
+    }
+
+    .axis {
+        height: calc(var(--space-6) + var(--space-5));
+    }
+
+    .tc {
+        grid-template-columns: var(--space-5) minmax(0, 1fr) 7.5rem;
+    }
+
+    .tc-y,
+    .tc-plot,
+    .tc-labels {
+        height: 180px;
+    }
+
+    .unc {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+/* ---------- Print: the sheet alone ---------- */
+
+@media print {
+    .ia {
+        max-width: none;
+        padding: 0;
+    }
+
+    .report {
+        border: none;
+        padding: 0;
+    }
+
+    .more > summary .chev {
+        display: none;
+    }
+
+    .finding {
+        break-inside: avoid;
+    }
+}

@@ -1,6 +1,7 @@
 using ChurchConnections.Prototype.Components.Pages.CareListVariants;
 using ChurchConnections.Prototype.Components.Pages.HomeVariants;
 using ChurchConnections.Prototype.Components.Pages.HouseholdsVariants;
+using ChurchConnections.Prototype.Components.Pages.InsightsVariants;
 using ChurchConnections.Prototype.Components.Pages.LogVariants;
 using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
 using ChurchConnections.Prototype.Components.Pages.PeopleVariants;
@@ -22,6 +23,7 @@ public static class PageVariants
         ["/log"] = "C",
         [PersonSlot] = "F",
         ["/timelines"] = "B",
+        ["/insights"] = "B",
         ["/care-list"] = "C",
         ["/care-list/households"] = "C",
     };
@@ -60,6 +62,12 @@ public static class PageVariants
             new("A", "Quietest first", typeof(TimelinesA)),
             new("B", "A square for each month", typeof(TimelinesB)),
             new("C", "Summary, then groups", typeof(TimelinesC)),
+        ],
+        ["/insights"] =
+        [
+            new("A", "A report you can read aloud", typeof(InsightsA)),
+            new("B", "The whole picture on one screen", typeof(InsightsB)),
+            new("C", "Every Rule on one table", typeof(InsightsC)),
         ],
         [PersonSlot] =
         [

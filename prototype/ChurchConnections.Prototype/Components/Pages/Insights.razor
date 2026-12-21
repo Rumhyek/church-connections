@@ -1,131 +1,16 @@
 @page "/insights"
-@using System.Globalization
+@* PROTOTYPE host: renders Insights in the current variant (Pages/InsightsVariants). *@
+@inject NavigationManager Nav
+@inject PrototypeVariantState VariantState
 
 <PageTitle>Insights</PageTitle>
 
-<div class="page">
-    <div class="page-title">
-        <h1>Insights</h1>
-        <p>Is the care working? Mood compared across how people were actually cared for. Insights never changes a Rule and never ranks Caregivers.</p>
-    </div>
-
-    <section class="stack" aria-labelledby="rule-h">
-        <h2 id="rule-h">Choose a Rule</h2>
-        <div class="rules">
-            @foreach (var r in PrototypeData.Rules)
-            {
-                var id = r.Id;
-                <button type="button" class="rule" aria-pressed="@(ruleId == id ? "true" : "false")" @onclick="() => ruleId = id">
-                    <span class="small">@PrototypeData.TeamByKey(r.TeamKey).Name</span>
-                    <strong>@r.ShortName</strong>
-                </button>
-            }
-        </div>
-        <p class="sentence">@rule.Sentence</p>
-    </section>
-
-    <div class="pair">
-        @foreach (var (title, groups, note) in new[]
-        {
-            ("Continuity", data.Continuity, "Who went: the same Caregiver, a small set, or someone different each time."),
-            ("Interval", data.Interval, "How often Connections actually happened, against the Rule's Interval."),
-        })
-        {
-            <section class="card" aria-label="@title">
-                <h2>@title</h2>
-                <p class="small muted">@note</p>
-                @foreach (var g in groups)
-                {
-                    <div class="group">
-                        <div class="group-head">
-                            <strong>@g.Label</strong>
-                            <span class="small muted">@g.Connections Connections</span>
-                        </div>
-                        @if (g.Connections < Minimum)
-                        {
-                            <p class="not-enough">Not enough yet. @(Minimum - g.Connections) more Connections with Mood needed.</p>
-                        }
-                        else
-                        {
-                            <div class="measures">
-                                <div class="measure">
-                                    <span class="small muted">Lift</span>
-                                    <div class="lift">
-                                        <div class="bar" aria-hidden="true"><span style="width: @Pct(g.Lift / 1.2)%"></span></div>
-                                        <strong>+@g.Lift.ToString("0.0", CultureInfo.InvariantCulture)</strong>
-                                    </div>
-                                </div>
-                                <div class="measure">
-                                    <span class="small muted">Arrival trend, 12 months</span>
-                                    <svg class="spark" viewBox="0 0 120 40" width="160" height="48" role="img" aria-label="Arrival trend from @Anchor(g.Trend[0]) to @Anchor(g.Trend[^1])">
-                                        <polyline points="@Spark(g.Trend)" />
-                                    </svg>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
-            </section>
-        }
-    </div>
-
-    <div class="pair">
-        <section class="card" aria-labelledby="rests-h">
-            <h2 id="rests-h">How much this rests on</h2>
-            <p class="small muted">Comparisons need at least @Minimum Connections with Mood recorded.</p>
-            <table>
-                <thead><tr><th>Comparison</th><th>Connections</th><th>Enough?</th></tr></thead>
-                <tbody>
-                    @foreach (var g in data.Continuity.Concat(data.Interval))
-                    {
-                        <tr>
-                            <td>@g.Label</td>
-                            <td>@g.Connections</td>
-                            <td>@(g.Connections >= Minimum ? "Yes" : "Not enough yet")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </section>
-
-        <section class="card" aria-labelledby="cov-h">
-            <h2 id="cov-h">Coverage</h2>
-            <p class="big"><strong>@data.CoveragePercent[^1]%</strong> <span class="muted">of covered Persons are Current now</span></p>
-            <svg class="line" viewBox="0 0 600 180" preserveAspectRatio="none" width="100%" height="180" role="img" aria-label="Percent Current over the last 12 months, from @data.CoveragePercent[0]% to @data.CoveragePercent[^1]%">
-                <line class="grid" x1="0" x2="600" y1="90" y2="90" vector-effect="non-scaling-stroke" />
-                <line class="grid" x1="0" x2="600" y1="18" y2="18" vector-effect="non-scaling-stroke" />
-                <polyline points="@Coverage()" vector-effect="non-scaling-stroke" />
-            </svg>
-            <div class="months small muted">
-                @foreach (var m in Enumerable.Range(0, 12).Select(i => PrototypeData.Today.AddMonths(i - 11)))
-                {
-                    <span>@m.ToString("MMM", CultureInfo.InvariantCulture)</span>
-                }
-            </div>
-            <h3 class="sub-h">Uncovered Persons, by month</h3>
-            <div class="uncovered">
-                @foreach (var n in data.Uncovered)
-                {
-                    <span class="col" title="@n Uncovered"><span class="fill" style="height: @Math.Min(100, n * 14)%"></span><span class="small">@n</span></span>
-                }
-            </div>
-        </section>
-    </div>
-</div>
+<DynamicComponent Type="@variant.Component" />
 
 @code {
-    private const int Minimum = 20;
-    private int ruleId = 2;
-    private Rule rule => PrototypeData.Rules.First(r => r.Id == ruleId);
-    private InsightSet data => PrototypeData.InsightsFor(ruleId);
+    [SupplyParameterFromQuery(Name = "variant")] public string? VariantKey { get; set; }
 
-    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-    private static string Pct(double fraction) => F(Math.Clamp(fraction, 0, 1) * 100);
-    private static string Anchor(double v) => PrototypeData.MoodAnchors[(int)Math.Round(v) - 1];
+    private PageVariant variant = PageVariants.Default("/insights")!;
 
-    private static string Spark(double[] values) => string.Join(" ",
-        values.Select((v, i) => $"{F(4 + i * 112.0 / (values.Length - 1))},{F(36 - (v - 1) * 8)}"));
-
-    private string Coverage() => string.Join(" ",
-        data.CoveragePercent.Select((v, i) => $"{F(i * 600.0 / 11)},{F(180 - v * 1.8)}"));
+    protected override void OnParametersSet() => variant = VariantState.Current(Nav.Uri) ?? variant;
 }
