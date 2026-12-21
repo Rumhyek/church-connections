@@ -1,0 +1,67 @@
+/* Deliberately unlike the app: black pill, white text, shadow. Colors are prototype-only variables in theme.css. */
+.switcher {
+    position: fixed;
+    left: 50%;
+    bottom: var(--space-5);
+    transform: translateX(-50%);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--prototype-switcher-bg);
+    color: var(--prototype-switcher-fg);
+    box-shadow: var(--prototype-switcher-shadow);
+    font-family: var(--font-family);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    white-space: nowrap;
+}
+
+.arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--prototype-switcher-fg);
+    cursor: pointer;
+}
+
+.arrow:focus-visible {
+    outline: 3px solid var(--prototype-switcher-fg);
+    outline-offset: -3px;
+}
+
+.label {
+    padding: 0 var(--space-2);
+}
+
+@media (max-width: 699px) {
+    .switcher {
+        top: var(--space-2);
+        right: var(--space-2);
+        bottom: auto;
+        left: auto;
+        transform: none;
+        padding: 0;
+    }
+
+    .name {
+        display: none;
+    }
+
+    .label {
+        padding: 0;
+    }
+}
+
+@media print {
+    .switcher {
+        display: none;
+    }
+}

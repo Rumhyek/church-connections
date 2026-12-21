@@ -1,0 +1,130 @@
+@* Timeline rows: a mark per Connection (shape for Kind), a band per Circumstance, empty space where nothing happened. *@
+@using System.Globalization
+
+<div class="tl-scroll" tabindex="0" aria-label="Timeline, scrolls sideways">
+    <div class="tl" style="width: @(NameWidth + Width)px">
+        <div class="tl-row tl-axis">
+            <div class="tl-name small muted">@HeaderLabel</div>
+            <svg width="@Width" height="32" aria-hidden="true">
+                @foreach (var m in Months())
+                {
+                    <g>
+                    <line class="grid" x1="@F(X(m))" x2="@F(X(m))" y1="0" y2="32" />
+                    <text class="month" x="@F(X(m) + 4)" y="22">@(m.Month == 1 || m == Months().First() ? m.ToString("MMM yyyy", CultureInfo.InvariantCulture) : m.ToString("MMM", CultureInfo.InvariantCulture))</text>
+                    </g>
+                }
+            </svg>
+        </div>
+
+        @foreach (var pid in PersonIds)
+        {
+            var person = PrototypeData.PersonById(pid);
+            var connections = PrototypeData.ConnectionsWith(pid).Where(c => c.Date >= From && c.Date <= To).OrderBy(c => c.Date).ToList();
+            var lastLabelX = double.MinValue;
+            <div class="tl-row">
+                <div class="tl-name">
+                    <a href="/people/@pid">@person.FullName</a>
+                    <span class="small muted">@connections.Count(c => c.Outcome == "Completed") completed</span>
+                </div>
+                <svg width="@Width" height="90" role="group" aria-label="Timeline for @person.FullName">
+                    @foreach (var m in Months())
+                    {
+                        <line class="grid" x1="@F(X(m))" x2="@F(X(m))" y1="0" y2="90" />
+                    }
+                    <line class="base" x1="0" x2="@Width" y1="28" y2="28" />
+
+                    @foreach (var c in PrototypeData.Circumstances.Where(c => c.PersonId == pid))
+                    {
+                        var type = PrototypeData.CircumstanceTypes.First(t => t.Name == c.Name);
+                        var start = c.Since < From ? From : c.Since;
+                        var end = type.Temporary && c.Review is { } r && r > PrototypeData.Today ? r : PrototypeData.Today;
+                        if (end > To) end = To;
+                        if (end > start)
+                        {
+                            <g>
+                            <rect class="band" x="@F(X(start))" y="64" width="@F(X(end) - X(start))" height="22" rx="4" />
+                            <text class="band-label" x="@F(X(start) + 6)" y="80">@c.Name</text>
+                            </g>
+                        }
+                    }
+
+                    @if (PrototypeData.Today >= From && PrototypeData.Today <= To)
+                    {
+                        <line class="today" x1="@F(X(PrototypeData.Today))" x2="@F(X(PrototypeData.Today))" y1="0" y2="90" />
+                    }
+
+                    @foreach (var c in connections)
+                    {
+                        var x = X(c.Date);
+                        var conn = c;
+                        var caregiver = PrototypeData.PersonById(c.CaregiverId);
+                        var cls = c.Outcome.ToLowerInvariant();
+                        <g class="mark" tabindex="0" role="button"
+                           aria-label="@($"{c.Kind} by {caregiver.ShortName}, {PrototypeData.Date(c.Date)}, {c.Outcome.ToLowerInvariant()}")"
+                           @onclick="() => OnSelect.InvokeAsync(conn)"
+                           @onkeydown="e => Key(e, conn)">
+                            @if (SelectedId == c.Id)
+                            {
+                                <circle class="selected" cx="@F(x)" cy="28" r="16" />
+                            }
+                            @switch (c.Kind)
+                            {
+                                case "Call":
+                                    <rect class="shape @cls" x="@F(x - 9)" y="19" width="18" height="18" rx="3" />
+                                    break;
+                                case "Card":
+                                    <path class="shape @cls" d="M@(F(x)) 17 L@(F(x + 11)) 37 L@(F(x - 11)) 37 Z" />
+                                    break;
+                                case "Message":
+                                    <path class="shape @cls" d="M@(F(x)) 16 L@(F(x + 12)) 28 L@(F(x)) 40 L@(F(x - 12)) 28 Z" />
+                                    break;
+                                default:
+                                    <circle class="shape @cls" cx="@F(x)" cy="28" r="10" />
+                                    break;
+                            }
+                            @if (c.Outcome == "Declined")
+                            {
+                                <path class="cross" d="M@(F(x - 5)) 23 L@(F(x + 5)) 33 M@(F(x + 5)) 23 L@(F(x - 5)) 33" />
+                            }
+                            @if (c.Arrival is not null)
+                            {
+                                <circle class="mood-dot" cx="@F(x + 10)" cy="18" r="5" />
+                            }
+                            @if (x - lastLabelX >= 36)
+                            {
+                                lastLabelX = x;
+                                <g><text class="initials" x="@F(x)" y="58" text-anchor="middle">@caregiver.Initials</text></g>
+                            }
+                        </g>
+                    }
+                </svg>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<int> PersonIds { get; set; } = [];
+    [Parameter] public DateOnly From { get; set; } = PrototypeData.Today.AddMonths(-12);
+    [Parameter] public DateOnly To { get; set; } = PrototypeData.Today.AddDays(14);
+    [Parameter] public int Width { get; set; } = 1000;
+    [Parameter] public int? SelectedId { get; set; }
+    [Parameter] public string HeaderLabel { get; set; } = "Person";
+    [Parameter] public EventCallback<Connection> OnSelect { get; set; }
+
+    private const int NameWidth = 210;
+
+    private double X(DateOnly d) => (d.DayNumber - From.DayNumber) * (double)Width / Math.Max(1, To.DayNumber - From.DayNumber);
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private IEnumerable<DateOnly> Months()
+    {
+        var m = new DateOnly(From.Year, From.Month, 1);
+        if (m < From) m = m.AddMonths(1);
+        for (; m <= To; m = m.AddMonths(1)) yield return m;
+    }
+
+    private Task Key(KeyboardEventArgs e, Connection c) =>
+        e.Key is "Enter" or " " ? OnSelect.InvokeAsync(c) : Task.CompletedTask;
+}

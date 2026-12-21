@@ -1,0 +1,31 @@
+@* The detail of one Connection, shown when a Timeline mark is selected. *@
+<section class="card detail" aria-live="polite">
+    <div class="head">
+        <h3>@Connection.Kind · @PrototypeData.Date(Connection.Date)</h3>
+        <button type="button" class="btn btn-quiet" @onclick="OnClose">
+            <Icon Name="close" /> Close
+        </button>
+    </div>
+    <dl>
+        <div><dt>Visitee</dt><dd>@string.Join(", ", Connection.VisiteeIds.Select(id => PrototypeData.PersonById(id).FullName))</dd></div>
+        <div><dt>Caregiver</dt><dd>@PrototypeData.PersonById(Connection.CaregiverId).FullName (@PrototypeData.TeamByKey(Connection.TeamKey).Name)</dd></div>
+        <div><dt>Reason</dt><dd>@Connection.Reason</dd></div>
+        <div><dt>Outcome</dt><dd>@Connection.Outcome</dd></div>
+    </dl>
+    @if (Connection.Arrival is { } a && Connection.Departure is { } d)
+    {
+        <div class="faces">
+            <span class="face"><MoodFace Value="a" Size="32" /> On arrival: @PrototypeData.MoodAnchors[a - 1]</span>
+            <span class="face"><MoodFace Value="d" Size="32" /> On leaving: @PrototypeData.MoodAnchors[d - 1]</span>
+        </div>
+    }
+    <div class="actions">
+        <button type="button" class="btn btn-quiet">Change</button>
+        <button type="button" class="btn btn-quiet">Remove</button>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Connection Connection { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+}

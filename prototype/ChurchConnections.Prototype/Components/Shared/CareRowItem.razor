@@ -1,0 +1,113 @@
+@* One Care list row: who, state, Rule, last Connection, Circumstances, Caregiver or Suggestion, and its actions. *@
+<article class="row">
+    <div class="main">
+        <div class="who">
+            @if (Row.IsNeed)
+            {
+                <span class="chip chip-highlight">Need</span>
+            }
+            else
+            {
+                <StateChip State="Row.State" />
+            }
+            <a class="name" href="/people/@Row.PersonId">@Row.Who</a>
+            @if (ShowTeam)
+            {
+                <span class="chip chip-line">@Row.Team.Name</span>
+            }
+        </div>
+
+        <p class="detail">
+            @(Row.IsNeed ? Row.NeedText : Row.Rule!.ShortName) ·
+            <strong class="@(Row.IsNeed ? "" : StateChip.TextClass(Row.State))">@Row.StateText</strong>
+        </p>
+
+        @if (!Compact)
+        {
+            var circumstances = Row.Circumstances.ToList();
+            @if (circumstances.Count > 0)
+            {
+                <ul class="tags">
+                    @foreach (var c in circumstances)
+                    {
+                        var type = PrototypeData.CircumstanceTypes.First(t => t.Name == c.Name);
+                        <li class="chip chip-line">
+                            @if (type.Sensitive)
+                            {
+                                <span class="screen-only">@c.Name</span><span class="print-only">Pastoral care</span>
+                            }
+                            else
+                            {
+                                @c.Name
+                            }
+                            @if (Row.IsHousehold)
+                            {
+                                <span>&nbsp;(@PrototypeData.PersonById(c.PersonId).FirstName)</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            @if (Row.LastDate is { } last && Row.LastCaregiverId is { } lastBy)
+            {
+                <p class="small muted">Last completed: @PrototypeData.Date(last) by @PrototypeData.PersonById(lastBy).ShortName</p>
+            }
+        }
+
+        <div class="caregiver">
+            @if (changing)
+            {
+                <label class="small" for="cg-@Row.Id">Who is going?</label>
+                <select id="cg-@Row.Id" @onchange="Choose">
+                    <option value="">Choose a Caregiver</option>
+                    @foreach (var id in Row.Team.CaregiverIds)
+                    {
+                        <option value="@id" selected="@(id == GoingId)">@PrototypeData.PersonById(id).FullName</option>
+                    }
+                </select>
+            }
+            else if (GoingId is { } going && (accepted || Row.AssignedId is not null))
+            {
+                <span><span class="muted">Going:</span> <strong>@PrototypeData.PersonById(going).ShortName</strong></span>
+                <button type="button" class="btn btn-quiet small-btn" @onclick="() => changing = true">Change</button>
+            }
+            else if (Row.SuggestedId is { } suggested)
+            {
+                <span><span class="muted">Suggested:</span> <strong>@PrototypeData.PersonById(suggested).ShortName</strong><span class="muted">, @Row.SuggestionReason</span></span>
+                <span class="actions">
+                    <button type="button" class="btn btn-secondary small-btn" @onclick="() => accepted = true">Accept</button>
+                    <button type="button" class="btn btn-quiet small-btn" @onclick="() => changing = true">Change</button>
+                </span>
+            }
+            else
+            {
+                <span class="muted">No one assigned</span>
+                <button type="button" class="btn btn-quiet small-btn" @onclick="() => changing = true">Assign</button>
+            }
+        </div>
+    </div>
+
+    <a class="btn btn-primary log" href="/log?person=@Row.PersonId" aria-label="Log a Connection with @Row.Who">Log</a>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public CareRow Row { get; set; } = default!;
+    [Parameter] public bool ShowTeam { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    private bool accepted;
+    private bool changing;
+    private int? chosenId;
+
+    private int? GoingId => chosenId ?? Row.AssignedId ?? Row.SuggestedId;
+
+    private void Choose(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id))
+        {
+            chosenId = id;
+            accepted = true;
+        }
+        changing = false;
+    }
+}

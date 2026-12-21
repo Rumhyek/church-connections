@@ -1,0 +1,47 @@
+@* A state is always a shape and a word: filled circle Current, half circle Due soon, open ring Overdue. *@
+<span class="chip @CssClass">
+    @switch (State)
+    {
+        case CareState.Current:
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+            break;
+        case CareState.DueSoon:
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+            break;
+        default:
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+            break;
+    }
+    <span>@(Label ?? Word(State))</span>
+    @if (Count is not null)
+    {
+        <span class="count">@Count</span>
+    }
+</span>
+
+@code {
+    [Parameter] public CareState State { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public int? Count { get; set; }
+
+    private string CssClass => State switch
+    {
+        CareState.Current => "chip-current",
+        CareState.DueSoon => "chip-due-soon",
+        _ => "chip-overdue",
+    };
+
+    public static string Word(CareState state) => state switch
+    {
+        CareState.Current => "Current",
+        CareState.DueSoon => "Due soon",
+        _ => "Overdue",
+    };
+
+    public static string TextClass(CareState state) => state switch
+    {
+        CareState.Current => "text-current",
+        CareState.DueSoon => "text-due-soon",
+        _ => "text-overdue",
+    };
+}

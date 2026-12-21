@@ -1,0 +1,286 @@
+@* Navigation variant D, "Three verbs": Plan, Log and Look up. The areas are grouped under the task people came to do. *@
+@implements IDisposable
+@inject NavigationManager Nav
+
+@if (openPanel is not null)
+{
+    <div class="scrim" @onclick="Close"></div>
+}
+
+<header class="top">
+    <div class="bar">
+        <a class="home" href="/" aria-current="@(CurrentKey == "home" ? "page" : null)">
+            <Icon Name="home" Size="28" />
+            <span class="home-words">
+                <span class="app-name">Church Connections</span>
+                <span class="home-word">Home</span>
+            </span>
+        </a>
+
+        <nav class="verbs" aria-label="Main">
+            <button type="button" class="verb verb-plan @(openPanel == "plan" ? "is-open" : "")"
+                    aria-expanded="@(openPanel == "plan" ? "true" : "false")"
+                    aria-current="@(CurrentVerb == "plan" ? "true" : null)"
+                    @onclick="TogglePlan">
+                <Icon Name="list" Size="28" />
+                <span class="verb-text">
+                    <span class="verb-word">Plan</span>
+                    <span class="verb-caption">Who needs a visit</span>
+                </span>
+            </button>
+
+            <a class="verb verb-log" href="/log"
+               aria-current="@(CurrentVerb == "log" ? "page" : null)"
+               @onclick="Close">
+                <Icon Name="plus" Size="28" />
+                <span class="verb-text">
+                    <span class="verb-word">Log</span>
+                    <span class="verb-caption">Record a visit</span>
+                </span>
+            </a>
+
+            <button type="button" class="verb verb-look @(openPanel == "look" ? "is-open" : "")"
+                    aria-expanded="@(openPanel == "look" ? "true" : "false")"
+                    aria-current="@(CurrentVerb == "look" ? "true" : null)"
+                    @onclick="ToggleLook">
+                <Icon Name="search" Size="28" />
+                <span class="verb-text">
+                    <span class="verb-word">Look up</span>
+                    <span class="verb-caption">Find someone</span>
+                </span>
+            </button>
+        </nav>
+
+        <a class="settings" href="/settings" aria-current="@(CurrentKey == "settings" ? "page" : null)">
+            <Icon Name="settings" />
+            <span>Settings</span>
+        </a>
+    </div>
+
+    @if (openPanel == "plan")
+    {
+        <section class="panel" aria-labelledby="shell-d-plan-h" @onkeydown="OnPanelKey">
+            <div class="panel-inner">
+                <div class="panel-head">
+                    <h2 id="shell-d-plan-h" class="panel-title">Plan: who needs a visit, and who is going</h2>
+                    <button type="button" class="close" @onclick="Close">
+                        <Icon Name="close" />
+                        <span>Close</span>
+                    </button>
+                </div>
+                <ul class="choices">
+                    <li>
+                        <a class="choice" href="/care-list" aria-current="@(CurrentKey == "care-list" ? "page" : null)" @onclick="Close">
+                            <Icon Name="list" Size="32" />
+                            <span class="choice-text">
+                                <span class="choice-name">Care list</span>
+                                <span class="choice-line">Who needs a Connection, and who is going.</span>
+                                <StateChip State="CareState.Overdue" Count="@overdueCount" />
+                                @if (CurrentKey == "care-list")
+                                {
+                                    <span class="here">You are here</span>
+                                }
+                            </span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="choice" href="/timelines" aria-current="@(CurrentKey == "timelines" ? "page" : null)" @onclick="Close">
+                            <Icon Name="timeline" Size="32" />
+                            <span class="choice-text">
+                                <span class="choice-name">Timelines</span>
+                                <span class="choice-line">Many Persons over time, side by side.</span>
+                                @if (CurrentKey == "timelines")
+                                {
+                                    <span class="here">You are here</span>
+                                }
+                            </span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="choice" href="/insights" aria-current="@(CurrentKey == "insights" ? "page" : null)" @onclick="Close">
+                            <Icon Name="insights" Size="32" />
+                            <span class="choice-text">
+                                <span class="choice-name">Insights</span>
+                                <span class="choice-line">Is the care working? Trends across the Teams.</span>
+                                @if (CurrentKey == "insights")
+                                {
+                                    <span class="here">You are here</span>
+                                }
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </section>
+    }
+
+    @if (openPanel == "look")
+    {
+        <section class="panel" aria-labelledby="shell-d-look-h" @onkeydown="OnPanelKey">
+            <div class="panel-inner">
+                <div class="panel-head">
+                    <h2 id="shell-d-look-h" class="panel-title">Look up: find someone</h2>
+                    <button type="button" class="close" @onclick="Close">
+                        <Icon Name="close" />
+                        <span>Close</span>
+                    </button>
+                </div>
+                <form class="search" role="search" @onsubmit="Search">
+                    <label for="shell-d-q" class="search-label">Find a Person or Household</label>
+                    <div class="search-row">
+                        <input id="shell-d-q" type="search" placeholder="Type a name" autocomplete="off"
+                               @bind="query" @bind:event="oninput" @ref="searchBox" />
+                        <button type="submit" class="btn btn-primary">
+                            <Icon Name="search" />
+                            <span>Search</span>
+                        </button>
+                    </div>
+                </form>
+                <a class="browse" href="/people" @onclick="Close">
+                    <Icon Name="people" />
+                    <span>Browse everyone</span>
+                    <span class="browse-count">@peopleCount people</span>
+                </a>
+            </div>
+        </section>
+    }
+</header>
+
+<nav class="trail" aria-label="You are here">
+    <ol>
+        @foreach (var step in Trail())
+        {
+            <li>
+                @if (step.Href is not null)
+                {
+                    <a href="@step.Href">@step.Text</a>
+                }
+                else
+                {
+                    <span>@step.Text</span>
+                }
+            </li>
+        }
+    </ol>
+</nav>
+
+<main class="content">
+    @ChildContent
+</main>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string? openPanel;
+    private string query = "";
+    private bool focusSearch;
+    private ElementReference searchBox;
+
+    private readonly int overdueCount = PrototypeData.CareRows.Count(r => r.State == CareState.Overdue);
+    private readonly int peopleCount = PrototypeData.People.Count;
+
+    private string CurrentKey => NavItems.All.FirstOrDefault(i => NavItems.IsActive(i, Nav.Uri))?.Key ?? "";
+
+    private string CurrentVerb => CurrentKey switch
+    {
+        "log" => "log",
+        "care-list" or "timelines" or "insights" => "plan",
+        "people" => "look",
+        _ => "",
+    };
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        openPanel = null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusSearch)
+        {
+            focusSearch = false;
+            try
+            {
+                await searchBox.FocusAsync();
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+
+    private void TogglePlan()
+    {
+        openPanel = openPanel == "plan" ? null : "plan";
+    }
+
+    private void ToggleLook()
+    {
+        openPanel = openPanel == "look" ? null : "look";
+        focusSearch = openPanel == "look";
+    }
+
+    private void Close()
+    {
+        openPanel = null;
+    }
+
+    private void OnPanelKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") openPanel = null;
+    }
+
+    private void Search()
+    {
+        var q = query.Trim();
+        openPanel = null;
+        Nav.NavigateTo(q.Length == 0 ? "/people" : "/people?q=" + Uri.EscapeDataString(q));
+    }
+
+    private List<(string Text, string? Href)> Trail()
+    {
+        var steps = new List<(string Text, string? Href)>();
+        var key = CurrentKey;
+        switch (CurrentVerb)
+        {
+            case "plan":
+                steps.Add(("Plan", null));
+                break;
+            case "look":
+                steps.Add(("Look up", null));
+                break;
+            case "log":
+                steps.Add(("Log", null));
+                break;
+        }
+
+        var item = NavItems.All.FirstOrDefault(i => i.Key == key);
+        if (item is null)
+        {
+            steps.Add(("Page not found", null));
+            return steps;
+        }
+
+        var path = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+        if (key == "people" && path.Length > "/people".Length)
+        {
+            steps.Add(("People", "/people"));
+            var last = path.Substring(path.LastIndexOf('/') + 1);
+            var person = int.TryParse(last, out var id) ? PrototypeData.FindPerson(id) : null;
+            steps.Add((person?.FullName ?? "Person", null));
+        }
+        else
+        {
+            steps.Add((item.Label, null));
+        }
+        return steps;
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

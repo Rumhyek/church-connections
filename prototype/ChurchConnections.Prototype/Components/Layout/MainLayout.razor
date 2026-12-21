@@ -1,0 +1,49 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@using Microsoft.AspNetCore.WebUtilities
+@inject NavigationManager Nav
+@inject PrototypeVariantState VariantState
+
+<DynamicComponent Type="@ShellRegistry.Get(VariantState.Variant).Component"
+                  Parameters="@(new Dictionary<string, object?> { ["ChildContent"] = Body })" />
+
+<PrototypeSwitcher Variant="@VariantState.Variant" />
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">×</span>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        Apply(Nav.Uri);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (Apply(e.Location)) InvokeAsync(StateHasChanged);
+    }
+
+    // Returns true when the layout should re-render; false when it redirected to add the variant.
+    private bool Apply(string uri)
+    {
+        var query = new Uri(uri).Query;
+        var fromUrl = QueryHelpers.ParseQuery(query).TryGetValue("variant", out var v) ? ShellRegistry.Normalize(v.ToString()) : null;
+        if (fromUrl is not null)
+        {
+            VariantState.Variant = fromUrl;
+            return true;
+        }
+        if (VariantState.Variant != ShellRegistry.Default)
+        {
+            Nav.NavigateTo(Nav.GetUriWithQueryParameter("variant", VariantState.Variant), replace: true);
+            return false;
+        }
+        return true;
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

@@ -1,0 +1,90 @@
+﻿@page "/"
+
+<PageTitle>Home</PageTitle>
+
+<div class="page">
+    <div class="page-title">
+        <h1>Hello, @me.FirstName</h1>
+        <p>@PrototypeData.LongDate(PrototypeData.Today) · Coordinator, We Care Committee</p>
+    </div>
+
+    <div class="columns">
+        <section class="stack teams-area" aria-labelledby="teams-h">
+            <h2 id="teams-h">My Teams</h2>
+            <div class="teams">
+                @foreach (var team in PrototypeData.Teams.OrderBy(t => t.CaregiverIds.Contains(me.Id) ? 0 : 1))
+                {
+                    var rows = PrototypeData.RowsFor(team.Key).ToList();
+                    <a class="card team" href="/care-list?team=@team.Key">
+                        <span class="team-head">
+                            <span class="team-name">@team.Name</span>
+                            <span class="small muted">@(team.CoordinatorId == me.Id ? "You coordinate" : team.CaregiverIds.Contains(me.Id) ? "You are a Caregiver" : $"Coordinator: {PrototypeData.PersonById(team.CoordinatorId).ShortName}")</span>
+                        </span>
+                        <span class="counts">
+                            <span class="chip chip-highlight">Needs @rows.Count(r => r.IsNeed)</span>
+                            <StateChip State="CareState.Overdue" Count="@rows.Count(r => !r.IsNeed && r.State == CareState.Overdue)" />
+                            <StateChip State="CareState.DueSoon" Count="@rows.Count(r => !r.IsNeed && r.State == CareState.DueSoon)" />
+                        </span>
+                        <span class="open">Open Care list <Icon Name="forward" Size="20" /></span>
+                    </a>
+                }
+            </div>
+        </section>
+
+        <section class="stack assign" aria-labelledby="assign-h">
+            <h2 id="assign-h">My Assignments</h2>
+            <p class="muted">The Connections you have said you will make this month.</p>
+            <div class="stack-tight">
+                @foreach (var row in mine)
+                {
+                    <CareRowItem Row="row" ShowTeam="true" Compact="true" />
+                }
+            </div>
+        </section>
+
+        <section class="stack attention" aria-labelledby="attention-h">
+            <h2 id="attention-h">Attention</h2>
+            <div class="card">
+                <h3 class="att-h">Circumstances up for review</h3>
+                <ul class="att">
+                    @foreach (var c in PrototypeData.UpForReview)
+                    {
+                        var p = PrototypeData.PersonById(c.PersonId);
+                        <li>
+                            <a href="/people/@p.Id">@p.FullName</a>
+                            <span class="muted">@c.Name · review @(c.Review < PrototypeData.Today ? "was due" : "due") @PrototypeData.Date(c.Review!.Value)</span>
+                        </li>
+                    }
+                </ul>
+
+                <h3 class="att-h">Flagged by the last Import</h3>
+                <ul class="att">
+                    @foreach (var (pid, reason) in PrototypeData.ImportFlags)
+                    {
+                        var p = PrototypeData.PersonById(pid);
+                        <li><a href="/people/@p.Id">@p.FullName</a> <span class="muted">@reason</span></li>
+                    }
+                </ul>
+
+                <h3 class="att-h"><Icon Name="warning" Size="22" /> Uncovered</h3>
+                <ul class="att">
+                    @foreach (var p in PrototypeData.Uncovered)
+                    {
+                        <li><a href="/people/@p.Id">@p.FullName</a> <span class="muted">@p.Membership; no Rule covers them</span></li>
+                    }
+                </ul>
+
+                <p class="stale">
+                    <Icon Name="warning" Size="22" />
+                    <span>The last Import was @PrototypeData.Span(PrototypeData.Today.DayNumber - PrototypeData.LastImport.DayNumber) ago (@PrototypeData.Date(PrototypeData.LastImport)). Time for a fresh export from the Source system.</span>
+                </p>
+            </div>
+        </section>
+    </div>
+
+</div>
+
+@code {
+    private readonly Person me = PrototypeData.PersonById(PrototypeData.CurrentUserId);
+    private readonly List<CareRow> mine = PrototypeData.Ordered(PrototypeData.CareRows.Where(r => r.AssignedId == PrototypeData.CurrentUserId)).ToList();
+}

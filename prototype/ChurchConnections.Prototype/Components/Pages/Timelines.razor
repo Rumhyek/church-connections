@@ -1,0 +1,114 @@
+@page "/timelines"
+
+<PageTitle>Timelines</PageTitle>
+
+<div class="page">
+    <div class="page-title">
+        <h1>Timelines</h1>
+        <p>Many Persons over time. Empty space is where nothing happened.</p>
+    </div>
+
+    <section class="card controls" aria-label="Who and when">
+        <label class="field">
+            <span>Who</span>
+            <select @bind="set">
+                <optgroup label="A Team's Persons">
+                    @foreach (var t in PrototypeData.Teams)
+                    {
+                        <option value="team:@t.Key">@t.Name</option>
+                    }
+                </optgroup>
+                <optgroup label="A Caregiver's Standing assignments">
+                    @foreach (var id in PrototypeData.TeamByKey("elders").CaregiverIds)
+                    {
+                        <option value="standing:@id">@PrototypeData.PersonById(id).FullName</option>
+                    }
+                </optgroup>
+                <optgroup label="A Household">
+                    @foreach (var h in PrototypeData.Households.Where(h => PrototypeData.Members(h.Id).Count() > 1))
+                    {
+                        <option value="household:@h.Id">The @h.Name household</option>
+                    }
+                </optgroup>
+                <optgroup label="From People">
+                    <option value="filter:home-bound">Home bound</option>
+                    <option value="filter:all">Everyone</option>
+                </optgroup>
+            </select>
+        </label>
+        <fieldset class="span">
+            <legend class="small muted">Span</legend>
+            @foreach (var (months, label) in spans)
+            {
+                var m = months;
+                <button type="button" class="btn btn-quiet" aria-pressed="@(spanMonths == m ? "true" : "false")" @onclick="() => spanMonths = m">@label</button>
+            }
+        </fieldset>
+    </section>
+
+    <div class="legend" aria-label="Legend">
+        <span class="key"><svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="solid" /></svg> Visit</span>
+        <span class="key"><svg width="24" height="24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" class="solid" /></svg> Call</span>
+        <span class="key"><svg width="24" height="24" aria-hidden="true"><path d="M12 3 L22 21 L2 21 Z" class="solid" /></svg> Card</span>
+        <span class="key"><svg width="24" height="24" aria-hidden="true"><path d="M12 1 L23 12 L12 23 L1 12 Z" class="solid" /></svg> Message</span>
+        <span class="key"><svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="hollow dashed" /></svg> Attempted</span>
+        <span class="key"><svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="hollow" /><path d="M7.5 7.5 L16.5 16.5 M16.5 7.5 L7.5 16.5" class="cross" /></svg> Declined</span>
+        <span class="key"><svg width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="6" class="dot" /></svg> Mood recorded</span>
+        <span class="key"><svg width="32" height="24" aria-hidden="true"><rect x="0" y="6" width="32" height="12" rx="3" class="band" /></svg> Circumstance</span>
+        <span class="key small muted">Letters under a mark: the Caregiver's initials</span>
+    </div>
+
+    <section class="stack" aria-labelledby="rows-h">
+        <h2 id="rows-h" class="rows-h">@SetLabel <span class="small muted">@ids.Count Persons</span></h2>
+        <TimelineChart PersonIds="ids" From="@PrototypeData.Today.AddMonths(-spanMonths)" Width="@Math.Max(1140, spanMonths * 95)"
+                       SelectedId="@selected?.Id" OnSelect="c => selected = c" />
+        @if (selected is not null)
+        {
+            <ConnectionDetail Connection="selected" OnClose="() => selected = null" />
+        }
+        else
+        {
+            <p class="small muted">Select a mark to see that Connection. Select a name to open the Person.</p>
+        }
+    </section>
+</div>
+
+@code {
+    private string set = "team:we-care";
+    private int spanMonths = 12;
+    private Connection? selected;
+    private readonly (int Months, string Label)[] spans = [(6, "6 months"), (12, "1 year"), (18, "18 months")];
+
+    private List<int> ids => Resolve(set);
+
+    private string SetLabel
+    {
+        get
+        {
+            var (kind, value) = (set.Split(':')[0], set.Split(':')[1]);
+            return kind switch
+            {
+                "team" => $"{PrototypeData.TeamByKey(value).Name}'s Persons",
+                "standing" => $"{PrototypeData.PersonById(int.Parse(value)).FullName}'s Standing assignments",
+                "household" => $"The {PrototypeData.HouseholdById(int.Parse(value)).Name} household",
+                _ => value == "home-bound" ? "Home bound" : "Everyone",
+            };
+        }
+    }
+
+    private static List<int> Resolve(string set)
+    {
+        var parts = set.Split(':');
+        IEnumerable<int> result = parts[0] switch
+        {
+            "team" => PrototypeData.RowsFor(parts[1]).Where(r => !r.IsNeed).SelectMany(r => r.IsHousehold ? r.VisiteeIds.Where(id => !PrototypeData.PersonById(id).IsChild) : r.VisiteeIds),
+            "standing" => PrototypeData.StandingAssignments.Where(s => s.CaregiverId == int.Parse(parts[1]))
+                .SelectMany(s => PrototypeData.Members(s.HouseholdId).Where(p => !p.IsChild).Select(p => p.Id)),
+            "household" => PrototypeData.Members(int.Parse(parts[1])).Select(p => p.Id),
+            _ => parts[1] == "home-bound"
+                ? PrototypeData.Circumstances.Where(c => c.Name == "Home bound").Select(c => c.PersonId)
+                : PrototypeData.People.Where(p => !p.IsChild).Select(p => p.Id),
+        };
+        return result.Distinct().ToList();
+    }
+}

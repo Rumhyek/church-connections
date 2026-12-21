@@ -1,0 +1,56 @@
+@* PROTOTYPE tooling: cycles the navigation variant. Shown only in Development. *@
+@implements IAsyncDisposable
+@inject NavigationManager Nav
+@inject IHostEnvironment Env
+@inject IJSRuntime JS
+
+@if (Env.IsDevelopment())
+{
+    var current = ShellRegistry.Get(Variant);
+    <div class="switcher" role="group" aria-label="Prototype navigation variant">
+        <button type="button" class="arrow" aria-label="Previous variant" @onclick="() => Cycle(-1)">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <span class="label" aria-live="polite">
+            <span class="key">@current.Key</span><span class="name">&nbsp;(@current.Name)</span>
+        </span>
+        <button type="button" class="arrow" aria-label="Next variant" @onclick="() => Cycle(1)">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter] public string Variant { get; set; } = ShellRegistry.Default;
+
+    private DotNetObjectReference<PrototypeSwitcher>? selfRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Env.IsDevelopment())
+        {
+            selfRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("prototypeSwitcher.register", selfRef);
+        }
+    }
+
+    [JSInvokable]
+    public Task Cycle(int direction) => InvokeAsync(() =>
+    {
+        var count = ShellRegistry.All.Count;
+        var index = (ShellRegistry.IndexOf(Variant) + direction + count) % count;
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("variant", ShellRegistry.All[index].Key), replace: true);
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (selfRef is not null) await JS.InvokeVoidAsync("prototypeSwitcher.unregister");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        selfRef?.Dispose();
+    }
+}

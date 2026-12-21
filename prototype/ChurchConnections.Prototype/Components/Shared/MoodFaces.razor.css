@@ -1,0 +1,47 @@
+.mood {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.mood-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.mood-label {
+    font-weight: var(--font-weight-bold);
+}
+
+.mood-anchor {
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.faces {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    max-width: 400px;
+}
+
+.face {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: var(--radius-pill);
+    border: 2px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.face[aria-pressed=true] {
+    background: var(--color-highlight);
+    border: 3px solid var(--color-primary);
+}

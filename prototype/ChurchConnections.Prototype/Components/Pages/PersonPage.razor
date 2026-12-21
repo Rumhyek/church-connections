@@ -1,0 +1,247 @@
+@page "/people/{Id:int}"
+
+@if (person is null)
+{
+    <PageTitle>Person not found</PageTitle>
+    <div class="page">
+        <h1>No such Person</h1>
+        <p><a href="/people">Find someone in People</a></p>
+    </div>
+}
+else
+{
+    <PageTitle>@person.FullName</PageTitle>
+
+    <div class="page">
+        <div class="who-head">
+            <span class="photo" aria-hidden="true">@person.Initials</span>
+            <div class="page-title">
+                <h1>@person.FullName</h1>
+                <p>@person.Membership · The @household.Name household</p>
+            </div>
+        </div>
+
+        <div class="actions">
+            <a class="btn btn-primary" href="/log?person=@person.Id"><Icon Name="plus" /> Log a Connection with @person.FirstName</a>
+            @if (person.Phone is { } phone)
+            {
+                <a class="btn btn-quiet" href="tel:@phone"><Icon Name="phone" /> Call</a>
+            }
+            <a class="btn btn-quiet" href="https://maps.example.org/?q=@Uri.EscapeDataString(household.Address)"><Icon Name="map" /> Directions</a>
+        </div>
+
+        <div class="two">
+            <section class="card" aria-labelledby="who-h">
+                <h2 id="who-h">Who</h2>
+                <dl class="facts">
+                    <div><dt>Phone</dt><dd>@(person.Phone ?? "None on file")</dd></div>
+                    <div><dt>Email</dt><dd>@(person.Email ?? "None on file")</dd></div>
+                    <div><dt>Address</dt><dd>@household.Address</dd></div>
+                    <div><dt>Membership status</dt><dd>@person.Membership</dd></div>
+                </dl>
+                <p class="small muted">Contact details come from the Source system.</p>
+                <h3 class="sub-h">Household</h3>
+                <ul class="household">
+                    @foreach (var m in PrototypeData.Members(household.Id))
+                    {
+                        <li>
+                            @if (m.Id == person.Id)
+                            {
+                                <strong>@m.FullName</strong> <span class="muted">(this page)</span>
+                            }
+                            else
+                            {
+                                <a href="/people/@m.Id">@m.FullName</a> <span class="muted">@m.Membership</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section class="card" aria-labelledby="state-h">
+                <h2 id="state-h">State</h2>
+                @if (rules.Count == 0)
+                {
+                    <p class="warn"><Icon Name="warning" /> <span><strong>Uncovered.</strong> No Rule covers @person.FirstName.</span></p>
+                }
+                @foreach (var row in rules)
+                {
+                    <div class="rule-row">
+                        <div class="rule-top">
+                            <StateChip State="row.State" />
+                            <strong>@row.Rule!.ShortName</strong>
+                        </div>
+                        <span class="muted">@row.Team.Name@(row.IsHousehold ? " · for the Household" : "") · <strong class="@StateChip.TextClass(row.State)">@row.StateText</strong></span>
+                        <span class="small muted">
+                            Last completed @PrototypeData.Date(row.LastDate!.Value) by @PrototypeData.PersonById(row.LastCaregiverId!.Value).ShortName ·
+                            @(row.AssignedId is { } a ? $"Going: {PrototypeData.PersonById(a).ShortName}" : row.SuggestedId is { } s ? $"Suggested: {PrototypeData.PersonById(s).ShortName}" : "No one assigned")
+                        </span>
+                    </div>
+                }
+            </section>
+        </div>
+
+        <section class="stack" aria-labelledby="tl-h">
+            <h2 id="tl-h">Timeline</h2>
+            <TimelineChart PersonIds="@([person.Id])" From="@PrototypeData.Today.AddMonths(-18)" HeaderLabel="Last 18 months"
+                           SelectedId="@selected?.Id" OnSelect="c => selected = c" />
+            @if (selected is not null)
+            {
+                <ConnectionDetail Connection="selected" OnClose="() => selected = null" />
+            }
+        </section>
+
+        <div class="grid">
+            <section class="card" aria-labelledby="circ-h">
+                <h2 id="circ-h">Circumstances</h2>
+                @if (circumstances.Count == 0)
+                {
+                    <p class="muted">None.</p>
+                }
+                <ul class="list">
+                    @foreach (var c in circumstances)
+                    {
+                        <li class="item">
+                            <span><strong>@c.Name</strong> <span class="muted">since @PrototypeData.Date(c.Since)</span></span>
+                            @if (c.Review is { } r)
+                            {
+                                <span class="small @(c.UpForReview ? "text-overdue" : "muted")">@(c.UpForReview ? "Up for review" : "Review") @PrototypeData.Date(r)</span>
+                            }
+                            <span class="row-actions">
+                                @if (c.Review is not null)
+                                {
+                                    <button type="button" class="btn btn-quiet">Extend</button>
+                                }
+                                <button type="button" class="btn btn-quiet">End</button>
+                            </span>
+                        </li>
+                    }
+                </ul>
+                <button type="button" class="btn btn-secondary"><Icon Name="plus" /> Add a Circumstance</button>
+            </section>
+
+            <section class="card" aria-labelledby="pref-h">
+                <h2 id="pref-h">Preference</h2>
+                <fieldset class="choices">
+                    <legend class="small muted">Who should visit @person.FirstName?</legend>
+                    @foreach (var choice in new[] { "No preference", "Familiar Caregiver", "Different people", "Named Caregiver" })
+                    {
+                        <label class="choice">
+                            <input type="radio" name="pref" checked="@(preference == choice)" @onchange="() => preference = choice" />
+                            <span>@choice</span>
+                        </label>
+                    }
+                    @if (preference == "Named Caregiver")
+                    {
+                        <select aria-label="Named Caregiver">
+                            @foreach (var cg in PrototypeData.Caregivers)
+                            {
+                                <option selected="@(cg.Id == namedId)">@cg.FullName</option>
+                            }
+                        </select>
+                    }
+                </fieldset>
+            </section>
+
+            <section class="card" aria-labelledby="needs-h">
+                <h2 id="needs-h">Open Needs</h2>
+                @if (needs.Count == 0)
+                {
+                    <p class="muted">None open.</p>
+                }
+                @foreach (var n in needs)
+                {
+                    <div class="item">
+                        <span class="chip chip-highlight">Need</span>
+                        <span>@n.NeedText</span>
+                        <span class="small muted">@n.Team.Name · raised @PrototypeData.Date(n.NeedRaised!.Value)</span>
+                        <span class="row-actions"><button type="button" class="btn btn-quiet">Close</button></span>
+                    </div>
+                }
+                <button type="button" class="btn btn-secondary"><Icon Name="plus" /> Raise a Need</button>
+            </section>
+
+            @if (teams.Count > 0)
+            {
+                <section class="card" aria-labelledby="cg-h">
+                    <h2 id="cg-h">As a Caregiver</h2>
+                    <p><span class="muted">Teams:</span> <strong>@string.Join(", ", teams.Select(t => t.Name))</strong></p>
+                    @if (standing.Count > 0)
+                    {
+                        <h3 class="sub-h">Standing assignments</h3>
+                        <ul class="list">
+                            @foreach (var h in standing)
+                            {
+                                <li><a href="/people/@PrototypeData.Members(h.Id).First().Id">The @h.Name household</a></li>
+                            }
+                        </ul>
+                    }
+                    <h3 class="sub-h">Current Assignments</h3>
+                    @if (assignments.Count == 0)
+                    {
+                        <p class="muted">None this period.</p>
+                    }
+                    <ul class="list">
+                        @foreach (var a in assignments)
+                        {
+                            <li class="item">
+                                @if (a.IsNeed)
+                                {
+                                    <span class="chip chip-highlight">Need</span>
+                                }
+                                else
+                                {
+                                    <StateChip State="a.State" />
+                                }
+                                <a href="/people/@a.PersonId">@a.Who</a>
+                                <span class="small muted">@(a.Rule?.ShortName ?? a.NeedText)</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="card" aria-labelledby="cf-h">
+                <h2 id="cf-h">Custom fields</h2>
+                <dl class="facts">
+                    @foreach (var (k, v) in PrototypeData.CustomFields(person))
+                    {
+                        <div><dt>@k</dt><dd>@v</dd></div>
+                    }
+                </dl>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Person? person;
+    private Household household = default!;
+    private List<CareRow> rules = [];
+    private List<CareRow> needs = [];
+    private List<PersonCircumstance> circumstances = [];
+    private List<Team> teams = [];
+    private List<Household> standing = [];
+    private List<CareRow> assignments = [];
+    private string preference = "No preference";
+    private int? namedId;
+    private Connection? selected;
+
+    protected override void OnParametersSet()
+    {
+        person = PrototypeData.FindPerson(Id);
+        selected = null;
+        if (person is null) return;
+        household = PrototypeData.HouseholdById(person.HouseholdId);
+        var covering = PrototypeData.RowsCovering(person.Id).ToList();
+        rules = covering.Where(r => !r.IsNeed).ToList();
+        needs = covering.Where(r => r.IsNeed).ToList();
+        circumstances = PrototypeData.Circumstances.Where(c => c.PersonId == person.Id).ToList();
+        teams = PrototypeData.TeamsOf(person.Id).ToList();
+        standing = PrototypeData.StandingAssignments.Where(s => s.CaregiverId == person.Id).Select(s => PrototypeData.HouseholdById(s.HouseholdId)).ToList();
+        assignments = PrototypeData.Ordered(PrototypeData.CareRows.Where(r => r.AssignedId == person.Id && r.TeamKey != "elders")).ToList();
+        (preference, namedId) = PrototypeData.Preferences.TryGetValue(person.Id, out var p) ? p : ("No preference", null);
+    }
+}
