@@ -3,6 +3,7 @@ using ChurchConnections.Prototype.Components.Pages.HomeVariants;
 using ChurchConnections.Prototype.Components.Pages.HouseholdsVariants;
 using ChurchConnections.Prototype.Components.Pages.LogVariants;
 using ChurchConnections.Prototype.Components.Pages.MyVisitsVariants;
+using ChurchConnections.Prototype.Components.Pages.PersonVariants;
 using ChurchConnections.Prototype.Data;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -17,12 +18,16 @@ public static class PageVariants
     {
         ["/"] = "F",
         ["/log"] = "C",
+        [PersonSlot] = "F",
         ["/care-list"] = "C",
         ["/care-list/households"] = "C",
     };
 
     // The slot for a Care list of a Team where every Rule is "same Caregiver" (Elders, Pastor): the "My visits" screen.
     public const string MyVisitsSlot = "/care-list#my-visits";
+
+    // The slot for any Person page (/people/{id}).
+    public const string PersonSlot = "/people#person";
 
     private static readonly Dictionary<string, IReadOnlyList<PageVariant>> byPath = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -40,6 +45,15 @@ public static class PageVariants
             new("A", "The sentence", typeof(LogA)),
             new("B", "One question at a time", typeof(LogB)),
             new("C", "Pictures you tap", typeof(LogC)),
+        ],
+        [PersonSlot] =
+        [
+            new("A", "Summary, then groups", typeof(PersonA)),
+            new("B", "Three tabs", typeof(PersonB)),
+            new("C", "Before you go", typeof(PersonC)),
+            new("D", "Before you go: cards", typeof(PersonD)),
+            new("E", "Before you go: tabs", typeof(PersonE)),
+            new("F", "Before you go: groups", typeof(PersonF)),
         ],
         ["/care-list"] =
         [
@@ -71,6 +85,7 @@ public static class PageVariants
     {
         if (pathOrUri.Contains('#')) return pathOrUri;
         var path = PathOf(pathOrUri);
+        if (path.StartsWith("/people/", StringComparison.OrdinalIgnoreCase)) return PersonSlot;
         if (!string.Equals(path, "/care-list", StringComparison.OrdinalIgnoreCase)) return path;
         var query = Uri.TryCreate(pathOrUri, UriKind.Absolute, out var u) ? u.Query : (pathOrUri.Contains('?') ? pathOrUri[pathOrUri.IndexOf('?')..] : "");
         if (!QueryHelpers.ParseQuery(query).TryGetValue("team", out var key) || string.IsNullOrWhiteSpace(key.ToString())) return path;

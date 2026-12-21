@@ -1,0 +1,725 @@
+@* Person variant C, "Before you go": the page is written for the moment before a visit. On top, the name, the Household
+   and Membership status quietly, and three large thumb-sized actions (Log a Connection, Call, Directions). Then a short
+   briefing in plain sentences, each with its picture and only the ones that apply: the state of each Rule ("Overdue: a
+   monthly home bound visit was due 3 weeks ago. Rosalind Lindqvar is going."), each open Need, "Last seen" with a one-bar
+   strip of the last months, "Good to know" (Circumstances and the Preference) and "Who is at home".
+   Below it, a separate second layer, "Keep the record", for the Coordinator: the Timeline across its top, then the edit
+   panels (Circumstances, Needs, Preference), "As a Caregiver", contact details and Custom fields. On a phone that layer
+   waits behind one large disclosure button; on a laptop it is always open, wide on the right, with the briefing in a
+   narrower left column that stays in view.
+   The bet: preparing to visit and keeping the record are two jobs with two voices. The Caregiver gets sentences, the
+   Coordinator gets tools. *@
+@using System.Globalization
+@inject PrototypeSettings Settings
+
+@if (person is null)
+{
+    <div class="page pc">
+        <h1 class="pc-h1">No such Person</h1>
+        <p><a href="/people">Find someone in People</a></p>
+    </div>
+}
+else
+{
+    var strip = BuildStrip();
+    var prefSentence = PreferenceSentence;
+
+    <div class="page pc">
+        <div class="cols">
+            @* ---------- Left: who, the actions, the briefing ---------- *@
+            <div class="left">
+                <header class="head">
+                    <h1 class="pc-h1">@person.FullName</h1>
+                    <p class="meta">@MetaText</p>
+                </header>
+
+                <ul class="acts" aria-label="Actions">
+                    <li>
+                        <a class="act act-primary" href="/log?person=@person.Id">
+                            <Icon Name="plus" Size="28" />
+                            <span class="act-word">Log a Connection<span class="visually-hidden"> with @person.FirstName</span></span>
+                        </a>
+                    </li>
+                    <li>
+                        @if (person.Phone is { } phone)
+                        {
+                            <a class="act" href="tel:@phone">
+                                <Icon Name="phone" Size="28" />
+                                <span class="act-word">Call<span class="visually-hidden"> @person.FirstName</span></span>
+                                <span class="act-sub">@phone</span>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="act act-none">
+                                <Icon Name="phone" Size="28" />
+                                <span class="act-word">No phone on file</span>
+                            </span>
+                        }
+                    </li>
+                    <li>
+                        @if (HasAddress)
+                        {
+                            <a class="act" href="https://maps.example.org/?q=@Uri.EscapeDataString(household.Address)">
+                                <Icon Name="map" Size="28" />
+                                <span class="act-word">Directions<span class="visually-hidden"> to @household.Address</span></span>
+                            </a>
+                        }
+                        else
+                        {
+                            <span class="act act-none">
+                                <Icon Name="map" Size="28" />
+                                <span class="act-word">No address on file</span>
+                            </span>
+                        }
+                    </li>
+                </ul>
+
+                <section class="card brief" aria-labelledby="pc-brief-h">
+                    <h2 id="pc-brief-h" class="brief-h">Before you go</h2>
+
+                    <ul class="statements">
+                        @* State: one sentence per Rule, most urgent first. *@
+                        @if (rules.Count == 0)
+                        {
+                            <li class="st">
+                                <span class="pic text-overdue" aria-hidden="true"><Icon Name="warning" Size="26" /></span>
+                                <div class="st-text">
+                                    <p><strong>Uncovered.</strong> No Rule covers @(person.FirstName).</p>
+                                </div>
+                            </li>
+                        }
+                        @foreach (var row in rules)
+                        {
+                            <li class="st">
+                                <span class="pic @StateChip.TextClass(row.State)" aria-hidden="true">
+                                    @switch (row.State)
+                                    {
+                                        case CareState.Current:
+                                            <svg width="28" height="28" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+                                            break;
+                                        case CareState.DueSoon:
+                                            <svg width="28" height="28" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+                                            break;
+                                        default:
+                                            <svg width="28" height="28" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                                            break;
+                                    }
+                                </span>
+                                <div class="st-text">
+                                    <p>
+                                        <strong class="@StateChip.TextClass(row.State)">@StateChip.Word(row.State):</strong>
+                                        @(RuleNoun(row)) @(DueClause(row)).
+                                        @(NextText(row))
+                                    </p>
+                                    <p class="small muted">
+                                        @row.Team.Name@(row.LastDate is { } ld && row.LastCaregiverId is { } lc ? $" · last completed {PrototypeData.Date(ld)} by {PrototypeData.PersonById(lc).ShortName}" : "")
+                                    </p>
+                                </div>
+                            </li>
+                        }
+
+                        @* Open Needs: one statement each. *@
+                        @foreach (var n in needs)
+                        {
+                            <li class="st">
+                                <span class="pic" aria-hidden="true"><span class="need-dot"></span></span>
+                                <div class="st-text">
+                                    <p><span class="chip chip-highlight">Need</span> @n.NeedText</p>
+                                    <p class="small muted">@n.Team.Name · @RaisedText(n) · @GoingText(n)</p>
+                                </div>
+                            </li>
+                        }
+
+                        @* Last seen, with the one-bar strip. *@
+                        <li class="st">
+                            <span class="pic" aria-hidden="true">
+                                @if (lastSeen is not null)
+                                {
+                                    <svg width="28" height="28" viewBox="-13 -13 26 26"><KindMark Kind="@lastSeen.Kind" /></svg>
+                                }
+                                else
+                                {
+                                    <Icon Name="timeline" Size="26" />
+                                }
+                            </span>
+                            <div class="st-text">
+                                @if (lastSeen is not null)
+                                {
+                                    <p>
+                                        <strong>Last seen:</strong>
+                                        @lastSeen.Kind on @PrototypeData.Date(lastSeen.Date) by @PrototypeData.PersonById(lastSeen.CaregiverId).ShortName (@PrototypeData.TeamByKey(lastSeen.TeamKey).Name)
+                                        <span class="small muted">@AgoText(lastSeen.Date)</span>
+                                    </p>
+                                }
+                                else
+                                {
+                                    <p><strong>Last seen:</strong> no completed Connection on record.</p>
+                                }
+
+                                <div class="strip-wrap">
+                                    <svg class="strip" width="100%" height="72" role="img" aria-label="@strip.Label">
+                                        <line class="axis" x1="0" x2="100%" y1="46" y2="46" />
+                                        @foreach (var t in strip.Ticks)
+                                        {
+                                            <g>
+                                                <line class="tick" x1="@P(t.Frac)" x2="@P(t.Frac)" y1="46" y2="52" />
+                                                @if (t.ShowLabel)
+                                                {
+                                                    <g><text class="month" x="@P(t.Frac)" dx="4" y="67">@t.Label</text></g>
+                                                }
+                                            </g>
+                                        }
+                                        <g>
+                                            <line class="today" x1="@P(strip.TodayFrac)" x2="@P(strip.TodayFrac)" y1="16" y2="46" />
+                                            <text class="line-label" x="@P(strip.TodayFrac)" dx="-4" y="13" text-anchor="end">Today</text>
+                                        </g>
+                                        @foreach (var m in strip.Marks)
+                                        {
+                                            <g>
+                                                <title>@m.Tip</title>
+                                                <KindMark Kind="@m.Kind" Outcome="@m.Outcome" X="@P(m.Frac)" Y="32" Scale="0.8" />
+                                            </g>
+                                        }
+                                    </svg>
+                                </div>
+                                <p class="small muted">@strip.Caption</p>
+                            </div>
+                        </li>
+
+                        @* Good to know: Circumstances and the Preference. *@
+                        @if (circumstances.Count > 0 || prefSentence is not null)
+                        {
+                            <li class="st">
+                                <span class="pic" aria-hidden="true">
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg>
+                                </span>
+                                <div class="st-text">
+                                    <p><strong>Good to know</strong></p>
+                                    @if (circumstances.Count > 0)
+                                    {
+                                        <ul class="tags" aria-label="Circumstances">
+                                            @foreach (var c in circumstances)
+                                            {
+                                                <li class="chip chip-line tag">
+                                                    <span class="tag-name">@c.Name</span>
+                                                    @if (ReviewText(c) is { } rt)
+                                                    {
+                                                        <span class="tag-review @(c.UpForReview ? "text-overdue" : "")">@rt</span>
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                    @if (prefSentence is not null)
+                                    {
+                                        <p>@prefSentence</p>
+                                    }
+                                </div>
+                            </li>
+                        }
+
+                        @* Who is at home: the rest of the Household. *@
+                        @if (others.Count > 0)
+                        {
+                            <li class="st">
+                                <span class="pic" aria-hidden="true"><Icon Name="people" Size="26" /></span>
+                                <div class="st-text">
+                                    <p><strong>Who is at home</strong></p>
+                                    <ul class="members">
+                                        @foreach (var m in others)
+                                        {
+                                            <li>
+                                                <a class="member" href="/people/@m.Id">@m.FullName</a>
+                                                <span class="small muted">@m.Membership</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            </div>
+
+            @* ---------- Right: the record, for the Coordinator ---------- *@
+            <section class="record @(recordOpen ? "is-open" : "")" aria-labelledby="pc-record-h">
+                <h2 id="pc-record-h" class="record-h">
+                    <button type="button" class="record-toggle" aria-expanded="@(recordOpen ? "true" : "false")" aria-controls="pc-record-body" @onclick="() => recordOpen = !recordOpen">
+                        <span class="chev"><Icon Name="forward" Size="24" /></span>
+                        <span class="record-words">
+                            <span>Keep the record</span>
+                            <span class="record-hint">Timeline, Circumstances, Needs, Preference, contact details</span>
+                        </span>
+                    </button>
+                    <span class="record-title">Keep the record</span>
+                </h2>
+
+                <div id="pc-record-body" class="record-body">
+                    <section class="rec" aria-labelledby="pc-tl-h">
+                        <h3 id="pc-tl-h" class="rec-h">Timeline</h3>
+                        <TimelineChart PersonIds="@([person.Id])" HeaderLabel="@($"Last {Settings.TimelineMonths} months")" Width="@Math.Max(1000, Settings.TimelineMonths * 80)"
+                                       SelectedId="@selected?.Id" OnSelect="c => selected = c" />
+                        @if (selected is not null)
+                        {
+                            <ConnectionDetail Connection="selected" OnClose="() => selected = null" />
+                        }
+                    </section>
+
+                    <div class="rec-grid">
+                        @* Circumstances: add, end, extend. *@
+                        <section class="rec" aria-labelledby="pc-circ-h">
+                            <h3 id="pc-circ-h" class="rec-h">Circumstances</h3>
+                            @if (circumstances.Count == 0)
+                            {
+                                <p class="muted">None.</p>
+                            }
+                            else
+                            {
+                                <ul class="rows">
+                                    @foreach (var c in circumstances)
+                                    {
+                                        var item = c;
+                                        <li class="row">
+                                            <span class="row-main">
+                                                <strong>@item.Name</strong>
+                                                <span class="small muted">since @PrototypeData.Date(item.Since)</span>
+                                                @if (item.Review is { } r)
+                                                {
+                                                    <span class="small @(item.UpForReview ? "text-overdue" : "muted")">@(item.UpForReview ? "Up for review" : "Review") @PrototypeData.Date(r)</span>
+                                                }
+                                            </span>
+                                            <span class="row-actions">
+                                                @if (item.Review is not null)
+                                                {
+                                                    <button type="button" class="btn btn-quiet" @onclick="() => Extend(item)">Extend @PrototypeData.Span(ExtendDays(item))<span class="visually-hidden"> @item.Name</span></button>
+                                                }
+                                                <button type="button" class="btn btn-quiet" @onclick="() => EndCircumstance(item)">End<span class="visually-hidden"> @item.Name</span></button>
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+
+                            @if (addingCircumstance)
+                            {
+                                <div class="form">
+                                    <label for="pc-circ-new" class="label">Which Circumstance?</label>
+                                    <select id="pc-circ-new" @bind="newCircumstance">
+                                        @foreach (var t in AvailableCircumstances)
+                                        {
+                                            <option value="@t.Name">@t.Name@(t.Temporary ? $" (review in {PrototypeData.Span(t.ReviewDays)})" : "")</option>
+                                        }
+                                    </select>
+                                    <div class="form-buttons">
+                                        <button type="button" class="btn btn-primary" @onclick="AddCircumstance">Add</button>
+                                        <button type="button" class="btn btn-quiet" @onclick="() => addingCircumstance = false">Cancel</button>
+                                    </div>
+                                </div>
+                            }
+                            else if (AvailableCircumstances.Any())
+                            {
+                                <button type="button" class="btn btn-secondary start" @onclick="StartAddCircumstance"><Icon Name="plus" /> Add a Circumstance</button>
+                            }
+                        </section>
+
+                        @* Open Needs: raise, close. *@
+                        <section class="rec" aria-labelledby="pc-needs-h">
+                            <h3 id="pc-needs-h" class="rec-h">Open Needs</h3>
+                            @if (needs.Count == 0)
+                            {
+                                <p class="muted">None open.</p>
+                            }
+                            else
+                            {
+                                <ul class="rows">
+                                    @foreach (var n in needs)
+                                    {
+                                        var item = n;
+                                        <li class="row">
+                                            <span class="row-main">
+                                                <span class="chip chip-highlight">Need</span>
+                                                <span>@item.NeedText</span>
+                                                <span class="small muted">@item.Team.Name · @RaisedText(item)</span>
+                                            </span>
+                                            <span class="row-actions">
+                                                <button type="button" class="btn btn-quiet" @onclick="() => CloseNeed(item)">Close<span class="visually-hidden"> the Need: @item.NeedText</span></button>
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+
+                            @if (raisingNeed)
+                            {
+                                <div class="form">
+                                    <label for="pc-need-text" class="label">What is needed?</label>
+                                    <input id="pc-need-text" type="text" autocomplete="off" @bind="newNeedText" @bind:event="oninput" />
+                                    <label for="pc-need-team" class="label">Which Team?</label>
+                                    <select id="pc-need-team" @bind="newNeedTeam">
+                                        @foreach (var t in PrototypeData.Teams)
+                                        {
+                                            <option value="@t.Key">@t.Name</option>
+                                        }
+                                    </select>
+                                    <div class="form-buttons">
+                                        <button type="button" class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(newNeedText))" @onclick="RaiseNeed">Raise</button>
+                                        <button type="button" class="btn btn-quiet" @onclick="() => raisingNeed = false">Cancel</button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-secondary start" @onclick="StartRaiseNeed"><Icon Name="plus" /> Raise a Need</button>
+                            }
+                        </section>
+
+                        @* Preference: change. *@
+                        <section class="rec" aria-labelledby="pc-pref-h">
+                            <h3 id="pc-pref-h" class="rec-h">Preference</h3>
+                            <fieldset class="choices">
+                                <legend class="label">Who should visit @person.FirstName?</legend>
+                                @foreach (var choice in PreferenceChoices)
+                                {
+                                    var value = choice;
+                                    <label class="choice">
+                                        <input type="radio" name="pc-pref" checked="@(preference == value)" @onchange="() => ChoosePreference(value)" />
+                                        <span>@value</span>
+                                    </label>
+                                }
+                                @if (preference == "Named Caregiver")
+                                {
+                                    <label for="pc-named" class="label">Named Caregiver</label>
+                                    <select id="pc-named" @onchange="ChooseNamed">
+                                        @foreach (var cg in PrototypeData.Caregivers)
+                                        {
+                                            <option value="@cg.Id" selected="@(cg.Id == namedId)">@cg.FullName</option>
+                                        }
+                                    </select>
+                                }
+                            </fieldset>
+                        </section>
+
+                        @* As a Caregiver: only for someone on a Team. *@
+                        @if (teams.Count > 0)
+                        {
+                            <section class="rec" aria-labelledby="pc-cg-h">
+                                <h3 id="pc-cg-h" class="rec-h">As a Caregiver</h3>
+                                <p><span class="muted">Teams:</span> <strong>@string.Join(", ", teams.Select(t => t.Name))</strong></p>
+                                @if (standing.Count > 0)
+                                {
+                                    <h4 class="sub-h">Standing assignments</h4>
+                                    <ul class="links">
+                                        @foreach (var h in standing)
+                                        {
+                                            <li><a class="member" href="/people/@PrototypeData.Members(h.Id).First().Id">The @h.Name household</a></li>
+                                        }
+                                    </ul>
+                                }
+                                <h4 class="sub-h">Current Assignments</h4>
+                                @if (assignments.Count == 0)
+                                {
+                                    <p class="muted">None this period.</p>
+                                }
+                                else
+                                {
+                                    <ul class="rows">
+                                        @foreach (var a in assignments)
+                                        {
+                                            <li class="row">
+                                                <span class="row-main">
+                                                    @if (a.IsNeed)
+                                                    {
+                                                        <span class="chip chip-highlight">Need</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <StateChip State="a.State" />
+                                                    }
+                                                    <a href="/people/@a.PersonId">@a.Who</a>
+                                                    <span class="small muted">@(a.Rule?.ShortName ?? a.NeedText)</span>
+                                                </span>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+                        }
+
+                        @* Contact details: from the Source system. *@
+                        <section class="rec" aria-labelledby="pc-contact-h">
+                            <h3 id="pc-contact-h" class="rec-h">Contact details</h3>
+                            <dl class="facts">
+                                <div><dt>Phone</dt><dd>@(person.Phone ?? "None on file")</dd></div>
+                                <div><dt>Email</dt><dd>@(person.Email ?? "None on file")</dd></div>
+                                <div><dt>Address</dt><dd>@household.Address</dd></div>
+                                <div><dt>Household</dt><dd>The @household.Name household</dd></div>
+                                <div><dt>Membership status</dt><dd>@person.Membership</dd></div>
+                            </dl>
+                            <p class="small muted">Contact details come from the Source system.</p>
+                        </section>
+
+                        @* Custom fields. *@
+                        <section class="rec" aria-labelledby="pc-cf-h">
+                            <h3 id="pc-cf-h" class="rec-h">Custom fields</h3>
+                            <dl class="facts">
+                                @foreach (var (k, v) in PrototypeData.CustomFields(person))
+                                {
+                                    <div><dt>@k</dt><dd>@v</dd></div>
+                                }
+                            </dl>
+                        </section>
+                    </div>
+
+                    <p class="small muted">Prototype only: changes on this page are not stored.</p>
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private static readonly string[] PreferenceChoices = ["No preference", "Familiar Caregiver", "Different people", "Named Caregiver"];
+
+    private Person? person;
+    private Household household = default!;
+    private List<Person> others = [];
+    private List<CareRow> rules = [];
+    private List<CareRow> needs = [];
+    private List<PersonCircumstance> circumstances = [];
+    private List<Team> teams = [];
+    private List<Household> standing = [];
+    private List<CareRow> assignments = [];
+    private string preference = "No preference";
+    private int? namedId;
+    private Connection? selected;
+    private Connection? lastSeen;
+    private int? loadedId;
+
+    // The record layer (phone only: always open on a laptop) and its in-memory edit forms.
+    private bool recordOpen;
+    private bool addingCircumstance;
+    private string newCircumstance = "";
+    private bool raisingNeed;
+    private string newNeedText = "";
+    private string newNeedTeam = "we-care";
+    private int nextNeedId = -1;
+
+    private bool HasAddress => household.Address != "No current address";
+
+    // "Member · The Lindqvar household · 58 Copperbeech Road".
+    private string MetaText => person is null
+        ? ""
+        : $"{person.Membership} · The {household.Name} household" + (HasAddress ? $" · {household.Address}" : "");
+
+    protected override void OnParametersSet()
+    {
+        // Load once per Person, so the in-memory edits survive a re-render from the host.
+        if (loadedId == Id) return;
+        loadedId = Id;
+
+        person = PrototypeData.FindPerson(Id);
+        selected = null;
+        recordOpen = false;
+        addingCircumstance = false;
+        raisingNeed = false;
+        newNeedText = "";
+        if (person is null) return;
+
+        household = PrototypeData.HouseholdById(person.HouseholdId);
+        others = PrototypeData.Members(household.Id).Where(m => m.Id != person.Id).ToList();
+        var covering = PrototypeData.RowsCovering(person.Id).ToList();
+        rules = covering.Where(r => !r.IsNeed).ToList();
+        needs = covering.Where(r => r.IsNeed).ToList();
+        circumstances = PrototypeData.Circumstances.Where(c => c.PersonId == person.Id).ToList();
+        teams = PrototypeData.TeamsOf(person.Id).ToList();
+        standing = PrototypeData.StandingAssignments.Where(s => s.CaregiverId == person.Id).Select(s => PrototypeData.HouseholdById(s.HouseholdId)).ToList();
+        assignments = PrototypeData.Ordered(PrototypeData.CareRows.Where(r => r.AssignedId == person.Id && r.TeamKey != "elders")).ToList();
+        (preference, namedId) = PrototypeData.Preferences.TryGetValue(person.Id, out var p) ? p : ("No preference", null);
+        lastSeen = PrototypeData.ConnectionsWith(person.Id).FirstOrDefault(c => c.Outcome == "Completed");
+    }
+
+    // ---------- Sentences ----------
+
+    // "a monthly home bound visit", "grief care", "a yearly Elder visit for the Lindqvar household".
+    private static string RuleNoun(CareRow r)
+    {
+        var name = r.Rule?.ShortName ?? "Connection";
+        var lower = char.ToLowerInvariant(name[0]) + name[1..];
+        var noun = name.EndsWith("visit", StringComparison.OrdinalIgnoreCase) ? $"a {lower}" : lower;
+        return r.IsHousehold ? $"{noun} for the {r.Household.Name} household" : noun;
+    }
+
+    // "was due 3 weeks ago", "is due in 5 days", "is not due until 14 Jan".
+    private static string DueClause(CareRow r) => r.State switch
+    {
+        CareState.Overdue => $"was due {PrototypeData.Span(-r.DaysToDue)} ago",
+        CareState.DueSoon => r.DaysToDue == 0 ? "is due today" : $"is due in {PrototypeData.Span(r.DaysToDue)}",
+        _ => $"is not due until {PrototypeData.Date(r.Due)}",
+    };
+
+    // Who is going, said plainly. A Current Rule only names who goes next, if anyone.
+    private static string NextText(CareRow r)
+    {
+        if (r.State != CareState.Current) return GoingText(r);
+        if (r.AssignedId is not { } a) return "";
+        return a == PrototypeData.CurrentUserId ? "You go next." : $"{PrototypeData.PersonById(a).FullName} goes next.";
+    }
+
+    private static string GoingText(CareRow r)
+    {
+        if (r.AssignedId is { } a)
+            return a == PrototypeData.CurrentUserId ? "You are going." : $"{PrototypeData.PersonById(a).FullName} is going.";
+        if (r.SuggestedId is { } s)
+            return $"No one is going yet; {PrototypeData.PersonById(s).FullName} is suggested.";
+        return "No one is going yet.";
+    }
+
+    private static string RaisedText(CareRow n)
+    {
+        var days = PrototypeData.Today.DayNumber - (n.NeedRaised ?? PrototypeData.Today).DayNumber;
+        return days <= 0 ? "raised today" : $"raised {PrototypeData.Span(days)} ago";
+    }
+
+    private static string AgoText(DateOnly d)
+    {
+        var days = PrototypeData.Today.DayNumber - d.DayNumber;
+        return days <= 0 ? "today" : $"{PrototypeData.Span(days)} ago";
+    }
+
+    private static string? ReviewText(PersonCircumstance c) => c.Review is { } r
+        ? (c.UpForReview ? $"up for review {PrototypeData.Date(r)}" : $"review {PrototypeData.Date(r)}")
+        : null;
+
+    private string? PreferenceSentence => preference switch
+    {
+        "Familiar Caregiver" => "Prefers a familiar Caregiver.",
+        "Different people" => "Prefers different people each time.",
+        "Named Caregiver" => namedId is { } id ? $"Prefers {PrototypeData.PersonById(id).FullName} as Caregiver." : "Prefers a named Caregiver.",
+        _ => null,
+    };
+
+    // ---------- In-memory edits ----------
+
+    private IEnumerable<CircumstanceType> AvailableCircumstances =>
+        PrototypeData.CircumstanceTypes.Where(t => circumstances.All(c => c.Name != t.Name));
+
+    private static int ExtendDays(PersonCircumstance c) =>
+        PrototypeData.CircumstanceTypes.FirstOrDefault(t => t.Name == c.Name) is { ReviewDays: > 0 } type ? type.ReviewDays : 30;
+
+    private void StartAddCircumstance()
+    {
+        addingCircumstance = true;
+        newCircumstance = AvailableCircumstances.FirstOrDefault()?.Name ?? "";
+    }
+
+    private void AddCircumstance()
+    {
+        var type = PrototypeData.CircumstanceTypes.FirstOrDefault(t => t.Name == newCircumstance);
+        if (person is null || type is null) return;
+        var today = PrototypeData.Today;
+        circumstances.Add(new PersonCircumstance(person.Id, type.Name, today, type.Temporary ? today.AddDays(type.ReviewDays) : null));
+        addingCircumstance = false;
+        newCircumstance = "";
+    }
+
+    // Extend from the review date, or from today if that has passed.
+    private void Extend(PersonCircumstance c)
+    {
+        var i = circumstances.IndexOf(c);
+        if (i < 0) return;
+        var from = c.Review is { } r && r > PrototypeData.Today ? r : PrototypeData.Today;
+        circumstances[i] = c with { Review = from.AddDays(ExtendDays(c)) };
+    }
+
+    private void EndCircumstance(PersonCircumstance c) => circumstances.Remove(c);
+
+    private void StartRaiseNeed()
+    {
+        raisingNeed = true;
+        newNeedText = "";
+        newNeedTeam = "we-care";
+    }
+
+    private void RaiseNeed()
+    {
+        if (person is null || string.IsNullOrWhiteSpace(newNeedText)) return;
+        needs.Add(new CareRow(nextNeedId--, newNeedTeam, 0, person.Id, false, null, null, null, null, null, newNeedText.Trim(), PrototypeData.Today));
+        raisingNeed = false;
+        newNeedText = "";
+    }
+
+    private void CloseNeed(CareRow n) => needs.Remove(n);
+
+    private void ChoosePreference(string choice)
+    {
+        preference = choice;
+        if (choice == "Named Caregiver") namedId ??= PrototypeData.Caregivers.First().Id;
+    }
+
+    private void ChooseNamed(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id)) namedId = id;
+    }
+
+    // ---------- The Last seen strip: every Team's Connections on one bar ----------
+    // Positions are fractions of the width, drawn as percentages so marks and text keep their true size at any width.
+    // Month labels are judged at the strip's narrowest width (its CSS min-width).
+    private const double Nominal = 240;   // px: the strip's min-width in the CSS
+    private const double CharWidth = 9;   // px: rough width of one 16px character
+
+    private sealed record StripTick(double Frac, string Label, bool ShowLabel);
+    private sealed record StripMark(double Frac, string Kind, string Outcome, string Tip);
+    private sealed record Strip(List<StripTick> Ticks, List<StripMark> Marks, double TodayFrac, string Caption, string Label);
+
+    private Strip BuildStrip()
+    {
+        var today = PrototypeData.Today;
+        var months = Math.Max(1, Settings.TimelineMonths);
+        var from = today.AddMonths(-months);
+        var past = today.DayNumber - from.DayNumber;
+        // A little room right of Today so the newest mark is not cut in half.
+        var to = today.AddDays(Math.Max(4, past / 30));
+        double span = Math.Max(1, to.DayNumber - from.DayNumber);
+        double Frac(DateOnly d) => Math.Clamp((d.DayNumber - from.DayNumber) / span, 0, 1);
+        var todayFrac = Frac(today);
+
+        // Month ticks: every month gets a tick; a label only where it fits and stays clear of the end.
+        var ticks = new List<StripTick>();
+        var labelEnd = double.MinValue;
+        var month = new DateOnly(from.Year, from.Month, 1);
+        if (month <= from) month = month.AddMonths(1);
+        for (; month <= to; month = month.AddMonths(1))
+        {
+            var f = Frac(month);
+            var text = month.Month == 1
+                ? month.ToString("MMM yyyy", CultureInfo.InvariantCulture)
+                : month.ToString("MMM", CultureInfo.InvariantCulture);
+            var x = f * Nominal + 4;
+            var width = text.Length * CharWidth;
+            var show = x >= labelEnd + 8 && x + width <= Nominal;
+            if (show) labelEnd = x + width;
+            ticks.Add(new StripTick(f, text, show));
+        }
+
+        // Marks: oldest first so the newest sits on top.
+        var personId = person?.Id ?? 0;
+        var connections = PrototypeData.ConnectionsWith(personId).Where(c => c.Date >= from && c.Date <= today).OrderBy(c => c.Date).ToList();
+        var marks = connections
+            .Select(c => new StripMark(Frac(c.Date), c.Kind, c.Outcome,
+                $"{c.Kind} by {PrototypeData.PersonById(c.CaregiverId).FullName} ({PrototypeData.TeamByKey(c.TeamKey).Name}), {PrototypeData.Date(c.Date)}, {c.Outcome.ToLowerInvariant()}"))
+            .ToList();
+
+        var completed = connections.Count(c => c.Outcome == "Completed");
+        var caption = connections.Count == 0
+            ? $"No Connections in the last {months} months."
+            : $"Last {months} months, every Team: {completed} completed{(connections.Count > completed ? $", {connections.Count - completed} not" : "")}.";
+        var label = $"Connections in the last {months} months: {connections.Count}, of which {completed} completed.";
+
+        return new Strip(ticks, marks, todayFrac, caption, label);
+    }
+
+    private static string P(double frac) => (frac * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

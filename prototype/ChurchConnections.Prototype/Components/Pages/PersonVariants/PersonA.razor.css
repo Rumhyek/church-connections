@@ -1,0 +1,534 @@
+/* Person variant A, "Summary, then groups": one summary card (who, facts, actions), then collapsible groups.
+   Phone (under 900px): one column in DOM order: Care, the Timeline, Needs, Circumstances, Preference, Household,
+   As a Caregiver, Details. Laptop (900px and up): the Timeline full width under the summary, then two columns of
+   groups: Care, Needs and Circumstances on the left; Preference, Household, As a Caregiver and Details on the right.
+   The shell adds the bottom bar room on phones. */
+
+.pa {
+    gap: var(--space-5);
+}
+
+/* A restrained title: the h1 at section size. */
+.pa-h1 {
+    font-size: var(--font-size-h2);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Summary card ---------- */
+
+.sum {
+    gap: var(--space-3);
+    padding: var(--space-4);
+}
+
+.who {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.facts {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-2) 0 0;
+    border-top: var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+}
+
+.facts > li {
+    min-width: 0;
+}
+
+/* One fact: a quiet label, the value at body size, a small line under it. The whole fact is the link. */
+.fact {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    height: 100%;
+    min-height: var(--target-min);
+    max-width: calc(var(--target-min) * 6);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    line-height: var(--line-height-heading);
+    text-decoration: none;
+}
+
+.fact:hover {
+    background: var(--color-ground);
+}
+
+.fact:hover .fact-label {
+    text-decoration: underline;
+}
+
+.fact-label {
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.fact-value {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.fact-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+}
+
+.fact-sub svg {
+    flex: none;
+}
+
+/* A Need badge, drawn here so it can sit in a fact or a row. */
+.need-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-body);
+    white-space: nowrap;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* ---------- Detail: Care, the Timeline, the groups ---------- */
+
+.body {
+    display: flex;
+    flex-direction: column;
+}
+
+.col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.col-right > .group:last-child {
+    border-bottom: var(--border);
+}
+
+.tl-sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4) 0 var(--space-5);
+    border-top: var(--border);
+    scroll-margin-top: calc(var(--target-min) * 3);
+}
+
+.tl-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+}
+
+.sec-h {
+    font-size: var(--font-size-body);
+}
+
+/* A group: a rule above, a 48px summary line, its body under it. No box. */
+.group {
+    border-top: var(--border);
+    min-width: 0;
+    /* Room for the sticky top bar when a fact jumps here. */
+    scroll-margin-top: calc(var(--target-min) * 3);
+}
+
+.group > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-1) 0;
+    list-style: none;
+    cursor: pointer;
+}
+
+.group > summary::-webkit-details-marker {
+    display: none;
+}
+
+.chev {
+    display: inline-flex;
+    flex: none;
+    color: var(--color-primary);
+    transition: transform 0.15s;
+}
+
+.group[open] > summary .chev {
+    transform: rotate(90deg);
+}
+
+.g-h {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-body);
+}
+
+.group > summary:hover .g-name {
+    text-decoration: underline;
+}
+
+.g-count {
+    display: inline-flex;
+    justify-content: center;
+    min-width: var(--space-6);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    border: var(--border);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-body);
+    font-variant-numeric: tabular-nums;
+}
+
+.g-count-need {
+    background: var(--color-highlight);
+    border-color: var(--color-highlight);
+    color: var(--color-on-highlight);
+}
+
+/* The current answer on a closed group's line: Preference, Household, Teams, phone. */
+.g-note {
+    min-width: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+}
+
+.g-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    padding: 0 0 var(--space-4);
+}
+
+.g-body > .btn {
+    align-self: flex-start;
+}
+
+.sub-h {
+    font-size: var(--font-size-body);
+}
+
+/* Up for review: a warning shape and the words, as well as the color. */
+.review-due {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.warn {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+    border: var(--border);
+}
+
+/* ---------- Rows: one panel, lines between (as the chosen Home) ---------- */
+
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    min-width: 0;
+}
+
+.row + .row {
+    border-top: var(--border);
+}
+
+/* A row with buttons at its end. */
+.row-act {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.row-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.row-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.row-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A name row: a link with a full touch target and a muted word beside it. */
+.row-member {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.member {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Forms inside a group ---------- */
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.field input,
+.field select {
+    width: 100%;
+}
+
+.label {
+    display: block;
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Preference: real radios inside pressed-state pills (as the chosen Log). */
+.choices {
+    border: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+}
+
+.opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.opt {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-4) 0 var(--space-3);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.opt:has(input:checked) {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+.opt:has(input:checked) input {
+    accent-color: var(--color-highlight);
+}
+
+/* Contact and custom fields. */
+.dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(calc(var(--target-min) * 4), 1fr));
+    gap: var(--space-3) var(--space-5);
+}
+
+.dl dt {
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.dl dd {
+    overflow-wrap: anywhere;
+}
+
+/* Household: closed on a phone, open on a laptop. Two copies; CSS shows one. */
+.only-wide {
+    display: none;
+}
+
+/* ---------- Laptop: the Timeline across the top, then two columns ---------- */
+
+@media (min-width: 900px) {
+    .body {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        /* The right column spans the last two rows; its extra height goes into the flexible row, so Care stays tight. */
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas:
+            "tl tl"
+            "care right"
+            "left right";
+        column-gap: var(--space-6);
+        align-items: start;
+    }
+
+    .tl-sec {
+        grid-area: tl;
+        border-top: none;
+        padding-top: 0;
+    }
+
+    .g-care {
+        grid-area: care;
+    }
+
+    .col-left {
+        grid-area: left;
+    }
+
+    .col-right {
+        grid-area: right;
+    }
+
+    .col-left > .group:last-child {
+        border-bottom: var(--border);
+    }
+
+    .only-wide {
+        display: block;
+    }
+
+    .only-narrow {
+        display: none;
+    }
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 699px) {
+    .sum {
+        padding: var(--space-3);
+    }
+
+    /* The facts in a tidy two-column grid. */
+    .facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .fact {
+        max-width: none;
+        padding: var(--space-2);
+    }
+
+    /* Log across the full width; Call and Directions share the row under it. */
+    .actions .btn {
+        flex: 1 1 0;
+    }
+
+    .actions .log {
+        flex: 1 1 100%;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .row {
+        padding: var(--space-3);
+    }
+
+    .row-member {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    /* Buttons go under the row's text. */
+    .row-act {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group,
+    .tl-sec {
+        scroll-margin-top: calc(var(--target-min) + var(--space-5));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chev {
+        transition: none;
+    }
+}
