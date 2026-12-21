@@ -1,0 +1,14 @@
+@* The whole of a page that is on the site map and not built yet: a title and a sentence saying so. *@
+<PageTitle>@Title - Church Connections</PageTitle>
+
+<div class="page">
+    <div class="page-title">
+        <h1>@Title</h1>
+        <p>This page is not built yet.</p>
+    </div>
+</div>
+
+@code {
+    /// <summary>The page's title, shown as its heading and in the browser tab.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+}

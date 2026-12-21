@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Settings every project in the solution shares. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Reports CS1591 for a public type or member with no XML documentation comment, as docs/coding-standards.md requires. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RootNamespace>$(MSBuildProjectName)</RootNamespace>
+  </PropertyGroup>
+
+</Project>

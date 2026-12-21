@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The host: app document, routing, layout and composition. -->
+
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChurchConnections.Domain\ChurchConnections.Domain.csproj" />
+    <ProjectReference Include="..\ChurchConnections.Abstractions\ChurchConnections.Abstractions.csproj" />
+    <ProjectReference Include="..\ChurchConnections.Web.Client\ChurchConnections.Web.Client.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,44 @@
+/* Where you are, in words. */
+.trail {
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: var(--space-3) var(--space-5) 0;
+    color: var(--color-muted);
+}
+
+.trail ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.trail li {
+    display: inline-flex;
+    align-items: center;
+}
+
+.trail li + li::before {
+    content: "›";
+    margin-right: var(--space-2);
+}
+
+.trail a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+@media (max-width: 699px) {
+    .trail {
+        padding: var(--space-3) var(--space-4) 0;
+    }
+}
+
+@media print {
+    .trail {
+        display: none;
+    }
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Every interactive component and its CSS. It references Abstractions and never Domain, so a component cannot reach the database. -->
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ChurchConnections.Abstractions\ChurchConnections.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

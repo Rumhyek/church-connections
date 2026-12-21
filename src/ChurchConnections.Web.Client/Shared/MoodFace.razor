@@ -1,0 +1,25 @@
+@* One line-drawn face, from 1 (the lowest) to 5 (the highest), in the surrounding text color.
+   Drawn as an SVG and not as an emoji, so it looks the same on every device. *@
+<svg width="@Size" height="@Size" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6" />
+    <circle cx="9" cy="10" r="1.2" fill="currentColor" />
+    <circle cx="15" cy="10" r="1.2" fill="currentColor" />
+    <path d="@Mouth" fill="@(Value == 5 ? "currentColor" : "none")" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+
+@code {
+    /// <summary>Which face to draw, from 1 to 5. A value outside that range draws the nearest face.</summary>
+    [Parameter, EditorRequired] public int Value { get; set; } = 3;
+
+    /// <summary>The width and height in pixels.</summary>
+    [Parameter] public int Size { get; set; } = 40;
+
+    private string Mouth => Math.Clamp(Value, 1, 5) switch
+    {
+        1 => "M8 17 Q12 12.5 16 17",
+        2 => "M8.5 16.5 Q12 14.6 15.5 16.5",
+        3 => "M8.5 15.5 H15.5",
+        4 => "M8.5 14.5 Q12 17.2 15.5 14.5",
+        _ => "M7.5 13.5 Q12 19.5 16.5 13.5 Z",
+    };
+}

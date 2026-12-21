@@ -1,0 +1,64 @@
+/* The badge takes its color from one custom property, set by the Kind's color class or by the one-ink option. */
+.color-indigo { --kind-color: var(--color-kind-visit); }
+.color-blue { --kind-color: var(--color-kind-call); }
+.color-rust { --kind-color: var(--color-kind-card); }
+.color-olive { --kind-color: var(--color-kind-message); }
+
+.one-ink { --kind-color: currentColor; }
+
+.kind-mark {
+    overflow: visible;
+}
+
+.edge {
+    fill: var(--color-surface);
+}
+
+.disc-filled {
+    fill: var(--kind-color);
+}
+
+.disc-hollow {
+    fill: var(--color-surface);
+    stroke: var(--kind-color);
+    stroke-width: 2;
+}
+
+.glyph-filled {
+    fill: var(--color-surface);
+    stroke: var(--color-surface);
+    stroke-width: 1;
+    stroke-linejoin: round;
+}
+
+.glyph-hollow {
+    fill: var(--kind-color);
+    stroke: var(--kind-color);
+    stroke-width: 1;
+    stroke-linejoin: round;
+}
+
+/* The envelope's flap is drawn against its body, so it takes the opposite tone. */
+.flap-filled {
+    stroke: var(--kind-color);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+}
+
+.flap-hollow {
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+}
+
+.slash-edge {
+    stroke: var(--color-surface);
+    stroke-width: 5;
+    stroke-linecap: round;
+}
+
+.slash {
+    stroke: var(--kind-color);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+}

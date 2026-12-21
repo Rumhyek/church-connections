@@ -1,0 +1,227 @@
+@* Every shared drawing component in every variation, with invented data, so a page can be checked against one reference.
+   The names are invented and name no real person. *@
+
+<div class="page">
+    <div class="page-title">
+        <h1>Shared pictures</h1>
+        <p>Every shared drawing component in every variation, with invented data. Not part of the product.</p>
+    </div>
+
+    <section class="card" aria-labelledby="sample-chips">
+        <h2 id="sample-chips">State chips</h2>
+        <p class="muted">A fixed shape, a word and a color for each state. Counts and replacement words are optional.</p>
+        <div class="row">
+            @foreach (var state in States)
+            {
+                <StateChip State="state" />
+            }
+        </div>
+        <div class="row">
+            @foreach (var state in States)
+            {
+                <StateChip State="state" Count="3" />
+            }
+        </div>
+        <div class="row">
+            <StateChip State="CareState.Overdue" Label="Not visited" Count="12" />
+            <StateChip State="CareState.DueSoon" Label="Coming up" />
+        </div>
+        <p>
+            A word colored without a chip:
+            @foreach (var state in States)
+            {
+                <strong class="@StateChip.TextClass(state)">@StateChip.Word(state)</strong>
+                <span> </span>
+            }
+        </p>
+    </section>
+
+    <section class="card" aria-labelledby="sample-pictures">
+        <h2 id="sample-pictures">Kind marks: every picture</h2>
+        <p class="muted">Each picture in its starting color, in every Outcome. Color, then one ink for print.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Picture</th>
+                    @foreach (var outcome in Outcomes)
+                    {
+                        <th scope="col">@outcome in color</th>
+                    }
+                    @foreach (var outcome in Outcomes)
+                    {
+                        <th scope="col">@outcome in one ink</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var picture in Pictures)
+                {
+                    <tr>
+                        <th scope="row">@picture</th>
+                        @foreach (var outcome in Outcomes)
+                        {
+                            <td><KindMark Picture="picture" Color="StartingColor(picture)" Outcome="outcome" /></td>
+                        }
+                        @foreach (var outcome in Outcomes)
+                        {
+                            <td class="ink"><KindMark Picture="picture" Color="StartingColor(picture)" Outcome="outcome" OneInk="true" /></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card" aria-labelledby="sample-colors">
+        <h2 id="sample-colors">Kind marks: every color</h2>
+        <p class="muted">Each color on the house picture, in every Outcome, and at twice the size.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Color</th>
+                    @foreach (var outcome in Outcomes)
+                    {
+                        <th scope="col">@outcome</th>
+                    }
+                    <th scope="col">Completed at twice the size</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var color in Colors)
+                {
+                    <tr>
+                        <th scope="row">@color</th>
+                        @foreach (var outcome in Outcomes)
+                        {
+                            <td><KindMark Picture="KindPicture.House" Color="color" Outcome="outcome" /></td>
+                        }
+                        <td><KindMark Picture="KindPicture.House" Color="color" Scale="2" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card" aria-labelledby="sample-faces">
+        <h2 id="sample-faces">Mood faces</h2>
+        <p class="muted">Five line drawings, then a working row. Press a face to choose it, and press it again to clear it.</p>
+        <div class="row">
+            @for (var face = 1; face <= Anchors.Length; face++)
+            {
+                <span class="face-sample">
+                    <MoodFace Value="face" Size="48" />
+                    <span class="small">@face, @Anchors[face - 1]</span>
+                </span>
+            }
+        </div>
+        <MoodFaces Label="On arrival" Anchors="Anchors" @bind-Value="arrival" />
+        <MoodFaces Label="On departure, large" Anchors="Anchors" Large="true" @bind-Value="departure" />
+    </section>
+
+    <section class="card" aria-labelledby="sample-timeline">
+        <h2 id="sample-timeline">Timeline chart</h2>
+        <p class="muted">
+            Rows with a long silence, overlapping marks, attempted and declined marks, marks with and without the Mood dot,
+            an ongoing and a temporary Circumstance, and a selected mark. Select a mark to move the ring.
+            @if (selectedConnectionId is { } selected)
+            {
+                <span>Selected Connection number: @selected.</span>
+            }
+        </p>
+        <TimelineChart Rows="timelineRows"
+                       StartDate="TimelineStart"
+                       EndDate="TimelineEnd"
+                       Today="SampleToday"
+                       Width="1000"
+                       NameHeading="Household or Person"
+                       SelectedConnectionId="selectedConnectionId"
+                       OnMarkSelected="id => selectedConnectionId = id" />
+        <p class="muted">The same chart in one ink, as it prints.</p>
+        <TimelineChart Rows="timelineRows.Take(2).ToList()"
+                       StartDate="TimelineStart"
+                       EndDate="TimelineEnd"
+                       Today="SampleToday"
+                       Width="1000"
+                       OneInk="true" />
+    </section>
+</div>
+
+@code {
+    private static readonly DateOnly SampleToday = new(2026, 6, 15);
+    private static readonly DateOnly TimelineStart = SampleToday.AddMonths(-12);
+    private static readonly DateOnly TimelineEnd = SampleToday.AddDays(30);
+
+    private static readonly CareState[] States = [CareState.Current, CareState.DueSoon, CareState.Overdue];
+    private static readonly Outcome[] Outcomes = [Outcome.Completed, Outcome.Attempted, Outcome.Declined];
+    private static readonly KindPicture[] Pictures = Enum.GetValues<KindPicture>();
+    private static readonly KindColor[] Colors = Enum.GetValues<KindColor>();
+    private static readonly string[] Anchors = ["Distressed", "Low", "Neutral", "Content", "Joyful"];
+
+    private int? arrival = 4;
+    private int? departure;
+    private int? selectedConnectionId = 203;
+    private readonly IReadOnlyList<TimelineRow> timelineRows = BuildRows();
+
+    private static KindColor StartingColor(KindPicture picture) => picture switch
+    {
+        KindPicture.Phone => KindColor.Blue,
+        KindPicture.Envelope => KindColor.Rust,
+        KindPicture.SpeechBubble => KindColor.Olive,
+        _ => KindColor.Indigo,
+    };
+
+    private static TimelineMark Mark(int id, DateOnly date, KindPicture picture, string kind, Outcome outcome, string caregiver, bool mood = false) =>
+        new(id, date, picture, StartingColor(picture), kind, outcome, caregiver, mood);
+
+    private static List<TimelineRow> BuildRows()
+    {
+        var visit = ("Visit", KindPicture.House);
+        var call = ("Call", KindPicture.Phone);
+        var card = ("Card", KindPicture.Envelope);
+        var message = ("Message", KindPicture.SpeechBubble);
+
+        TimelineMark M(int id, DateOnly date, (string Name, KindPicture Picture) kind, Outcome outcome, string caregiver, bool mood = false) =>
+            Mark(id, date, kind.Picture, kind.Name, outcome, caregiver, mood);
+
+        var busy = new TimelineRow(
+            "household-1",
+            "Example Household One",
+            "/people/1",
+            [
+                M(101, new DateOnly(2025, 7, 10), visit, Outcome.Completed, "Caregiver Example A", mood: true),
+                M(102, new DateOnly(2025, 8, 20), call, Outcome.Completed, "Caregiver Example B"),
+                M(103, new DateOnly(2025, 9, 25), card, Outcome.Completed, "Caregiver Example A"),
+                M(104, new DateOnly(2025, 10, 12), visit, Outcome.Attempted, "Caregiver Example C"),
+                M(105, new DateOnly(2025, 10, 14), visit, Outcome.Completed, "Caregiver Example C", mood: true),
+                M(106, new DateOnly(2025, 10, 17), call, Outcome.Declined, "Caregiver Example B"),
+                M(107, new DateOnly(2026, 1, 8), message, Outcome.Completed, "Caregiver Example A"),
+                M(108, new DateOnly(2026, 3, 3), visit, Outcome.Completed, "Caregiver Example B"),
+                M(109, new DateOnly(2026, 3, 5), card, Outcome.Attempted, "Caregiver Example A"),
+                M(110, new DateOnly(2026, 5, 28), visit, Outcome.Completed, "Caregiver Example C", mood: true),
+            ],
+            [new TimelineBand("Home bound", new DateOnly(2025, 2, 1), SampleToday)]);
+
+        var silent = new TimelineRow(
+            "person-2",
+            "Example Person Two",
+            "/people/2",
+            [M(201, new DateOnly(2025, 7, 22), visit, Outcome.Completed, "Caregiver Example B", mood: true)],
+            [new TimelineBand("Recovering from surgery", new DateOnly(2026, 4, 20), new DateOnly(2026, 7, 10))]);
+
+        var steady = new TimelineRow(
+            "person-3",
+            "Example Person Three",
+            "/people/3",
+            [
+                M(202, new DateOnly(2025, 8, 5), visit, Outcome.Completed, "Caregiver Example A"),
+                M(203, new DateOnly(2025, 11, 4), call, Outcome.Completed, "Caregiver Example C", mood: true),
+                M(204, new DateOnly(2026, 2, 12), visit, Outcome.Completed, "Caregiver Example A"),
+                M(205, new DateOnly(2026, 6, 2), message, Outcome.Completed, "Caregiver Example B"),
+            ],
+            []);
+
+        var empty = new TimelineRow("person-4", "Example Person Four", null, [], []);
+
+        return [busy, silent, steady, empty];
+    }
+}

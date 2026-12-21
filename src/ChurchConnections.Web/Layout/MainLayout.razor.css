@@ -1,0 +1,32 @@
+/* The content is padded so the fixed bottom bar of a phone never covers the last row, including the device's safe area. */
+@media (max-width: 699px) {
+    .content {
+        padding-bottom: calc(var(--target-min) * 2 + var(--space-6) * 2 + env(safe-area-inset-bottom));
+    }
+}
+
+#blazor-error-ui {
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+    bottom: 0;
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: var(--space-3) var(--space-5);
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: var(--space-3);
+    top: var(--space-2);
+}
+
+@media print {
+    #blazor-error-ui {
+        display: none;
+    }
+}
