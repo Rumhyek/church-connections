@@ -25,12 +25,15 @@ public class ProjectReferenceTests
         var project = XDocument.Load(RepositoryFiles.Path(folder, name + ".csproj"));
 
         var actual = project.Descendants("ProjectReference")
-            .Select(reference => System.IO.Path.GetFileNameWithoutExtension((string)reference.Attribute("Include")!))
+            .Select(reference => System.IO.Path.GetFileNameWithoutExtension(WithForwardSlashes((string)reference.Attribute("Include")!)))
             .Order()
             .ToArray();
 
         Assert.Equal(expected.Order().ToArray(), actual);
     }
+
+    // A csproj written on Windows uses backslashes, which are not separators in System.IO.Path on Linux.
+    private static string WithForwardSlashes(string path) => path.Replace('\\', '/');
 
     [Fact]
     public void Every_project_is_in_the_solution()
