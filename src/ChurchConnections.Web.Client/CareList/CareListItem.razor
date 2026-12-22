@@ -1,0 +1,227 @@
+@* One Person or Household filling the card: who and why, the Timeline with its sentence, "Who is going?", and the step
+   buttons as the card's footer. The page above owns every decision; this component only draws a row and says what was pressed. *@
+
+<section class="item" aria-labelledby="item-name">
+    <div class="item-body">
+        <div class="item-left">
+            <div class="who">
+                <div class="who-line">
+                    @if (Row.IsNeed)
+                    {
+                        <span class="chip chip-highlight">Need</span>
+                    }
+                    else if (Row.State is { } state)
+                    {
+                        <StateChip State="state" />
+                    }
+                    <h2 id="item-name" class="name"><a href="@Row.Subject.PersonHref">@Row.Subject.Name</a></h2>
+                    <span class="position small muted">@PositionText</span>
+                </div>
+
+                <p class="why">
+                    <strong class="@(Row.State is { } s ? StateChip.TextClass(s) : "")">@CareListWords.Capitalize(CareListWords.When(Row, Today))</strong>
+                    <span aria-hidden="true"> · </span>
+                    @if (Row.Need is { } need)
+                    {
+                        <span><strong>Need:</strong> @need.Text</span>
+                        @if (need.Reason is { } reason)
+                        {
+                            <span class="muted"> (@reason.Label)</span>
+                        }
+                    }
+                    else if (Row.Rule is { } rule)
+                    {
+                        <span title="@rule.Sentence">@rule.Name</span>
+                    }
+                </p>
+
+                @if (Row.Circumstances.Count > 0)
+                {
+                    <ul class="tags" aria-label="Circumstances">
+                        @foreach (var circumstance in Row.Circumstances)
+                        {
+                            <li class="chip chip-line">@circumstance.Item.Label@(circumstance.MemberName is { } member ? $" ({member})" : "")</li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            <section class="history" aria-labelledby="history-h">
+                <div class="history-head">
+                    <h3 id="history-h">The last @Months months</h3>
+                    <p class="key small muted">
+                        @foreach (var kind in KindsOnTimeline)
+                        {
+                            <span class="key-item"><KindMark Picture="kind.KindPicture" Color="kind.KindColor" />@kind.KindName</span>
+                        }
+                        <span class="key-item"><KindMark Picture="KindPicture.House" Color="KindColor.Indigo" Outcome="Outcome.Attempted" />Hollow: attempted</span>
+                    </p>
+                </div>
+                <TimelineChart Rows="timelineRows" StartDate="timelineStart" EndDate="timelineEnd" DueDate="Row.Due" Today="Today"
+                               Width="TimelineWidth" ShowNames="false" LabelMarkers="true" Compact="true" />
+                <p class="caption small"><strong>@caption.Lead</strong> <span class="muted">@caption.Remainder</span></p>
+            </section>
+        </div>
+
+        <section class="going" aria-labelledby="going-h">
+            <h3 id="going-h" class="going-h">Who is going?</h3>
+            @if (Row.IsLoggedToday)
+            {
+                <p class="going-now"><Icon Name="check" Size="20" /> <span>Logged today by <strong>@Row.LoggedTodayCaregiverName</strong></span></p>
+            }
+            else if (Row.GoingCaregiverId is not null && !Changing)
+            {
+                <div class="going-now">
+                    <span><span class="muted">Going:</span> <strong>@Row.GoingCaregiverName</strong></span>
+                    @if (MayAssign)
+                    {
+                        <button type="button" class="btn btn-quiet" disabled="@Busy" @onclick="() => OnChangeStarted.InvokeAsync()">Change</button>
+                    }
+                </div>
+            }
+            else if (!MayAssign)
+            {
+                <p>No one is going yet.</p>
+            }
+            else
+            {
+                var suggestion = Row.GoingCaregiverId is null && !Changing ? Row.Suggestion : null;
+                @if (suggestion is not null)
+                {
+                    <button type="button" class="btn btn-secondary send" disabled="@Busy" @onclick="() => OnChosen.InvokeAsync(suggestion.CaregiverId)">
+                        <span>Send @suggestion.CaregiverName</span>
+                        <span class="send-why">@CareListWords.Capitalize(suggestion.Reason)</span>
+                    </button>
+                    <p class="or">Or someone else:</p>
+                }
+                else if (Changing)
+                {
+                    <p class="or">Who goes instead?</p>
+                }
+                else
+                {
+                    <p class="or">No one is going yet. Choose a Caregiver:</p>
+                }
+
+                <div class="others">
+                    @foreach (var caregiver in Caregivers.Where(c => c.PersonId != suggestion?.CaregiverId))
+                    {
+                        var id = caregiver.PersonId;
+                        <button type="button" class="btn btn-quiet other" aria-pressed="@(id == Row.GoingCaregiverId ? "true" : "false")" disabled="@Busy" @onclick="() => OnChosen.InvokeAsync(id)">
+                            <span>@caregiver.Name</span>
+                            <span class="other-load">@(caregiver.Held == 0 ? "none yet" : $"{caregiver.Held} already")</span>
+                        </button>
+                    }
+                </div>
+
+                @if (Changing)
+                {
+                    <div class="change-actions">
+                        <button type="button" class="btn btn-quiet" @onclick="() => OnChangeCancelled.InvokeAsync()">Cancel</button>
+                        <button type="button" class="btn btn-quiet" disabled="@Busy" @onclick="() => OnCleared.InvokeAsync()">No one yet</button>
+                    </div>
+                }
+            }
+
+            @if (!CanGoOn && MayAssign)
+            {
+                <p id="why-not-next" class="hint small muted">Choose who is going, skip it, or mark it Logged before Next.</p>
+            }
+        </section>
+    </div>
+
+    <nav class="steps" aria-label="Step through the Care list">
+        <button type="button" class="btn btn-quiet" disabled="@(Walk.Current <= 0)" @onclick="() => OnBack.InvokeAsync()"><Icon Name="back" /> Back</button>
+        <button type="button" class="btn btn-quiet" @onclick="() => OnSkip.InvokeAsync()">Skip for now</button>
+        @if (MayLog)
+        {
+            @if (Row.IsLoggedToday)
+            {
+                <button type="button" class="btn btn-quiet" disabled><Icon Name="check" /> Logged</button>
+            }
+            else
+            {
+                <a class="btn btn-quiet" href="@CareListWords.LogAddress(Row)"><Icon Name="check" /> Logged</a>
+            }
+        }
+        <span class="steps-gap" aria-hidden="true"></span>
+        <button type="button" class="btn btn-primary next" disabled="@(!CanGoOn)" aria-describedby="@(CanGoOn || !MayAssign ? null : "why-not-next")" @onclick="() => OnNext.InvokeAsync()">@(Walk.IsLastPending ? "Finish" : "Next") <Icon Name="forward" /></button>
+    </nav>
+</section>
+
+@code {
+    private const int TimelineWidth = 720;
+
+    private IReadOnlyList<TimelineRow> timelineRows = [];
+    private DateOnly timelineStart;
+    private DateOnly timelineEnd;
+    private (string Lead, string Remainder) caption;
+
+    /// <summary>The row on screen.</summary>
+    [Parameter, EditorRequired] public CommitteeCareRow Row { get; set; } = default!;
+
+    /// <summary>The Team's Caregivers in Team order, each with how many they hold.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CareListCaregiver> Caregivers { get; set; } = [];
+
+    /// <summary>Where the meeting has got to.</summary>
+    [Parameter, EditorRequired] public AgendaWalk Walk { get; set; } = default!;
+
+    /// <summary>Today, which the Timeline draws.</summary>
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>The Timeline length in months.</summary>
+    [Parameter, EditorRequired] public int Months { get; set; }
+
+    /// <summary>Whether the user may make and clear Assignments. Without it no choosing button is drawn.</summary>
+    [Parameter] public bool MayAssign { get; set; }
+
+    /// <summary>Whether the user may log a Connection from the row.</summary>
+    [Parameter] public bool MayLog { get; set; }
+
+    /// <summary>Whether the Caregiver choices are offered, in place of "Going: ..." with Change.</summary>
+    [Parameter] public bool Changing { get; set; }
+
+    /// <summary>Whether an action is being saved. The choosing buttons wait.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Whether Next may be pressed.</summary>
+    [Parameter] public bool CanGoOn { get; set; }
+
+    /// <summary>Raised with a Caregiver's identifier when the Suggestion or another Caregiver is chosen.</summary>
+    [Parameter] public EventCallback<int> OnChosen { get; set; }
+
+    /// <summary>Raised by "No one yet".</summary>
+    [Parameter] public EventCallback OnCleared { get; set; }
+
+    /// <summary>Raised by Change.</summary>
+    [Parameter] public EventCallback OnChangeStarted { get; set; }
+
+    /// <summary>Raised by Cancel while changing.</summary>
+    [Parameter] public EventCallback OnChangeCancelled { get; set; }
+
+    /// <summary>Raised by Back.</summary>
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    /// <summary>Raised by Skip for now.</summary>
+    [Parameter] public EventCallback OnSkip { get; set; }
+
+    /// <summary>Raised by Next, which reads Finish on the last undecided row.</summary>
+    [Parameter] public EventCallback OnNext { get; set; }
+
+    private string PositionText =>
+        $"{Walk.Current + 1} of {Walk.Count}" + (Row.IsLoggedToday ? "" : Walk.IsSkipped(Row.Key) ? " · skipped earlier" : "");
+
+    private IEnumerable<TimelineMark> KindsOnTimeline => Row.Connections.DistinctBy(c => c.KindName);
+
+    protected override void OnParametersSet()
+    {
+        timelineRows = [new TimelineRow(Row.Key, Row.Subject.Name, null, Row.Connections, [])];
+        timelineStart = Today.AddMonths(-Months);
+
+        // Room beyond Today (and Due, when it is ahead) for their labels.
+        var farthest = Row.Due is { } due && due > Today ? due : Today;
+        var span = farthest.DayNumber - timelineStart.DayNumber;
+        timelineEnd = farthest.AddDays(Math.Max(21, span / 8));
+        caption = CareListWords.Caption(Row, Today, Months);
+    }
+}

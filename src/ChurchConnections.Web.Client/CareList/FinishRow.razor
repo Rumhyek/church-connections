@@ -1,0 +1,20 @@
+@* One line of the finish: its state, the name and what it is for, and "Logged today" when it was logged in the meeting. *@
+@if (Row.IsNeed)
+{
+    <span class="chip chip-highlight">Need</span>
+}
+else if (Row.State is { } state && !Row.IsLoggedToday)
+{
+    <StateChip State="state" />
+}
+<a href="@Row.Subject.PersonHref">@Row.Subject.Name</a>
+<span class="small muted">@(Row.Rule?.Name ?? Row.Need?.Text)</span>
+@if (Row.IsLoggedToday)
+{
+    <span class="logged"><Icon Name="check" Size="20" /> Logged today</span>
+}
+
+@code {
+    /// <summary>The row.</summary>
+    [Parameter, EditorRequired] public CommitteeCareRow Row { get; set; } = default!;
+}

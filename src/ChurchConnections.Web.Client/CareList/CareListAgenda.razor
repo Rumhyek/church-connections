@@ -1,0 +1,200 @@
+@* The agenda beside the item: progress, a way to the next undecided row, and every due row under Needs, Overdue and Due soon.
+   It scrolls on its own under headings that stay in place. The current line has a tint, a ring, bold text and an arrow. *@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<aside class="queue @(Open ? "open" : "")" aria-labelledby="queue-h">
+    <div class="queue-top">
+        <div class="queue-head">
+            <h2 id="queue-h">Agenda</h2>
+            <button type="button" class="btn btn-quiet queue-close" @onclick="() => OnClose.InvokeAsync()"><Icon Name="close" /> Close</button>
+        </div>
+        <p class="progress">
+            <strong>@Walk.DecidedCount of @Walk.Count decided</strong>
+            @if (Walk.SkippedCount > 0)
+            {
+                <span class="small muted"> · @Walk.SkippedCount skipped</span>
+            }
+        </p>
+        <div class="bar" aria-hidden="true"><span style="width: @(Walk.Count == 0 ? 0 : Walk.DecidedCount * 100 / Walk.Count)%"></span></div>
+        <div class="queue-actions">
+            <button type="button" class="btn btn-quiet" disabled="@(Walk.NextUndecidedIndex() < 0)" @onclick="() => OnNextUndecided.InvokeAsync()">Next undecided <Icon Name="forward" /></button>
+            @if (Walk.AllDone && !Walk.AtFinish)
+            {
+                <button type="button" class="btn btn-quiet" @onclick="() => OnSeeSummary.InvokeAsync()">See the summary</button>
+            }
+        </div>
+    </div>
+
+    <div class="q-scroll">
+        @foreach (var group in Groups)
+        {
+            <div class="q-section">
+                <h3 class="q-group">@group.Heading <span class="q-count">(@group.Indexes.Count)</span></h3>
+                <ol class="q-list">
+                    @foreach (var index in group.Indexes)
+                    {
+                        var row = Rows[index];
+                        var position = index;
+                        var isCurrent = index == Walk.Current;
+                        <li>
+                            <button type="button" class="q-line" title="@row.Subject.Name" aria-current="@(isCurrent ? "step" : null)" @onclick="() => OnJump.InvokeAsync(position)">
+                                @if (isCurrent)
+                                {
+                                    <span class="q-now" @ref="nowMarker"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" fill="currentColor" /></svg></span>
+                                }
+                                else
+                                {
+                                    <span class="q-now" aria-hidden="true"></span>
+                                }
+
+                                @if (row.IsNeed)
+                                {
+                                    <span class="chip chip-highlight q-need">Need</span>
+                                }
+                                else if (row.State is { } state)
+                                {
+                                    <span class="q-state @StateChip.TextClass(GroupState(row, state))">
+                                        @switch (GroupState(row, state))
+                                        {
+                                            case CareState.Current:
+                                                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
+                                                break;
+                                            case CareState.DueSoon:
+                                                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
+                                                break;
+                                            default:
+                                                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+                                                break;
+                                        }
+                                        <span class="visually-hidden">@StateChip.Word(GroupState(row, state))</span>
+                                    </span>
+                                }
+
+                                <span class="q-name">@row.Subject.Name</span>
+
+                                <span class="q-status">
+                                    @if (Walk.IsSkipped(row.Key))
+                                    {
+                                        <span>Skipped</span>
+                                    }
+                                    else if (Walk.IsDecided(row.Key))
+                                    {
+                                        <Icon Name="check" Size="20" />
+                                        <span>@InitialsOf(row)</span>
+                                        <span class="visually-hidden">decided</span>
+                                    }
+                                    else if (row.GoingCaregiverId is not null)
+                                    {
+                                        <span class="muted">@InitialsOf(row)</span>
+                                    }
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ol>
+            </div>
+        }
+    </div>
+</aside>
+
+@code {
+    private sealed record Group(string Heading, List<int> Indexes);
+
+    private ElementReference nowMarker;
+    private IJSObjectReference? module;
+    private int scrolledTo = -2;
+    private bool scrolledOpen;
+    private List<Group> Groups = [];
+
+    /// <summary>Every row of the agenda in walk order, with its latest content.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CommitteeCareRow> Rows { get; set; } = [];
+
+    /// <summary>The group each row was under when the Care list was opened: 0 Needs, 1 Overdue, 2 Due soon. It does not change as rows are logged.</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, int> GroupOf { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>The Team's Caregivers, whose initials the lines show.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CareListCaregiver> Caregivers { get; set; } = [];
+
+    /// <summary>Where the meeting has got to.</summary>
+    [Parameter, EditorRequired] public AgendaWalk Walk { get; set; } = default!;
+
+    /// <summary>Whether the agenda is open as an overlay. On a large screen it is always beside the item.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Raised with a row's position when its line is chosen.</summary>
+    [Parameter] public EventCallback<int> OnJump { get; set; }
+
+    /// <summary>Raised by the Next undecided button.</summary>
+    [Parameter] public EventCallback OnNextUndecided { get; set; }
+
+    /// <summary>Raised by See the summary.</summary>
+    [Parameter] public EventCallback OnSeeSummary { get; set; }
+
+    /// <summary>Raised by Close, on a phone.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        Groups = [];
+        foreach (var (heading, number) in new[] { ("Needs", 0), ("Overdue", 1), ("Due soon", 2) })
+        {
+            var indexes = Enumerable.Range(0, Rows.Count).Where(i => GroupOf.GetValueOrDefault(Rows[i].Key) == number).ToList();
+            if (indexes.Count > 0)
+            {
+                Groups.Add(new Group(heading, indexes));
+            }
+        }
+    }
+
+    // A row logged today is Current now; the agenda keeps showing the shape it had in its group.
+    private CareState GroupState(CommitteeCareRow row, CareState state) =>
+        row.IsLoggedToday ? (GroupOf.GetValueOrDefault(row.Key) == 2 ? CareState.DueSoon : CareState.Overdue) : state;
+
+    private string InitialsOf(CommitteeCareRow row)
+    {
+        var id = row.LoggedTodayCaregiverId ?? row.GoingCaregiverId;
+        return Caregivers.FirstOrDefault(c => c.PersonId == id)?.Initials ?? "";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Walk.Current < 0 || (scrolledTo == Walk.Current && scrolledOpen == Open))
+        {
+            if (Walk.Current < 0)
+            {
+                scrolledTo = -2;
+            }
+
+            return;
+        }
+
+        scrolledTo = Walk.Current;
+        scrolledOpen = Open;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/ChurchConnections.Web.Client/CareList/CareListAgenda.razor.js");
+            await module.InvokeVoidAsync("keepInView", nowMarker);
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            // Scrolling the current line into view is a nicety; the circuit may be gone or the line not drawn.
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+}

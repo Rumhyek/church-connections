@@ -1,0 +1,88 @@
+@* The Team chooser at Plan, Care list. "Your Teams" first, then "Other Teams". A card for a Committee Team leads to its Care
+   list and a card for a Standing Team leads to My visits: both at /care-list?team=, and the page that hosts them decides
+   by the Team's type. No interactivity is needed, so it is drawn with the page. *@
+
+<div class="page">
+    <div class="page-title">
+        <h1>Care lists</h1>
+        <p>Choose a Team. The one needing the most attention is first.</p>
+    </div>
+
+    <section class="stack" aria-labelledby="mine-h">
+        <h2 id="mine-h">Your Teams</h2>
+        @if (Chooser.YourTeams.Count == 0)
+        {
+            <p class="muted">You are not on any Team.</p>
+        }
+        <ul class="mine">
+            @foreach (var team in Chooser.YourTeams)
+            {
+                <li class="card team">
+                    <div class="team-top">
+                        <div class="team-head">
+                            <h3 class="team-name">@team.Name</h3>
+                            <span class="small muted">@(team.IsCoordinator ? "You coordinate" : "You are a Caregiver") · @team.CaregiverCount @(team.CaregiverCount == 1 ? "Caregiver" : "Caregivers")</span>
+                        </div>
+                        <a class="btn btn-primary" href="@Href(team)">
+                            <span>@Open(team)<span class="visually-hidden">: @team.Name</span></span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </div>
+                    <TeamCardCounts Team="team" />
+                    <dl class="facts">
+                        <div>
+                            <dt>@(team.Type == TeamType.Standing ? "Households without a Caregiver" : "Not yet assigned")</dt>
+                            <dd><TeamCardNoOneGoing Team="team" /></dd>
+                        </div>
+                    </dl>
+                </li>
+            }
+        </ul>
+    </section>
+
+    @if (Chooser.OtherTeams.Count > 0)
+    {
+        <section class="stack" aria-labelledby="others-h">
+            <div class="others-head">
+                <h2 id="others-h">Other Teams</h2>
+                <p class="muted">You can look at these Care lists. Their own Coordinators make the Assignments.</p>
+            </div>
+            <ul class="others">
+                @foreach (var team in Chooser.OtherTeams)
+                {
+                    <li class="card other">
+                        <div class="team-head">
+                            <h3 class="other-name">@team.Name</h3>
+                            <span class="small muted">@(team.CoordinatorName is { } name ? $"Coordinator: {name}" : "No Coordinator yet")</span>
+                        </div>
+                        <TeamCardCounts Team="team" />
+                        <p class="small"><TeamCardNoOneGoing Team="team" /></p>
+                        <a class="btn btn-quiet" href="@Href(team)">
+                            <span>@Look(team)<span class="visually-hidden">: @team.Name</span></span>
+                            <Icon Name="forward" Size="20" />
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    /// <summary>The chooser to draw.</summary>
+    [Parameter, EditorRequired] public CareListTeamChooser Chooser { get; set; } = default!;
+
+    /// <summary>
+    /// Where a Team's card leads. Care list and My visits share this address on purpose: the Team's type, which an Admin
+    /// sets, decides which screen the address shows, and the trail's "Care list" always leads back to the chooser.
+    /// </summary>
+    /// <param name="team">The Team.</param>
+    /// <returns>The address.</returns>
+    public static string AddressOf(CareListTeamCard team) => $"/care-list?team={team.TeamId}";
+
+    private static string Href(CareListTeamCard team) => AddressOf(team);
+
+    private static string Open(CareListTeamCard team) => team.Type == TeamType.Standing ? "Open My visits" : "Open Care list";
+
+    private static string Look(CareListTeamCard team) => team.Type == TeamType.Standing ? "Look at My visits" : "Look at Care list";
+}

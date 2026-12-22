@@ -1,0 +1,101 @@
+/* The Care list for a meeting. Large screen: the page fills the window under the shell, so the item, its step buttons and
+   the agenda are all in view; the item's middle and the agenda scroll inside themselves only when they must.
+   Phone: the item fills the screen, the steps are fixed above the shell's bottom bar and the agenda is an overlay. */
+
+.meeting {
+    /* The shell's bar (one tall target plus padding) and the trail line under it. */
+    --meeting-above: calc(var(--target-min) + var(--space-4) + var(--space-3) * 3 + var(--font-size-body) * var(--line-height-body));
+
+    height: calc(100dvh - var(--meeting-above));
+    min-height: calc(var(--target-min) * 9);
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-4);
+}
+
+.head {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.head h1 {
+    font-size: var(--font-size-h3);
+}
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+.problem {
+    flex: none;
+    padding: var(--space-3) var(--space-4);
+    background: var(--state-overdue-tint);
+    color: var(--state-overdue);
+    border-radius: var(--radius-row);
+    font-weight: var(--font-weight-bold);
+}
+
+.stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--space-5);
+}
+
+.main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    min-height: 0;
+}
+
+.queue-toggle {
+    display: none;
+}
+
+.empty {
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+@media (max-width: 999px) {
+    .stage {
+        grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+    }
+}
+
+@media (max-width: 699px) {
+    .meeting {
+        height: auto;
+        min-height: 0;
+        padding: var(--space-4) var(--space-4) calc(var(--target-min) + var(--space-5));
+    }
+
+    .head h1 {
+        width: 100%;
+    }
+
+    .summary {
+        margin-left: 0;
+    }
+
+    .stage {
+        display: block;
+    }
+
+    .queue-toggle {
+        display: inline-flex;
+        align-self: flex-start;
+    }
+}
