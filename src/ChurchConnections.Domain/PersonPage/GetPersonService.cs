@@ -51,122 +51,40 @@ public sealed class GetPersonService(
         var (snapshot, fineTuning) = await snapshots.LoadAsync(cancellationToken);
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
         var access = scope.For(personId);
-
         var names = await LoadNamesAsync(context, cancellationToken);
-        PersonName NameOf(int id) => new(id, names.Persons.TryGetValue(id, out var n) ? n.FullName : string.Empty);
-
         var timelineMonths = await timelineLength.GetAsync(cancellationToken);
 
-        // The Rules, the Care lists they sit on, and who is going and who is suggested on each.
         var states = RuleStates.GetStates(snapshot, fineTuning, today)
             .Where(s => s.Subject.Unit == Unit.Person ? s.Subject.Id == personId : s.Subject.Id == person.HouseholdId)
             .ToList();
         var openNeeds = CareNeeds.OpenNeeds(snapshot, today).Where(n => n.PersonId == personId).ToList();
         var teamsOfCaregiver = snapshot.Teams.Where(t => t.CaregiverIds.Contains(personId)).ToList();
-        var teamIds = states.Select(s => snapshot.Rules.First(r => r.Id == s.RuleId).TeamId)
-            .Concat(openNeeds.Select(n => n.TeamId))
-            .Concat(teamsOfCaregiver.Where(t => t.Type == TeamType.Committee).Select(t => t.Id))
-            .ToHashSet();
-        var lists = teamIds.ToDictionary(id => id, id => TeamCare.Build(snapshot, fineTuning, today, id));
-        var suggestions = teamIds.ToDictionary(
-            id => id,
-            id => CareSuggestions.ForTeam(snapshot, fineTuning, today, id).ToDictionary(s => s.RowKey));
+        var reading = PersonPageReading.Of(snapshot, fineTuning, today, names, caller, states, openNeeds, teamsOfCaregiver);
 
-        var ruleEntries = states
-            .OrderByDescending(s => s.State).ThenByDescending(s => s.Lateness).ThenBy(s => s.Due).ThenBy(s => s.RuleId)
-            .Select(state =>
-            {
-                var rule = snapshot.Rules.First(r => r.Id == state.RuleId);
-                var row = lists[rule.TeamId].Rows.First(r => r.RuleId == state.RuleId && r.Subject == state.Subject);
-                var suggested = row.GoingCaregiverId is null && suggestions[rule.TeamId].TryGetValue(row.Key, out var s) ? NameOf(s.CaregiverId) : null;
-                return new PersonRuleEntry(
-                    rule.Id,
-                    names.Rules.GetValueOrDefault(rule.Id, string.Empty),
-                    rule.Unit == Unit.Household,
-                    rule.TeamId,
-                    names.Teams.GetValueOrDefault(rule.TeamId, string.Empty),
-                    state.State,
-                    state.Due,
-                    state.DaysUntilDue,
-                    state.Last?.Date,
-                    state.Last is { } last ? NameOf(last.CaregiverId) : null,
-                    row.GoingCaregiverId is { } going ? NameOf(going) : null,
-                    row.GoingCaregiverId is { } g && g == caller.PersonId,
-                    suggested);
-            })
-            .ToList();
-
-        // Needs. The text and Reason pass through the Reason field's privacy: a Sensitive Reason without access leaves with
-        // its neutral label and without its text.
-        var needEntries = openNeeds
-            .OrderBy(n => n.RaisedOn).ThenBy(n => n.Id)
-            .Select(need =>
-            {
-                var row = lists[need.TeamId].Rows.First(r => r.NeedId == need.Id);
-                var (reason, text) = ReadNeed(access, names, need.ReasonId, need.Id);
-                var suggested = row.GoingCaregiverId is null && suggestions[need.TeamId].TryGetValue(row.Key, out var s) ? NameOf(s.CaregiverId) : null;
-                return new PersonNeedEntry(
-                    need.Id, text, reason, need.TeamId, names.Teams.GetValueOrDefault(need.TeamId, string.Empty), need.RaisedOn,
-                    row.GoingCaregiverId is { } going ? NameOf(going) : null,
-                    row.GoingCaregiverId is { } g && g == caller.PersonId,
-                    suggested,
-                    caller.CanActForTeam(need.TeamId));
-            })
-            .ToList();
-
-        var lastSeen = snapshot.Connections
-            .Where(c => c.Outcome == Abstractions.LogConnection.Outcome.Completed && !c.IsDeleted && c.Date <= today && c.VisiteeIds.Contains(personId))
-            .OrderByDescending(c => c.Date).ThenByDescending(c => c.Id)
-            .Select(c => new PersonLastSeen(
-                c.Date,
-                names.Kinds[c.KindId].Name, names.Kinds[c.KindId].Picture, names.Kinds[c.KindId].Color,
-                NameOf(c.CaregiverId),
-                names.Teams.GetValueOrDefault(c.TeamId, string.Empty)))
-            .FirstOrDefault();
-
-        // Circumstances in force. Hiding the field hides all of them; a Sensitive one reads as its neutral label.
-        var upForReview = CircumstanceReviews.UpForReview(snapshot, fineTuning, today).Select(r => r.CircumstanceId).ToHashSet();
-        var circumstances = new List<PersonCircumstanceEntry>();
-        var visibleHeldTypeIds = new HashSet<int>();
-        foreach (var c in snapshot.Circumstances.Where(c => c.PersonId == personId && c.StartDate <= today && (c.EndDate is null || today <= c.EndDate)).OrderBy(c => c.Id))
-        {
-            var type = names.CircumstanceTypes[c.CircumstanceTypeId];
-            if (access.Circumstance(c.CircumstanceTypeId, type.Name, type.IsSensitive) is not { } shown)
-            {
-                continue;
-            }
-
-            visibleHeldTypeIds.Add(c.CircumstanceTypeId);
-            circumstances.Add(new PersonCircumstanceEntry(
-                c.Id, shown.Label, shown.IsReplacement, type.IsTemporary, c.StartDate, c.ReviewDate, upForReview.Contains(c.Id),
-                type.DefaultReviewDays ?? FallbackExtendDays));
-        }
+        var ruleEntries = BuildRuleEntries(reading, states);
+        var needEntries = BuildNeedEntries(reading, access, openNeeds);
+        var lastSeen = BuildLastSeen(reading, personId);
+        var (circumstances, visibleHeldTypeIds) = BuildCircumstances(reading, access, personId);
 
         var preference = snapshot.Preferences.FirstOrDefault(p => p.PersonId == personId) is { } p
-            ? new PersonPreferenceEntry(p.Kind, p.NamedCaregiverId is { } named ? NameOf(named) : null)
+            ? new PersonPreferenceEntry(p.Kind, p.NamedCaregiverId is { } named ? reading.NameOf(named) : null)
             : null;
 
         var members = snapshot.Persons
             .Where(m => m.HouseholdId == person.HouseholdId && m.Id != personId && !m.IsDeleted)
             .OrderBy(m => m.Id)
-            .Select(m => new PersonHouseholdMember(m.Id, NameOf(m.Id).Name, names.Statuses.GetValueOrDefault(m.MembershipStatusId, string.Empty)))
+            .Select(m => new PersonHouseholdMember(m.Id, reading.NameOf(m.Id).Name, names.Statuses.GetValueOrDefault(m.MembershipStatusId, string.Empty)))
             .ToList();
 
-        var asCaregiver = BuildCaregiverPart(snapshot, teamsOfCaregiver, lists, personId, names, scope);
-
-        var customFields = await LoadCustomFieldsAsync(context, personId, access, cancellationToken);
-
-        var permissions = await BuildPermissionsAsync(caller, cancellationToken);
-        var options = await BuildOptionsAsync(context, caller, personId, access, visibleHeldTypeIds, snapshot, names, cancellationToken);
-
+        var household = names.Households.GetValueOrDefault(person.HouseholdId, HouseholdNamed.Unknown);
         return new PersonDetail(
             person.Id,
             person.FirstName,
             names.Persons[person.Id].FullName,
             names.Statuses.GetValueOrDefault(person.MembershipStatusId, string.Empty),
             person.HouseholdId,
-            names.Households.GetValueOrDefault(person.HouseholdId, (string.Empty, null)).Name,
-            names.Households.GetValueOrDefault(person.HouseholdId, (string.Empty, null)).Address,
+            household.Name,
+            household.Address,
             person.Phone,
             person.Email,
             person.BirthDate,
@@ -179,10 +97,92 @@ public sealed class GetPersonService(
             lastSeen,
             circumstances,
             preference,
-            asCaregiver,
-            customFields,
-            permissions,
-            options);
+            BuildCaregiverPart(snapshot, teamsOfCaregiver, reading.Lists, personId, names, scope),
+            await LoadCustomFieldsAsync(context, personId, access, cancellationToken),
+            await BuildPermissionsAsync(caller, cancellationToken),
+            await BuildOptionsAsync(context, caller, personId, access, visibleHeldTypeIds, snapshot, names, cancellationToken));
+    }
+
+    // The Rules that cover the Person, worst first, each with who is going and who is suggested on its Care list row.
+    private static List<PersonRuleEntry> BuildRuleEntries(PersonPageReading reading, IReadOnlyList<RuleState> states) =>
+        states
+            .OrderByDescending(s => s.State).ThenByDescending(s => s.Lateness).ThenBy(s => s.Due).ThenBy(s => s.RuleId)
+            .Select(state =>
+            {
+                var rule = reading.Snapshot.Rules.First(r => r.Id == state.RuleId);
+                var row = reading.Lists[rule.TeamId].Rows.First(r => r.RuleId == state.RuleId && r.Subject == state.Subject);
+                var (going, isMine, suggested) = reading.WhoIsGoing(row, rule.TeamId);
+                return new PersonRuleEntry(
+                    rule.Id,
+                    reading.Names.Rules.GetValueOrDefault(rule.Id, string.Empty),
+                    rule.Unit == Unit.Household,
+                    rule.TeamId,
+                    reading.Names.Teams.GetValueOrDefault(rule.TeamId, string.Empty),
+                    state.State,
+                    state.Due,
+                    state.DaysUntilDue,
+                    state.Last?.Date,
+                    state.Last is { } last ? reading.NameOf(last.CaregiverId) : null,
+                    going,
+                    isMine,
+                    suggested);
+            })
+            .ToList();
+
+    // Needs. The text and Reason pass through the Reason field's privacy: a Sensitive Reason without access leaves with
+    // its neutral label and without its text.
+    private static List<PersonNeedEntry> BuildNeedEntries(PersonPageReading reading, FieldAccess access, IReadOnlyList<NeedInput> openNeeds) =>
+        openNeeds
+            .OrderBy(n => n.RaisedOn).ThenBy(n => n.Id)
+            .Select(need =>
+            {
+                var row = reading.Lists[need.TeamId].Rows.First(r => r.NeedId == need.Id);
+                var (reason, text) = ReadNeed(access, reading.Names, need.ReasonId, need.Id);
+                var (going, isMine, suggested) = reading.WhoIsGoing(row, need.TeamId);
+                return new PersonNeedEntry(
+                    need.Id, text, reason, need.TeamId, reading.Names.Teams.GetValueOrDefault(need.TeamId, string.Empty), need.RaisedOn,
+                    going, isMine, suggested,
+                    reading.Caller.CanActForTeam(need.TeamId));
+            })
+            .ToList();
+
+    private static PersonLastSeen? BuildLastSeen(PersonPageReading reading, int personId) =>
+        reading.Snapshot.Connections
+            .Where(c => c.Outcome == Abstractions.LogConnection.Outcome.Completed && !c.IsDeleted && c.Date <= reading.Today && c.VisiteeIds.Contains(personId))
+            .OrderByDescending(c => c.Date).ThenByDescending(c => c.Id)
+            .Select(c => new PersonLastSeen(
+                c.Date,
+                reading.Names.Kinds[c.KindId].Name, reading.Names.Kinds[c.KindId].Picture, reading.Names.Kinds[c.KindId].Color,
+                reading.NameOf(c.CaregiverId),
+                reading.Names.Teams.GetValueOrDefault(c.TeamId, string.Empty)))
+            .FirstOrDefault();
+
+    // Circumstances in force. Hiding the field hides all of them; a Sensitive one reads as its neutral label. Also returns
+    // the types the caller can see the Person holds, which the add form leaves out.
+    private static (List<PersonCircumstanceEntry> Entries, HashSet<int> VisibleHeldTypeIds) BuildCircumstances(
+        PersonPageReading reading, FieldAccess access, int personId)
+    {
+        var upForReview = CircumstanceReviews.UpForReview(reading.Snapshot, reading.FineTuning, reading.Today).Select(r => r.CircumstanceId).ToHashSet();
+        var entries = new List<PersonCircumstanceEntry>();
+        var visibleHeldTypeIds = new HashSet<int>();
+        var inForce = reading.Snapshot.Circumstances
+            .Where(c => c.PersonId == personId && c.StartDate <= reading.Today && (c.EndDate is null || reading.Today <= c.EndDate))
+            .OrderBy(c => c.Id);
+        foreach (var c in inForce)
+        {
+            var type = reading.Names.CircumstanceTypes[c.CircumstanceTypeId];
+            if (access.Circumstance(c.CircumstanceTypeId, type.Name, type.IsSensitive) is not { } shown)
+            {
+                continue;
+            }
+
+            visibleHeldTypeIds.Add(c.CircumstanceTypeId);
+            entries.Add(new PersonCircumstanceEntry(
+                c.Id, shown.Label, shown.IsReplacement, type.IsTemporary, c.StartDate, c.ReviewDate, upForReview.Contains(c.Id),
+                type.DefaultReviewDays ?? FallbackExtendDays));
+        }
+
+        return (entries, visibleHeldTypeIds);
     }
 
     private static NeedReading ReadNeed(FieldAccess access, PersonPageNames names, int reasonId, int needId)
@@ -204,7 +204,7 @@ public sealed class GetPersonService(
             return null;
         }
 
-        string Household(int householdId) => $"The {names.Households.GetValueOrDefault(householdId, (string.Empty, null)).Name} household";
+        string Household(int householdId) => $"The {names.Households.GetValueOrDefault(householdId, HouseholdNamed.Unknown).Name} household";
         int MemberOf(int householdId) => snapshot.Persons.Where(m => m.HouseholdId == householdId && !m.IsDeleted).OrderBy(m => m.Id).First().Id;
 
         var standing = snapshot.StandingAssignments
@@ -328,14 +328,14 @@ public sealed class GetPersonService(
 
         return new PersonPageNames
         {
-            Persons = persons.ToDictionary(p => p.Id, p => (p.FirstName, FullName: $"{p.FirstName} {p.LastName}")),
-            Households = households.ToDictionary(h => h.Id, h => (h.Name, h.Address)),
+            Persons = persons.ToDictionary(p => p.Id, p => new PersonNamed(p.FirstName, $"{p.FirstName} {p.LastName}")),
+            Households = households.ToDictionary(h => h.Id, h => new HouseholdNamed(h.Name, h.Address)),
             Teams = teams.ToDictionary(t => t.Id, t => t.Name),
             Rules = rules.ToDictionary(r => r.Id, r => r.Name),
             Statuses = statuses.ToDictionary(s => s.Id, s => s.Name),
-            Kinds = kinds.ToDictionary(k => k.Id, k => (k.Name, k.Picture, k.Color)),
-            Reasons = reasons.ToDictionary(r => r.Id, r => (r.Name, r.IsSensitive)),
-            CircumstanceTypes = types.ToDictionary(t => t.Id, t => (t.Name, t.IsSensitive, t.IsTemporary, t.DefaultReviewDays)),
+            Kinds = kinds.ToDictionary(k => k.Id, k => new KindNamed(k.Name, k.Picture, k.Color)),
+            Reasons = reasons.ToDictionary(r => r.Id, r => new ReasonNamed(r.Name, r.IsSensitive)),
+            CircumstanceTypes = types.ToDictionary(t => t.Id, t => new CircumstanceTypeNamed(t.Name, t.IsSensitive, t.IsTemporary, t.DefaultReviewDays)),
             NeedTexts = needTexts.ToDictionary(n => n.Id, n => n.Text),
         };
     }
