@@ -71,13 +71,14 @@ public sealed class CreateChurchWithDefaultsProcessor(
 
         // Admin sees everything. The Team Coordinator column is ticked for the private fields except notes, so a
         // Coordinator can read back the Reason of a Need they raise. Viewer sees none of them until an Admin opens them.
+        // Reason and Circumstance may print; Sensitive items, Mood and the note do not.
         foreach (var (field, coordinatorSees) in new[]
         {
             (BuiltInField.Note, false), (BuiltInField.Mood, true), (BuiltInField.Reason, true),
             (BuiltInField.Circumstance, true), (BuiltInField.SensitiveItems, true),
         })
         {
-            var privacy = new FieldPrivacy { BuiltInField = field, MayPrint = false, TeamCoordinatorSees = coordinatorSees };
+            var privacy = new FieldPrivacy { BuiltInField = field, MayPrint = field is BuiltInField.Reason or BuiltInField.Circumstance, TeamCoordinatorSees = coordinatorSees };
             privacy.Roles.Add(new FieldPrivacyRole { Role = admin });
             context.FieldPrivacies.Add(privacy);
         }

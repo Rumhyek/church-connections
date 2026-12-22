@@ -106,7 +106,7 @@ public class DefaultConfigurationTests : DatabaseTest
     }
 
     [Fact]
-    public async Task Field_privacy_starts_with_the_Team_Coordinator_ticked_for_the_private_fields_and_Viewer_given_none()
+    public async Task Field_privacy_starts_with_the_Team_Coordinator_ticked_for_the_private_fields_and_Viewer_given_none_and_only_Reason_and_Circumstance_may_print()
     {
         var churchId = await NewChurchAsync();
         await using var context = Context(churchId);
@@ -119,11 +119,10 @@ public class DefaultConfigurationTests : DatabaseTest
         Assert.Equal(
             [BuiltInField.Mood, BuiltInField.Reason, BuiltInField.Circumstance, BuiltInField.SensitiveItems],
             rows.Where(r => r.TeamCoordinatorSees).Select(r => r.BuiltInField!.Value).Order());
-        Assert.All(rows, row =>
-        {
-            Assert.Equal([BuiltInRole.Admin], row.Roles.Select(r => r.Role!.BuiltIn!.Value));
-            Assert.False(row.MayPrint);
-        });
+        Assert.All(rows, row => Assert.Equal([BuiltInRole.Admin], row.Roles.Select(r => r.Role!.BuiltIn!.Value)));
+        Assert.Equal(
+            [BuiltInField.Reason, BuiltInField.Circumstance],
+            rows.Where(r => r.MayPrint).Select(r => r.BuiltInField!.Value).Order());
     }
 
     [Fact]
