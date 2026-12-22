@@ -3,6 +3,7 @@ using ChurchConnections.Abstractions.Home;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.Import;
 using ChurchConnections.Domain.RulesModule;
 using ChurchConnections.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -185,7 +186,8 @@ public sealed class GetHomeService(
             .Select(r => new { r.Id, r.RanAt }).FirstOrDefaultAsync(cancellationToken);
         if (last is null)
         {
-            return new HomeImport([], null, null, reminderDays, true);
+            var never = ImportAge.Of(null, today, reminderDays);
+            return new HomeImport([], null, never.Days, reminderDays, never.IsPastReminder);
         }
 
         var flags = await context.ImportFlags.AsNoTracking()
@@ -194,9 +196,9 @@ public sealed class GetHomeService(
             .Select(f => new { f.PersonId, f.Description })
             .ToListAsync(cancellationToken);
         var ranOn = ChurchDay.Of(last.RanAt);
-        var days = today.DayNumber - ranOn.DayNumber;
+        var age = ImportAge.Of(ranOn, today, reminderDays);
         return new HomeImport(
             flags.Where(f => names.Knows(f.PersonId)).Select(f => new HomeFlagged(f.PersonId, names.PersonName(f.PersonId), f.Description)).ToList(),
-            ranOn, days, reminderDays, days > reminderDays);
+            ranOn, age.Days, reminderDays, age.IsPastReminder);
     }
 }

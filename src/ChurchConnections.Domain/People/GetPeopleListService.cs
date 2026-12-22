@@ -30,7 +30,7 @@ public sealed class GetPeopleListService(ILoadPeopleDirectoryProcessor directory
         var teamNames = loaded.Teams.ToDictionary(t => t.Id, t => t.Name);
         var statusNames = loaded.MembershipStatuses.ToDictionary(s => s.Id, s => s.Name);
 
-        var listed = loaded.Persons.Where(p => query.IncludeInactive || p.IsActive).ToList();
+        var listed = loaded.Persons.Where(p => query.IncludeInactive || p.CountsAsActive).ToList();
         var matching = listed.Where(p => Matches(p, query)).Select(p => p.Id).ToHashSet();
         var membersByHousehold = listed.ToLookup(p => p.HouseholdId);
 
