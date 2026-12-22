@@ -43,6 +43,12 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<ISaveReasonsService, SaveReasonsService>();
         services.AddScoped<ISaveMembershipStatusesService, SaveMembershipStatusesService>();
         services.AddScoped<ISaveCircumstanceTypesService, SaveCircumstanceTypesService>();
+
+        // Mood and Timeline length.
+        services.AddScoped<IGetMoodSettingsService, GetMoodSettingsService>();
+        services.AddScoped<ISaveMoodSettingsService, SaveMoodSettingsService>();
+        services.AddScoped<IGetTimelineLengthService, GetTimelineLengthService>();
+        services.AddScoped<ISaveTimelineLengthService, SaveTimelineLengthService>();
         return services;
     }
 }
