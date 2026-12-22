@@ -26,4 +26,10 @@ public static class Breakpoints
     /// is the first screen and a section opens over it. Used by <c>SettingsFrame</c>.
     /// </summary>
     public const int SettingsTwoColumnMinWidth = 900;
+
+    /// <summary>
+    /// The narrowest width at which Insights shows the "How to read this" card beside the charts and the charts two across.
+    /// Below it everything is one column with the card last. Used by <c>InsightsView</c>.
+    /// </summary>
+    public const int InsightsCardBesideMinWidth = 1100;
 }

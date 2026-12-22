@@ -1,0 +1,64 @@
+@using ChurchConnections.Abstractions.Insights
+@* Coverage, Uncovered: a bar for each month a count was saved, and no bar for a month nobody counted. The count is for the
+   whole church, not for the chosen Rule, and the title says so. The latest saved month is darker and called out in words. *@
+@{
+    var counted = Coverage.Select((c, i) => (c, i)).Where(x => x.c.UncoveredCount is not null).ToList();
+    var top = Math.Max(1, counted.Count == 0 ? 1 : counted.Max(x => x.c.UncoveredCount!.Value));
+    var lastIndex = counted.Count == 0 ? -1 : counted[^1].i;
+    var width = Math.Max(1, Coverage.Count) * 10;
+}
+<InsightsPanel HeadingId="@($"{Key}-unc-h")" Title="Coverage: Uncovered" Measure="Persons, whole church, by month" Finding="@Finding">
+    <div class="cv" style="--plot-h: @(PlotHeight)px">
+        <div class="cv-axis" aria-hidden="true">
+            <span style="top: 0px">@top</span>
+            <span style="top: @(PlotHeight)px">0</span>
+        </div>
+        <div class="cv-plot">
+            <svg viewBox="0 0 @width @PlotHeight" preserveAspectRatio="none" width="100%" height="@PlotHeight" role="img" aria-label="@Label">
+                <line class="grid" x1="0" x2="@width" y1="0" y2="0" vector-effect="non-scaling-stroke" />
+                @foreach (var (month, index) in counted)
+                {
+                    var height = (double)month.UncoveredCount!.Value / top * PlotHeight;
+                    <rect class="@(index == lastIndex ? "bar bar-now" : "bar")" x="@InsightsWords.Number((index * 10) + 2)" y="@InsightsWords.Number(PlotHeight - height)" width="6" height="@InsightsWords.Number(height)" />
+                }
+                <line class="base" x1="0" x2="@width" y1="@PlotHeight" y2="@PlotHeight" vector-effect="non-scaling-stroke" />
+            </svg>
+            @if (counted.Count == 0)
+            {
+                <InsightsNotEnough Text="Fills in month by month" Fill="true" />
+            }
+        </div>
+        <div class="cv-end" aria-hidden="true">
+            @if (counted.Count > 0)
+            {
+                var latest = counted[^1].c;
+                var y = PlotHeight - ((double)latest.UncoveredCount!.Value / top * PlotHeight);
+                <span class="end" style="top: @(InsightsWords.Number(Math.Clamp(y, 10, PlotHeight - 10)))px"><strong>@latest.UncoveredCount</strong>&nbsp;Uncovered in @latest.Start.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+            }
+        </div>
+        <span></span>
+        <div class="months" aria-hidden="true">
+            @foreach (var index in InsightsWords.LabelledMonths(Coverage.Select(c => new InsightsMonth(c.Start, "")).ToList()))
+            {
+                <span class="@(index == 0 ? "t-start" : index == Coverage.Count - 1 ? "t-end" : "t-mid")" style="left: @InsightsWords.Percent(((index * 10) + 5) / (double)width)">@Coverage[index].Start.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+            }
+        </div>
+        <span></span>
+    </div>
+</InsightsPanel>
+
+@code {
+    private const int PlotHeight = 104;
+
+    /// <summary>Identifies the chart on the page, for the heading's identifier.</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+
+    /// <summary>One entry for each month the chart spans.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CoverageMonth> Coverage { get; set; } = [];
+
+    /// <summary>The sentence under the chart.</summary>
+    [Parameter, EditorRequired] public string Finding { get; set; } = "";
+
+    private string Label =>
+        $"Persons Uncovered in the whole church each month, {Coverage.FirstOrDefault()?.Start:MMMM yyyy} to {Coverage.LastOrDefault()?.Start:MMMM yyyy}. {Finding}";
+}

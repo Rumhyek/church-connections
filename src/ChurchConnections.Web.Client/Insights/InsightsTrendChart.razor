@@ -1,0 +1,107 @@
+@using ChurchConnections.Abstractions.Insights
+@* Arrival trend: a line for each group with enough Connections, across the whole 1 to 5 scale, with faces as the axis labels,
+   each line named at its right end with its count, and a dash as well as a color so it can be told apart on a projector or in
+   print. A month with no Connections in the group is a gap: the line breaks and is never joined across. A group below the
+   minimum is not drawn (the Service sent it no values) and is named in the sentence under the chart. *@
+@{ var lines = Lines; }
+<InsightsPanel HeadingId="@($"{Key}-trend-h")" Title="@($"{Title}: Arrival trend")" Measure="@($"{Months.Count} months")" Finding="@Finding">
+    <div class="tr" style="--plot-h: @(PlotHeight)px">
+        <div class="tr-faces" aria-hidden="true">
+            @foreach (var face in new[] { 5, 3, 1 })
+            {
+                <span class="face" style="top: @(InsightsWords.Number(Y(face)))px"><MoodFace Value="face" Size="20" /></span>
+            }
+        </div>
+        <div class="tr-plot">
+            <svg viewBox="0 0 100 @PlotHeight" preserveAspectRatio="none" width="100%" height="@PlotHeight" role="img" aria-label="@InsightsWords.TrendLabel(Title, Groups, Months, Anchors)">
+                @foreach (var face in new[] { 1, 2, 3, 4, 5 })
+                {
+                    <line class="grid" x1="0" x2="100" y1="@InsightsWords.Number(Y(face))" y2="@InsightsWords.Number(Y(face))" vector-effect="non-scaling-stroke" />
+                }
+                @foreach (var line in lines)
+                {
+                    @foreach (var run in line.Runs)
+                    {
+                        // A month alone between two gaps is drawn as a point: a zero-length stroke with round caps.
+                        <polyline class="@($"s s{line.Style % 3}")" points="@Points(run)" vector-effect="non-scaling-stroke" />
+                    }
+                }
+            </svg>
+            @if (lines.Count == 0)
+            {
+                <InsightsNotEnough Text="@InsightsWords.NotEnoughYet" Fill="true" />
+            }
+        </div>
+        <ul class="tr-ends" aria-hidden="true">
+            @foreach (var line in lines)
+            {
+                <li class="end" style="top: @(InsightsWords.Number(line.LabelY))px">
+                    <InsightsSwatch Style="line.Style" />
+                    <strong>@line.Group.Label</strong>
+                    <span class="muted">@line.Group.ConnectionCount</span>
+                </li>
+            }
+        </ul>
+        <span></span>
+        <div class="months" aria-hidden="true">
+            @foreach (var index in InsightsWords.LabelledMonths(Months))
+            {
+                <span class="@(index == 0 ? "t-start" : index == Months.Count - 1 ? "t-end" : "t-mid")" style="left: @InsightsWords.Percent(Months.Count == 1 ? 0 : index / (double)(Months.Count - 1))">@Months[index].Label</span>
+            }
+        </div>
+        <span></span>
+    </div>
+</InsightsPanel>
+
+@code {
+    private const int PlotHeight = 148;
+    private const int Pad = 10;
+    private const double LabelGap = 20;
+
+    private sealed record TrendLine(int Style, InsightGroup Group, IReadOnlyList<IReadOnlyList<(int Index, double Value)>> Runs, double LabelY);
+
+    /// <summary>Identifies the chart on the page, for the heading's identifier.</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+
+    /// <summary>The chart's name: "Continuity" or "Interval".</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The groups, in the order that fixes each one's dash.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<InsightGroup> Groups { get; set; } = [];
+
+    /// <summary>The months the chart spans.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<InsightsMonth> Months { get; set; } = [];
+
+    /// <summary>The church's five Anchor phrases, for the screen reader's label.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Anchors { get; set; } = [];
+
+    /// <summary>The sentence under the chart.</summary>
+    [Parameter, EditorRequired] public string Finding { get; set; } = "";
+
+    // A face value (1 to 5) to pixels down the plot. The whole scale is always shown, with room for the faces at 1 and 5.
+    private static double Y(double face) => Pad + ((5 - Math.Clamp(face, 1, 5)) / 4 * (PlotHeight - (2 * Pad)));
+
+    private double X(int month) => Months.Count <= 1 ? 50 : month * 100.0 / (Months.Count - 1);
+
+    private string Points(IReadOnlyList<(int Index, double Value)> run)
+    {
+        var points = run.Select(p => $"{InsightsWords.Number(X(p.Index))},{InsightsWords.Number(Y(p.Value))}").ToList();
+        if (points.Count == 1)
+        {
+            points.Add(points[0]);
+        }
+
+        return string.Join(" ", points);
+    }
+
+    private List<TrendLine> Lines
+    {
+        get
+        {
+            var drawn = Groups.Select((group, style) => (group, style)).Where(x => x.group.HasEnough && x.group.ArrivalByMonth is not null).ToList();
+            var ends = drawn.Select(x => Y(x.group.ArrivalByMonth!.LastOrDefault(v => v is not null) ?? 3)).ToArray();
+            var labels = InsightsWords.SpreadLabels(ends, LabelGap, PlotHeight);
+            return drawn.Select((x, n) => new TrendLine(x.style, x.group, InsightsWords.Runs(x.group.ArrivalByMonth!), labels[n])).ToList();
+        }
+    }
+}

@@ -3,6 +3,7 @@ using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Home;
+using ChurchConnections.Domain.Insights;
 using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.MyVisits;
@@ -12,6 +13,7 @@ using ChurchConnections.Web.Access;
 using ChurchConnections.Web.Client.LogConnection;
 using ChurchConnections.Web.Client.Shell;
 using ChurchConnections.Web.Development;
+using ChurchConnections.Web.Insights;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -64,6 +66,10 @@ builder.Services.AddChurchConnectionsMyVisits();
 
 // The People page's Services.
 builder.Services.AddChurchConnectionsPeople();
+
+// Insights: the Rule chooser, one Rule's comparisons, and the monthly Coverage counts with the scheduled task that saves them.
+builder.Services.AddChurchConnectionsInsights();
+builder.Services.AddHostedService<RecordCoverageCountsJob>();
 
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
 // until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.

@@ -1,0 +1,138 @@
+.lift {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.lift-row,
+.lift-axis {
+    display: grid;
+    grid-template-columns: calc(var(--target-min) * 4) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+}
+
+.lift-lab {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.lift-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+/* The pattern this Rule asks for: a word, not a color. */
+.ask {
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius-pill);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+/* The evidence: a small bar on one scale for every group on the page, and the count. */
+.ev {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ev-track {
+    flex: none;
+    width: 40px;
+    height: var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    overflow: hidden;
+}
+
+.ev-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-muted);
+}
+
+.lift-track {
+    position: relative;
+    height: var(--space-6);
+}
+
+.zero {
+    position: absolute;
+    top: calc(var(--space-1) * -1);
+    bottom: calc(var(--space-1) * -1);
+    width: 2px;
+    transform: translateX(-50%);
+    background: var(--color-ink);
+}
+
+.lift-bar {
+    position: absolute;
+    top: var(--space-1);
+    bottom: var(--space-1);
+    background: var(--color-primary);
+    border-radius: 0 var(--space-1) var(--space-1) 0;
+}
+
+.lift-val {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    padding-left: var(--space-2);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The Lift scale under the bars. */
+.ticks {
+    position: relative;
+    height: var(--space-5);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ticks span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.ticks .t-end {
+    transform: translateX(-100%);
+}
+
+/* Phone: the label sits above its bar. */
+@media (max-width: 699px) {
+    .lift-row {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: var(--space-1);
+    }
+
+    .lift-axis {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lift-axis > span:first-child {
+        display: none;
+    }
+}
