@@ -100,7 +100,7 @@ public sealed record PrintedSummaryLine(string Name, int Households, int Overdue
 /// <param name="TimelineMonths">The Timeline length from Settings, which each entry's Timeline covers, ending at <paramref name="PrintedOn"/>.</param>
 /// <param name="Sheets">The sheets in print order: one for a Committee Team; for a Standing Team one for each Caregiver in Team order.</param>
 /// <param name="Summary">For a Standing Team with more than one Caregiver, the summary page's lines in Team order; otherwise <see langword="null"/>.</param>
-/// <param name="Kinds">The Kinds for the legend, in the church's order: every Kind in use and any that has a mark on these sheets.</param>
+/// <param name="Kinds">The Kinds for the legend, in the church's order: every Kind in use, and any retired Kind that has a mark on these sheets.</param>
 public sealed record PrintedCareSheets(
     int TeamId,
     string TeamName,

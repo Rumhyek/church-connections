@@ -1,9 +1,9 @@
 using ChurchConnections.Abstractions.CareSheet;
 using ChurchConnections.Abstractions.Settings;
+using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.CareSheet;
 using ChurchConnections.Domain.MyVisits;
-using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Tests.CareList;
 using ChurchConnections.Tests.Data;
@@ -125,6 +125,51 @@ public abstract class CareSheetTest : CareListTest
         await using var context = church.Context();
         var privacy = await context.FieldPrivacies.SingleAsync(f => f.BuiltInField == field);
         privacy.MayPrint = mayPrint;
+        await context.SaveChangesAsync();
+    }
+
+
+    /// <summary>Makes a Rule accept a Reason, so a Sensitive Reason sits behind the Rule.</summary>
+    protected static async Task AcceptReasonAsync(TestChurch church, int ruleId, int reasonId)
+    {
+        await using var context = church.Context();
+        context.RuleAcceptedReasons.Add(new RuleAcceptedReason { RuleId = ruleId, ReasonId = reasonId });
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>Makes a Rule cover a Circumstance type, so a Sensitive Circumstance sits behind the Rule.</summary>
+    protected static async Task CoverCircumstanceTypeAsync(TestChurch church, int ruleId, string typeName)
+    {
+        var typeId = await church.CircumstanceTypeIdAsync(typeName);
+        await using var context = church.Context();
+        context.RuleCoveredCircumstanceTypes.Add(new RuleCoveredCircumstanceType { RuleId = ruleId, CircumstanceTypeId = typeId });
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>Closes a Need by hand, as its Team's Coordinator or an Admin would.</summary>
+    protected static async Task CloseNeedAsync(TestChurch church, int needId)
+    {
+        await using var context = church.Context();
+        var need = await context.Needs.SingleAsync(n => n.Id == needId);
+        need.ClosedOn = Today;
+        need.ClosedByLoginId = church.AdminLoginId;
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>Changes the church's Fine tuning, as an Admin would in Settings.</summary>
+    protected static async Task SetFineTuningAsync(TestChurch church, FineTuningValues values)
+    {
+        await using var context = church.Context();
+        var row = await context.Churches.SingleAsync(c => c.Id == church.Id);
+        row.FineTuning = values;
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>Adds a Kind, as an Admin would in Settings.</summary>
+    protected static async Task AddKindAsync(TestChurch church, string name, KindPicture picture)
+    {
+        await using var context = church.Context();
+        context.Kinds.Add(new Kind { Name = name, Picture = picture, Color = KindColor.Olive, SortOrder = 99 });
         await context.SaveChangesAsync();
     }
 
