@@ -102,7 +102,7 @@ public sealed class GetPersonService(
             .Select(need =>
             {
                 var row = lists[need.TeamId].Rows.First(r => r.NeedId == need.Id);
-                var (reason, text) = NeedFacing(access, names, need.ReasonId, names.NeedTexts.GetValueOrDefault(need.Id));
+                var (reason, text) = ReadNeed(access, names, need.ReasonId, need.Id);
                 var suggested = row.GoingCaregiverId is null && suggestions[need.TeamId].TryGetValue(row.Key, out var s) ? NameOf(s.CaregiverId) : null;
                 return new PersonNeedEntry(
                     need.Id, text, reason, need.TeamId, names.Teams.GetValueOrDefault(need.TeamId, string.Empty), need.RaisedOn,
@@ -183,21 +183,10 @@ public sealed class GetPersonService(
             options);
     }
 
-    /// <summary>
-    /// What leaves Domain for a Need's Reason and text. The text is withheld when the Reason is Sensitive and the caller
-    /// has no access to it; a withheld text always comes with the neutral label, even when the Reason field is hidden, so
-    /// the page can still say a Need exists.
-    /// </summary>
-    internal static (LabelledItem? Reason, string? Text) NeedFacing(FieldAccess access, PersonPageNames names, int reasonId, string? text)
+    private static NeedReading ReadNeed(FieldAccess access, PersonPageNames names, int reasonId, int needId)
     {
         var reason = names.Reasons[reasonId];
-        var shown = access.Reason(reasonId, reason.Name, reason.IsSensitive);
-        if (reason.IsSensitive && (shown is null || shown.IsReplacement))
-        {
-            return (shown ?? LabelledItem.Replacement, null);
-        }
-
-        return (shown, text);
+        return access.Need(reasonId, reason.Name, reason.IsSensitive, names.NeedTexts.GetValueOrDefault(needId, string.Empty));
     }
 
     private static PersonCaregiverPart? BuildCaregiverPart(
@@ -236,12 +225,12 @@ public sealed class GetPersonService(
                 if (row.NeedId is { } needId)
                 {
                     var need = needs[needId];
-                    var (_, text) = NeedFacing(scope.For(need.PersonId), names, need.ReasonId, names.NeedTexts.GetValueOrDefault(needId));
-                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, null, null, text));
+                    var (reason, text) = ReadNeed(scope.For(need.PersonId), names, need.ReasonId, needId);
+                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, null, null, text, reason));
                 }
                 else
                 {
-                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, row.State!.State, names.Rules.GetValueOrDefault(row.RuleId!.Value, string.Empty), null));
+                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, row.State!.State, names.Rules.GetValueOrDefault(row.RuleId!.Value, string.Empty), null, null));
                 }
             }
         }

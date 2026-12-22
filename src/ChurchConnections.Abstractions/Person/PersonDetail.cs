@@ -180,13 +180,15 @@ public sealed record PersonStandingEntry(string TeamName, string Description, in
 /// <param name="State">The state under the Rule, or <see langword="null"/> for a Need.</param>
 /// <param name="RuleName">The Rule's short name, or <see langword="null"/> for a Need.</param>
 /// <param name="NeedText">The Need's text, or <see langword="null"/> for a Rule or when the text is withheld from the caller.</param>
+/// <param name="NeedReason">The Need's Reason after privacy (the neutral label when the text is withheld), or <see langword="null"/> for a Rule or when the Reason field is hidden.</param>
 public sealed record PersonAssignmentEntry(
     string TeamName,
     string Who,
     int LinkPersonId,
     CareState? State,
     string? RuleName,
-    string? NeedText)
+    string? NeedText,
+    LabelledItem? NeedReason)
 {
     /// <summary>Whether the Assignment is for a Need and not for a Rule.</summary>
     public bool IsNeed => State is null;

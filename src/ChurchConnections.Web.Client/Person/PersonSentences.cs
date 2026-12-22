@@ -129,6 +129,12 @@ public static class PersonSentences
     /// <returns>The words.</returns>
     public static string NeedWords(PersonNeedEntry need) => need.Text ?? $"A {need.Reason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel}";
 
+    /// <summary>The words that stand for a Need an Assignment is for: its text, or when its text is withheld the Reason's neutral label.</summary>
+    /// <param name="assignment">The Assignment.</param>
+    /// <returns>The words.</returns>
+    public static string NeedWords(PersonAssignmentEntry assignment) =>
+        assignment.NeedText ?? $"A {assignment.NeedReason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel}";
+
     /// <summary>The review date beside a Circumstance chip: "review 5 Jan" or "up for review 5 Jan". Empty for an ongoing one.</summary>
     /// <param name="circumstance">The Circumstance.</param>
     /// <param name="today">Today.</param>

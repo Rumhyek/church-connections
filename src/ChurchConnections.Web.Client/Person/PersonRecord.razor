@@ -310,7 +310,7 @@
                                                     <StateChip State="assignment.State!.Value" />
                                                 }
                                                 <a href="/people/@assignment.LinkPersonId">@assignment.Who</a>
-                                                <span class="small muted">@(assignment.RuleName ?? assignment.NeedText ?? "")</span>
+                                                <span class="small muted">@(assignment.RuleName ?? PersonSentences.NeedWords(assignment))</span>
                                             </span>
                                         </li>
                                     }

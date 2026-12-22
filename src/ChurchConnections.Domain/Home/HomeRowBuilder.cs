@@ -75,9 +75,10 @@ internal sealed class HomeRowBuilder
         if (row.NeedId is { } needId)
         {
             var (need, reasonName, sensitive) = needs[needId];
+            var reading = scope.For(need.PersonId).Need(need.ReasonId, reasonName, sensitive, need.Text);
             return new HomeRow(
-                row.Subject.Id, false, name, personId, team, standing, true, null, null, null, need.Id, need.Text,
-                scope.For(need.PersonId).Reason(need.ReasonId, reasonName, sensitive), null, today.DayNumber - need.RaisedOn.DayNumber);
+                row.Subject.Id, false, name, personId, team, standing, true, null, null, null, need.Id, reading.Text,
+                reading.Reason, null, today.DayNumber - need.RaisedOn.DayNumber);
         }
 
         return new HomeRow(

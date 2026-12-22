@@ -23,6 +23,12 @@ public static class CareListWords
         };
     }
 
+    /// <summary>The words that stand for a Need: its text, or when its text is withheld the Reason's neutral label.</summary>
+    /// <param name="need">The Need.</param>
+    /// <returns>The words.</returns>
+    public static string NeedWords(CareListNeed need) =>
+        need.Text ?? $"A {need.Reason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel}";
+
     /// <summary>How late a row is, or when it is due, or how long a Need has waited, as the item's lead.</summary>
     /// <param name="row">The row.</param>
     /// <param name="today">Today.</param>

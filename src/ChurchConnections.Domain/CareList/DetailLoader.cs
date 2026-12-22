@@ -116,7 +116,8 @@ internal sealed class DetailLoader
         if (row.NeedId is { } needId)
         {
             var (entity, reasonName, reasonSensitive) = needs[needId];
-            need = new CareListNeed(entity.Id, entity.Text, access.Reason(entity.ReasonId, reasonName, reasonSensitive), entity.RaisedOn);
+            var reading = access.Need(entity.ReasonId, reasonName, reasonSensitive, entity.Text);
+            need = new CareListNeed(entity.Id, reading.Text, reading.Reason, entity.RaisedOn);
         }
 
         var mine = connections.Where(c => c.Visitees.Any(v => visitees.Contains(v.PersonId))).ToList();

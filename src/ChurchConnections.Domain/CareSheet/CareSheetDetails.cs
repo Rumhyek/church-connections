@@ -174,12 +174,13 @@ internal sealed class CareSheetDetails
         if (row.NeedId is { } needId)
         {
             var need = needs[needId];
+            var (name, _) = reasons[need.ReasonId];
             if (!reasonSensitive.GetValueOrDefault(need.ReasonId))
             {
-                return need.Text;
+                return access.Need(need.ReasonId, name, reasonIsSensitive: false, need.Text).Text;
             }
 
-            var (name, _) = reasons[need.ReasonId];
+            // Paper is stricter than the screen: a Sensitive Need prints as the neutral label for every reader.
             return access.Reason(need.ReasonId, name, isSensitive: true) is null ? null : LabelledItem.NeutralLabel;
         }
 

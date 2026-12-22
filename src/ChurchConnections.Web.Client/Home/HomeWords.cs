@@ -102,6 +102,11 @@ public static class HomeWords
         if (row.IsNeed)
         {
             var raised = row.DaysSinceRaised is > 0 and var days ? $"raised {CareListWords.Span(days)} ago" : "raised today";
+            if (row.NeedText is null)
+            {
+                return $"A {row.NeedReason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel} · {raised}";
+            }
+
             return row.NeedReason is { } reason ? $"{row.NeedText} · {reason.Label} · {raised}" : $"{row.NeedText} · {raised}";
         }
 
