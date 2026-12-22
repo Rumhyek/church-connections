@@ -65,7 +65,13 @@ public sealed class GetLogPrefillProcessor : IGetLogPrefillProcessor
             return new LogSource(need.PersonId, null, need, row?.GoingCaregiverId ?? going);
         }
 
-        if (start.PersonId is not { } personId)
+        // A Household row names no Person: the Visitee is the Household's first.
+        var personIdOrNull = start.PersonId
+            ?? (start.HouseholdId is { } householdId
+                ? snapshot.Persons.Where(p => p.HouseholdId == householdId && !p.IsDeleted).OrderBy(p => p.Id).Select(p => (int?)p.Id).FirstOrDefault()
+                    ?? throw new InvalidConnectionException("That Household has no one in it.")
+                : null);
+        if (personIdOrNull is not { } personId)
         {
             return null;
         }

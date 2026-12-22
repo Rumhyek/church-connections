@@ -12,7 +12,8 @@ namespace ChurchConnections.Abstractions.LogConnection;
 /// <param name="RuleId">The Rule of the Care list row the user came from, or <see langword="null"/>.</param>
 /// <param name="NeedId">The Need the user came from, or <see langword="null"/>. It gives the Person.</param>
 /// <param name="ConnectionId">The Connection to correct, or <see langword="null"/>. It gives everything.</param>
-public sealed record LogStart(int? PersonId = null, int? RuleId = null, int? NeedId = null, int? ConnectionId = null)
+/// <param name="HouseholdId">A Household whose row the user came from, or <see langword="null"/>. With <paramref name="RuleId"/> and no <paramref name="PersonId"/> the Visitee is the Household's first Person.</param>
+public sealed record LogStart(int? PersonId = null, int? RuleId = null, int? NeedId = null, int? ConnectionId = null, int? HouseholdId = null)
 {
     /// <summary>Nothing chosen yet: the form opens on the search.</summary>
     public static LogStart Empty { get; } = new();
@@ -27,6 +28,12 @@ public sealed record LogStart(int? PersonId = null, int? RuleId = null, int? Nee
     /// <param name="ruleId">The Rule.</param>
     /// <returns>The starting point.</returns>
     public static LogStart ForRow(int personId, int ruleId) => new(PersonId: personId, RuleId: ruleId);
+
+    /// <summary>Starts from a Care list row of a Household under a Household Rule, with no Person chosen.</summary>
+    /// <param name="householdId">The Household.</param>
+    /// <param name="ruleId">The Rule.</param>
+    /// <returns>The starting point.</returns>
+    public static LogStart ForHouseholdRow(int householdId, int ruleId) => new(RuleId: ruleId, HouseholdId: householdId);
 
     /// <summary>Starts from a Need.</summary>
     /// <param name="needId">The Need.</param>

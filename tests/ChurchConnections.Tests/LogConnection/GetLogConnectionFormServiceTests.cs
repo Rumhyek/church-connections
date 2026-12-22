@@ -63,6 +63,20 @@ public class GetLogConnectionFormServiceTests : LogConnectionTest
     }
 
     [Fact]
+    public async Task From_a_Household_row_with_no_Person_the_Visitee_is_the_Households_first_Person_and_everyone_is_included()
+    {
+        var scene = await SceneAsync();
+        var ruleId = await scene.Church.RuleIdAsync(ElderRule);
+
+        var prefill = (await FormAsync(scene, scene.QuinLogin, LogStart.ForHouseholdRow(scene.PellworthHousehold, ruleId))).Prefill!;
+
+        Assert.Equal(scene.Dorothy, prefill.Visitee.PersonId);
+        Assert.Equal([scene.Clement], prefill.IncludedPersonIds);
+        Assert.Equal(ruleId, prefill.RuleId);
+        await Assert.ThrowsAsync<InvalidConnectionException>(() => FormAsync(scene, scene.QuinLogin, LogStart.ForHouseholdRow(9999, ruleId)));
+    }
+
+    [Fact]
     public async Task From_a_due_row_the_Team_is_the_Rules_and_no_Teams_are_offered_to_choose_from()
     {
         var scene = await SceneAsync();

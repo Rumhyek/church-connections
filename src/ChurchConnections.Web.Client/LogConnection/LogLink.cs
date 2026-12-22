@@ -19,11 +19,12 @@ public static class LogLink
 
     /// <summary>Builds the address for a starting point.</summary>
     /// <param name="start">Where the form starts from.</param>
-    /// <returns>The address, for example <c>/log?person=12&amp;rule=3</c>, or <c>/log</c> for nothing.</returns>
+    /// <returns>The address, for example <c>/log?person=12&amp;rule=3</c> or <c>/log?household=4&amp;rule=1</c>, or <c>/log</c> for nothing.</returns>
     public static string Href(LogStart start)
     {
         var query = new List<string>();
         Add(query, "person", start.PersonId);
+        Add(query, "household", start.HouseholdId);
         Add(query, "rule", start.RuleId);
         Add(query, "need", start.NeedId);
         Add(query, "connection", start.ConnectionId);
@@ -37,7 +38,7 @@ public static class LogLink
     {
         var query = QueryHelpers.ParseQuery(uri.Query);
         int? Read(string name) => query.TryGetValue(name, out var value) && int.TryParse(value, out var id) ? id : null;
-        return new LogStart(Read("person"), Read("rule"), Read("need"), Read("connection"));
+        return new LogStart(Read("person"), Read("rule"), Read("need"), Read("connection"), Read("household"));
     }
 
     /// <summary>Whether an address is the Log page, with or without a query.</summary>
