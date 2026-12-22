@@ -1,3 +1,4 @@
+using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
@@ -36,6 +37,9 @@ builder.Services.AddChurchConnectionsDomain(connectionString);
 // Sign-in, Roles, authorization and field privacy. Durations and limits are the "Access" section of the configuration.
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.AddChurchConnectionsAccess();
+
+// The Person page's Services.
+builder.Services.AddChurchConnectionsPersonPage();
 
 // The Care list pages: the Team chooser, the Committee Care list and Assignments.
 builder.Services.AddChurchConnectionsCareList();

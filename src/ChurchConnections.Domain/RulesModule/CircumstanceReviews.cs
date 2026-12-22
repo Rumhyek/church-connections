@@ -27,4 +27,15 @@ public static class CircumstanceReviews
             .Select(c => new CircumstanceReview(c.Id, c.PersonId, c.ReviewDate!.Value, c.ReviewDate.Value.DayNumber - today.DayNumber))
             .ToList();
     }
+
+    /// <summary>
+    /// Gets the review date a temporary Circumstance has after it is extended: the type's default review period added to
+    /// its current review date, or to today when that date has already passed, so an extension never lands in the past.
+    /// </summary>
+    /// <param name="reviewDate">The current review date.</param>
+    /// <param name="today">The day to treat as today.</param>
+    /// <param name="extendDays">The number of days to add: the type's default review period.</param>
+    /// <returns>The new review date.</returns>
+    public static DateOnly ExtendedReviewDate(DateOnly reviewDate, DateOnly today, int extendDays) =>
+        (reviewDate > today ? reviewDate : today).AddDays(extendDays);
 }

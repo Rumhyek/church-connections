@@ -1,0 +1,67 @@
+@* The Person page: one page per Person in two parts with two voices. The briefing in sentences (for a Caregiver at the
+   door), then the record with tools (for a Coordinator at a desk). On a phone the top and the briefing fill the first
+   screen and the record waits behind a button; on a large screen the briefing stays in view in a narrower left column and
+   the record is always open on the right. After any change the page is read again, so its two halves never disagree. *@
+@using ChurchConnections.Abstractions.Person
+@inject IGetPersonService People
+@inject IGetPersonTimelineService Timelines
+
+@if (loading)
+{
+    <PageTitle>Person - Church Connections</PageTitle>
+    <div class="page">
+        <p class="muted" role="status">Loading.</p>
+    </div>
+}
+else if (person is null)
+{
+    <PageTitle>No such Person - Church Connections</PageTitle>
+    <div class="page">
+        <h1 class="none-h">No such Person</h1>
+        <p><a href="/people">Find someone in People</a></p>
+    </div>
+}
+else
+{
+    <PageTitle>@person.FullName - Church Connections</PageTitle>
+    <PageTrail Steps="@([new TrailStep(person.FullName, null)])" />
+
+    <div class="page pf">
+        <div class="cols">
+            <div class="left">
+                <PersonBriefing Page="person" Timeline="timeline" />
+            </div>
+            <PersonRecord Page="person" Timeline="timeline" OnChanged="ReloadAsync" />
+        </div>
+    </div>
+}
+
+@code {
+    private bool loading = true;
+    private int? loadedId;
+    private PersonDetail? person;
+    private PersonTimeline? timeline;
+
+    /// <summary>The Person's identifier.</summary>
+    [Parameter, EditorRequired] public int PersonId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == PersonId)
+        {
+            return;
+        }
+
+        loadedId = PersonId;
+        loading = true;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        person = await People.GetAsync(PersonId);
+        timeline = person is null ? null : await Timelines.GetAsync(PersonId);
+        loading = false;
+    }
+}

@@ -1,6 +1,20 @@
 @page "/people/{Id}"
+@using ChurchConnections.Web.Client.Person
 
-<PageNotBuilt Title="Person" />
+@* The host of the Person page. The address carries the Person's identifier; one that is not a whole number is no Person. *@
+
+@if (int.TryParse(Id, out var personId))
+{
+    <PersonView PersonId="personId" @rendermode="InteractiveServer" />
+}
+else
+{
+    <PageTitle>No such Person - Church Connections</PageTitle>
+    <div class="page">
+        <h1>No such Person</h1>
+        <p><a href="/people">Find someone in People</a></p>
+    </div>
+}
 
 @code {
     /// <summary>The Person's identifier from the address.</summary>

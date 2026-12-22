@@ -112,6 +112,12 @@ How a Service learns who is calling, and what it may do. Behaviour is in [concep
 - **Meeting progress** (decided, skipped, position) is `AgendaWalk` and lives in the page. A page that reads the list again passes the keys it holds, so a row that a Connection made today has satisfied comes back marked "Logged today" instead of vanishing.
 - **Logged** on a row is a link to `/log` carrying `person` or `household` and `rule` or `need`; the Log form owns saving. See `CareListWords.LogAddress`.
 
+## The Person page
+
+- **Services** (`Abstractions/Person`, implemented in `Domain/PersonPage`, registered by `AddChurchConnectionsPersonPage`): `IGetPersonService` (the briefing and the record in one read, with field privacy applied), `IGetPersonTimelineService`, and the changes `IAddCircumstanceService`, `IEndCircumstanceService`, `IExtendCircumstanceService`, `IRaiseNeedService`, `ICloseNeedService`, `ISetPreferenceService`, `ISetMembershipStatusService`. Each change returns a `PersonEditOutcome`. States, review dates and open Needs come from the rules module.
+- **Folder names.** The Domain folder and namespace are `PersonPage`, because a `Person` namespace would hide the `Person` entity there. Abstractions, Web and Web.Client use `Person`.
+- **Wording** is in `PersonSentences` (Web.Client), including `LogAddress` (`/log?person=<id>`) and the one place the Directions address is built.
+
 ## Privacy in the code
 
 - Field visibility and the print flag are applied where data is read, inside `Domain`, so every page, Timeline and Care sheet gets the same answer.

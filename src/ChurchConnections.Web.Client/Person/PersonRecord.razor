@@ -1,0 +1,567 @@
+@* The second voice of the Person page: "Keep the record". One column that starts with the Timeline, then the groups that open
+   and close. Each group's line shows its count or its answer, so most questions are answered without opening it. What the
+   caller may not use is absent. After any change the page is read again (OnChanged), so the briefing and this record never
+   disagree. Gold is reserved for Log: add and raise are quiet buttons. *@
+@using ChurchConnections.Abstractions.People
+@using ChurchConnections.Abstractions.Person
+@using ChurchConnections.Abstractions.Settings
+@inject IAddCircumstanceService AddCircumstance
+@inject IEndCircumstanceService EndCircumstance
+@inject IExtendCircumstanceService ExtendCircumstance
+@inject IRaiseNeedService RaiseNeed
+@inject ICloseNeedService CloseNeed
+@inject ISetPreferenceService SetPreference
+@inject ISetMembershipStatusService SetMembershipStatus
+
+<section class="record @(recordOpen ? "is-open" : "")" aria-labelledby="record-h">
+    <h2 id="record-h" class="record-h">
+        <button type="button" class="record-toggle" aria-expanded="@(recordOpen ? "true" : "false")" aria-controls="record-body" @onclick="() => recordOpen = !recordOpen">
+            <span class="chev"><Icon Name="forward" Size="24" /></span>
+            <span class="record-words">
+                <span>Keep the record</span>
+                <span class="record-hint">Timeline, Circumstances, Needs, Preference, contact details</span>
+            </span>
+        </button>
+        <span class="record-title">Keep the record</span>
+    </h2>
+
+    <div id="record-body" class="record-body">
+        @if (message is not null)
+        {
+            <p class="message" role="status">@message</p>
+        }
+
+        @* The Timeline: always shown, opened at the newest months. *@
+        <section class="tl-sec" aria-labelledby="tl-h">
+            <div class="tl-head">
+                <h2 id="tl-h" class="tl-h">Timeline</h2>
+                <p class="tl-hint small muted">
+                    <Icon Name="back" Size="16" />
+                    <span>Newest on the right. Scroll left for earlier months.</span>
+                </p>
+            </div>
+            @if (Timeline is not null)
+            {
+                <div class="tl-wrap">
+                    <TimelineChart Rows="timelineRows" StartDate="Timeline.From" EndDate="ChartEnd" Today="Page.Today"
+                                   Width="@Math.Max(1000, Timeline.Months * 80)" NameHeading="@($"Last {Timeline.Months} months")"
+                                   SelectedConnectionId="selectedConnectionId" OnMarkSelected="SelectMark" />
+                </div>
+                @if (SelectedMark is { } mark)
+                {
+                    <section class="card selected" aria-label="The Connection selected on the Timeline">
+                        <h3 class="selected-h">@mark.KindName on @PersonSentences.Date(mark.Date, Page.Today)</h3>
+                        <p>
+                            @mark.Outcome.ToString().ToLowerInvariant() by @mark.CaregiverName
+                            @if (mark.MoodRecorded)
+                            {
+                                <span class="muted"> · Mood recorded</span>
+                            }
+                        </p>
+                        <button type="button" class="btn btn-quiet start" @onclick="() => selectedConnectionId = null">Close</button>
+                    </section>
+                }
+            }
+        </section>
+
+        @* ---------- Care: Circumstances, Open Needs, Preference ---------- *@
+        <section class="cluster" aria-labelledby="care-h">
+            <h2 id="care-h" class="cluster-h">Care</h2>
+            <div class="groups">
+                <details class="group" open="@circumstancesOpen">
+                    <summary>
+                        <span class="chev"><Icon Name="forward" Size="20" /></span>
+                        <h3 class="g-h">
+                            <span class="g-name">Circumstances</span>
+                            <span class="g-count">@Page.Circumstances.Count</span>
+                        </h3>
+                        @if (UpForReviewCount > 0)
+                        {
+                            <span class="g-answer text-overdue">
+                                <Icon Name="warning" Size="16" />
+                                <span>@UpForReviewCount up for review</span>
+                            </span>
+                        }
+                    </summary>
+
+                    <div class="g-body">
+                        @if (Page.Circumstances.Count == 0)
+                        {
+                            <p class="muted">None.</p>
+                        }
+                        else
+                        {
+                            <ul class="rows">
+                                @foreach (var circumstance in Page.Circumstances)
+                                {
+                                    var item = circumstance;
+                                    <li class="row">
+                                        <span class="row-main">
+                                            <strong>@item.Name</strong>
+                                            <span class="small muted">since @PersonSentences.Date(item.Began, Page.Today)</span>
+                                            @if (item.ReviewDate is { } review)
+                                            {
+                                                <span class="small @(item.UpForReview ? "text-overdue" : "muted")">@(item.UpForReview ? "Up for review" : "Review") @PersonSentences.Date(review, Page.Today)</span>
+                                            }
+                                        </span>
+                                        @if (Page.Permissions.CanChangeCircumstances)
+                                        {
+                                            <span class="row-actions">
+                                                @if (item.ReviewDate is not null)
+                                                {
+                                                    <button type="button" class="btn btn-quiet" @onclick="() => Run(() => ExtendCircumstance.ExtendAsync(item.Id))">Extend @PersonSentences.Span(item.ExtendDays)<span class="visually-hidden"> @item.Name</span></button>
+                                                }
+                                                <button type="button" class="btn btn-quiet" @onclick="() => Run(() => EndCircumstance.EndAsync(item.Id))">End<span class="visually-hidden"> @item.Name</span></button>
+                                            </span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        @if (Page.Permissions.CanChangeCircumstances && Page.Options.CircumstanceTypes.Count > 0)
+                        {
+                            @if (addingCircumstance)
+                            {
+                                <div class="form">
+                                    <label for="circumstance-new" class="label">Which Circumstance?</label>
+                                    <select id="circumstance-new" @bind="newCircumstanceTypeId">
+                                        @foreach (var type in Page.Options.CircumstanceTypes)
+                                        {
+                                            <option value="@type.Id">@type.Name@(type.IsTemporary && type.ReviewDays is { } days ? $" (review in {PersonSentences.Span(days)})" : "")</option>
+                                        }
+                                    </select>
+                                    <div class="form-buttons">
+                                        <button type="button" class="btn btn-primary" @onclick="AddCircumstanceNow">Add</button>
+                                        <button type="button" class="btn btn-quiet" @onclick="() => addingCircumstance = false">Cancel</button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-quiet start" @onclick="StartAddCircumstance"><Icon Name="plus" /> Add a Circumstance</button>
+                            }
+                        }
+                    </div>
+                </details>
+
+                <details class="group" open="@needsOpen">
+                    <summary>
+                        <span class="chev"><Icon Name="forward" Size="20" /></span>
+                        <h3 class="g-h">
+                            <span class="g-name">Open Needs</span>
+                            <span class="g-count @(Page.OpenNeeds.Count > 0 ? "g-count-need" : "")">@Page.OpenNeeds.Count</span>
+                        </h3>
+                    </summary>
+
+                    <div class="g-body">
+                        @if (Page.OpenNeeds.Count == 0)
+                        {
+                            <p class="muted">None open.</p>
+                        }
+                        else
+                        {
+                            <ul class="rows">
+                                @foreach (var need in Page.OpenNeeds)
+                                {
+                                    var item = need;
+                                    <li class="row">
+                                        <span class="row-main">
+                                            <span class="chip chip-highlight">Need</span>
+                                            <span>@PersonSentences.NeedWords(item)</span>
+                                            <span class="small muted">@item.TeamName · @PersonSentences.Raised(item, Page.Today)</span>
+                                        </span>
+                                        @if (item.CanClose)
+                                        {
+                                            <span class="row-actions">
+                                                <button type="button" class="btn btn-quiet" @onclick="() => Run(() => CloseNeed.CloseAsync(item.NeedId))">Close<span class="visually-hidden"> the Need: @PersonSentences.NeedWords(item)</span></button>
+                                            </span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        @if (Page.Permissions.CanRaiseNeed)
+                        {
+                            @if (raisingNeed)
+                            {
+                                <div class="form">
+                                    <label for="need-text" class="label">What is needed?</label>
+                                    <input id="need-text" type="text" autocomplete="off" @bind="needText" @bind:event="oninput" />
+                                    <label for="need-team" class="label">Which Team?</label>
+                                    <select id="need-team" @bind="needTeamId">
+                                        @if (Page.Options.NeedTeams.Count != 1)
+                                        {
+                                            <option value="0">Choose a Team</option>
+                                        }
+                                        @foreach (var team in Page.Options.NeedTeams)
+                                        {
+                                            <option value="@team.Id">@team.Name</option>
+                                        }
+                                    </select>
+                                    <label for="need-reason" class="label">Why?</label>
+                                    <select id="need-reason" @bind="needReasonId">
+                                        <option value="0">Choose a Reason</option>
+                                        @foreach (var reason in Page.Options.Reasons)
+                                        {
+                                            <option value="@reason.Id">@reason.Name</option>
+                                        }
+                                    </select>
+                                    <div class="form-buttons">
+                                        <button type="button" class="btn btn-primary" disabled="@(!CanRaise)" @onclick="RaiseNeedNow">Raise</button>
+                                        <button type="button" class="btn btn-quiet" @onclick="() => raisingNeed = false">Cancel</button>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-quiet start" @onclick="StartRaiseNeed"><Icon Name="plus" /> Raise a Need</button>
+                            }
+                        }
+                    </div>
+                </details>
+
+                <details class="group">
+                    <summary>
+                        <span class="chev"><Icon Name="forward" Size="20" /></span>
+                        <h3 class="g-h">
+                            <span class="g-name">Preference</span>
+                        </h3>
+                        <span class="g-answer">@PersonSentences.PreferenceAnswer(Page.Preference)</span>
+                    </summary>
+
+                    <div class="g-body">
+                        @if (Page.Permissions.CanChangePreference)
+                        {
+                            <fieldset class="choices">
+                                <legend class="label">Who should visit @Page.FirstName?</legend>
+                                @foreach (var choice in PreferenceChoices)
+                                {
+                                    var value = choice.Kind;
+                                    <label class="choice">
+                                        <input type="radio" name="preference" checked="@(CurrentChoice == value)" @onchange="() => ChoosePreference(value)" />
+                                        <span>@choice.Words</span>
+                                    </label>
+                                }
+                                @if (CurrentChoice == PreferenceKind.NamedCaregiver)
+                                {
+                                    <label for="named-caregiver" class="label">Named Caregiver</label>
+                                    <select id="named-caregiver" @onchange="ChooseNamedCaregiver">
+                                        @if (Page.Preference?.NamedCaregiver is null)
+                                        {
+                                            <option value="0" selected>Choose a Caregiver</option>
+                                        }
+                                        @foreach (var option in Page.Options.Caregivers)
+                                        {
+                                            <option value="@option.Id" selected="@(option.Id == Page.Preference?.NamedCaregiver?.Id)">@option.Name</option>
+                                        }
+                                    </select>
+                                }
+                            </fieldset>
+                        }
+                        else
+                        {
+                            <p>@(PersonSentences.PreferenceSentence(Page.Preference) ?? "No preference.")</p>
+                        }
+                    </div>
+                </details>
+            </div>
+        </section>
+
+        @* ---------- About: As a Caregiver, Contact details, Custom fields ---------- *@
+        <section class="cluster" aria-labelledby="about-h">
+            <h2 id="about-h" class="cluster-h">About</h2>
+            <div class="groups">
+                @if (Page.AsCaregiver is { } caregiver)
+                {
+                    <details class="group">
+                        <summary>
+                            <span class="chev"><Icon Name="forward" Size="20" /></span>
+                            <h3 class="g-h">
+                                <span class="g-name">As a Caregiver</span>
+                                <span class="g-count">@caregiver.Teams.Count<span class="visually-hidden"> @(caregiver.Teams.Count == 1 ? "Team" : "Teams")</span></span>
+                            </h3>
+                            <span class="g-answer">@string.Join(", ", caregiver.Teams)</span>
+                        </summary>
+
+                        <div class="g-body">
+                            <p><span class="muted">Teams:</span> <strong>@string.Join(", ", caregiver.Teams)</strong></p>
+                            @if (caregiver.StandingAssignments.Count > 0)
+                            {
+                                <h4 class="sub-h">Standing assignments</h4>
+                                <ul class="links">
+                                    @foreach (var standing in caregiver.StandingAssignments)
+                                    {
+                                        <li><a class="member" href="/people/@standing.LinkPersonId">@standing.Description</a> <span class="small muted">@standing.TeamName</span></li>
+                                    }
+                                </ul>
+                            }
+                            <h4 class="sub-h">Current Assignments</h4>
+                            @if (caregiver.Assignments.Count == 0)
+                            {
+                                <p class="muted">None.</p>
+                            }
+                            else
+                            {
+                                <ul class="rows">
+                                    @foreach (var assignment in caregiver.Assignments)
+                                    {
+                                        <li class="row">
+                                            <span class="row-main">
+                                                @if (assignment.IsNeed)
+                                                {
+                                                    <span class="chip chip-highlight">Need</span>
+                                                }
+                                                else
+                                                {
+                                                    <StateChip State="assignment.State!.Value" />
+                                                }
+                                                <a href="/people/@assignment.LinkPersonId">@assignment.Who</a>
+                                                <span class="small muted">@(assignment.RuleName ?? assignment.NeedText ?? "")</span>
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </details>
+                }
+
+                <details class="group">
+                    <summary>
+                        <span class="chev"><Icon Name="forward" Size="20" /></span>
+                        <h3 class="g-h">
+                            <span class="g-name">Contact details</span>
+                        </h3>
+                        <span class="g-answer g-phone">@(Page.Phone ?? "No phone on file")</span>
+                    </summary>
+
+                    <div class="g-body">
+                        <dl class="facts">
+                            <div><dt>Phone</dt><dd>@(Page.Phone ?? "None on file")</dd></div>
+                            <div><dt>Email</dt><dd>@(Page.Email ?? "None on file")</dd></div>
+                            <div><dt>Address</dt><dd>@(Page.Address ?? "None on file")</dd></div>
+                            <div><dt>Household</dt><dd>The @Page.HouseholdName household</dd></div>
+                            <div>
+                                <dt>Membership status</dt>
+                                <dd>
+                                    @Page.MembershipStatus
+                                    @if (Page.Permissions.CanSetMembershipStatus && Page.Options.MembershipStatuses.Count > 0 && !changingStatus)
+                                    {
+                                        <button type="button" class="btn btn-quiet change" @onclick="() => changingStatus = true">Change<span class="visually-hidden"> Membership status</span></button>
+                                    }
+                                </dd>
+                            </div>
+                        </dl>
+                        @if (changingStatus)
+                        {
+                            <div class="form">
+                                <label for="status-change" class="label">Membership status</label>
+                                <select id="status-change" @onchange="ChooseStatus">
+                                    @foreach (var status in Page.Options.MembershipStatuses)
+                                    {
+                                        <option value="@status.Id" selected="@(status.Name == Page.MembershipStatus)">@status.Name</option>
+                                    }
+                                </select>
+                                <div class="form-buttons">
+                                    <button type="button" class="btn btn-quiet" @onclick="() => changingStatus = false">Cancel</button>
+                                </div>
+                            </div>
+                        }
+                        <p class="small muted">Contact details come from the Source system. Correct them there, not here.</p>
+                    </div>
+                </details>
+
+                <details class="group">
+                    <summary>
+                        <span class="chev"><Icon Name="forward" Size="20" /></span>
+                        <h3 class="g-h">
+                            <span class="g-name">Custom fields</span>
+                            <span class="g-count">@Page.CustomFields.Count</span>
+                        </h3>
+                    </summary>
+
+                    <div class="g-body">
+                        @if (Page.CustomFields.Count == 0)
+                        {
+                            <p class="muted">None.</p>
+                        }
+                        else
+                        {
+                            <dl class="facts">
+                                @foreach (var field in Page.CustomFields)
+                                {
+                                    <div><dt>@field.Name</dt><dd>@field.Value</dd></div>
+                                }
+                            </dl>
+                        }
+                    </div>
+                </details>
+            </div>
+        </section>
+    </div>
+</section>
+
+@code {
+    private static readonly (PreferenceKind? Kind, string Words)[] PreferenceChoices =
+    [
+        (null, "No preference"),
+        (PreferenceKind.FamiliarCaregiver, "Familiar Caregiver"),
+        (PreferenceKind.DifferentPeople, "Different people"),
+        (PreferenceKind.NamedCaregiver, "Named Caregiver"),
+    ];
+
+    private int? loadedPersonId;
+    private bool recordOpen;
+    private int? selectedConnectionId;
+    private string? message;
+
+    // Which groups start open is fixed when the Person loads and not recomputed after an edit, so ending the last
+    // Circumstance or closing the last Need does not snap the group shut under the reader's hand.
+    private bool circumstancesOpen;
+    private bool needsOpen;
+
+    private bool addingCircumstance;
+    private int newCircumstanceTypeId;
+    private bool raisingNeed;
+    private string needText = "";
+    private int needTeamId;
+    private int needReasonId;
+    private bool changingStatus;
+    private bool namedChosen;
+
+    private IReadOnlyList<TimelineRow> timelineRows = [];
+
+    /// <summary>Everything the page shows, already filtered for the person reading.</summary>
+    [Parameter, EditorRequired] public PersonDetail Page { get; set; } = default!;
+
+    /// <summary>The Person's marks and bands, or <see langword="null"/> while they load.</summary>
+    [Parameter] public PersonTimeline? Timeline { get; set; }
+
+    /// <summary>Raised after a change, so the page reads the Person again and the briefing, the groups and the Timeline agree.</summary>
+    [Parameter, EditorRequired] public EventCallback OnChanged { get; set; }
+
+    private int UpForReviewCount => Page.Circumstances.Count(c => c.UpForReview);
+
+    private bool CanRaise => !string.IsNullOrWhiteSpace(needText) && needTeamId != 0 && needReasonId != 0;
+
+    private PreferenceKind? CurrentChoice => namedChosen ? PreferenceKind.NamedCaregiver : Page.Preference?.Kind;
+
+    private TimelineMark? SelectedMark => Timeline?.Marks.FirstOrDefault(m => m.ConnectionId == selectedConnectionId);
+
+    // The chart gets a little room right of Today so the newest mark is not cut in half.
+    private DateOnly ChartEnd => Timeline is null ? Page.Today : Timeline.To.AddDays(Math.Max(4, (Timeline.To.DayNumber - Timeline.From.DayNumber) / 30));
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (loadedPersonId != Page.Id)
+        {
+            loadedPersonId = Page.Id;
+            circumstancesOpen = Page.Circumstances.Count > 0;
+            needsOpen = Page.OpenNeeds.Count > 0;
+            recordOpen = false;
+            selectedConnectionId = null;
+            addingCircumstance = raisingNeed = changingStatus = namedChosen = false;
+        }
+
+        if (Page.Preference?.Kind != PreferenceKind.NamedCaregiver || Page.Preference.NamedCaregiver is not null)
+        {
+            namedChosen = false;
+        }
+
+        timelineRows = Timeline is null ? [] : [new TimelineRow("person", Page.FullName, null, Timeline.Marks, Timeline.Bands)];
+    }
+
+    private void SelectMark(int connectionId) => selectedConnectionId = connectionId;
+
+    private void StartAddCircumstance()
+    {
+        addingCircumstance = true;
+        newCircumstanceTypeId = Page.Options.CircumstanceTypes.First().Id;
+    }
+
+    private async Task AddCircumstanceNow()
+    {
+        var typeId = newCircumstanceTypeId;
+        addingCircumstance = false;
+        await Run(() => AddCircumstance.AddAsync(Page.Id, typeId));
+    }
+
+    private void StartRaiseNeed()
+    {
+        raisingNeed = true;
+        needText = "";
+        needReasonId = 0;
+        needTeamId = Page.Options.NeedTeams.Count == 1 ? Page.Options.NeedTeams[0].Id : 0;
+    }
+
+    private async Task RaiseNeedNow()
+    {
+        if (!CanRaise)
+        {
+            return;
+        }
+
+        var (text, team, reason) = (needText, needTeamId, needReasonId);
+        raisingNeed = false;
+        await Run(() => RaiseNeed.RaiseAsync(Page.Id, text, team, reason));
+    }
+
+    private async Task ChoosePreference(PreferenceKind? kind)
+    {
+        // Choosing "Named Caregiver" only reveals the list; it is saved when a Caregiver is chosen.
+        if (kind == PreferenceKind.NamedCaregiver)
+        {
+            namedChosen = true;
+            return;
+        }
+
+        namedChosen = false;
+        await Run(() => SetPreference.SetAsync(Page.Id, kind, null));
+    }
+
+    private async Task ChooseNamedCaregiver(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var caregiverId) && caregiverId != 0)
+        {
+            await Run(() => SetPreference.SetAsync(Page.Id, PreferenceKind.NamedCaregiver, caregiverId));
+        }
+    }
+
+    private async Task ChooseStatus(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var statusId))
+        {
+            changingStatus = false;
+            await Run(() => SetMembershipStatus.SetAsync(Page.Id, statusId));
+        }
+    }
+
+    // Every change is the same: ask the Service, say in words when it was not done, and have the page read again. A refusal
+    // is never expected, because a control is only shown to someone allowed to use it, but if a Role changed under an open
+    // page the person is told and the page is read again, without the control.
+    private async Task Run(Func<Task<PersonEditOutcome>> change)
+    {
+        message = null;
+        try
+        {
+            var outcome = await change();
+            message = outcome switch
+            {
+                PersonEditOutcome.Done => null,
+                PersonEditOutcome.AlreadyHeld => "The Person already has that Circumstance.",
+                PersonEditOutcome.NotACaregiver => "That person is not a Caregiver.",
+                PersonEditOutcome.Incomplete => "Something is missing.",
+                _ => "That is no longer there.",
+            };
+        }
+        catch (NotPermittedException)
+        {
+            message = "You may not do that.";
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+}
