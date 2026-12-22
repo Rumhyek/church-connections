@@ -90,6 +90,28 @@ public class HomeToDecideTests : HomeTest
     }
 
     [Fact]
+    public async Task A_Standing_Teams_count_is_the_number_the_Team_chooser_shows_and_includes_a_Need_for_a_Household_nobody_holds()
+    {
+        var church = await NewChurchAsync();
+        var ada = await church.AddPersonAsync("Ada", "Wrenfield", status: "Inactive");
+        var standing = await church.AddTeamAsync("Test Standing", TeamType.Standing, ada);
+        await AddRuleAsync(church, "Household visit", standing, Unit.Household, coveredStatus: "Regular attender");
+        var lateHousehold = await church.AddHouseholdAsync("Late");
+        var late = await church.AddPersonAsync("Lia", "Late", lateHousehold, "Regular attender");
+        await church.AddConnectionAsync(ada, standing, Today.AddDays(-40), late);
+        var needy = await church.AddPersonAsync("Ned", "Needy", status: "Inactive");
+        var need = await AddNeedAsync(church, needy, standing, "Wants a visit");
+        var login = await LoginForAsync(church, ada);
+
+        var entry = Single((await HomeAsync(church, login)).ToDecide!, "Test Standing");
+        var chooser = await Call(church, login).GetRequiredService<Abstractions.CareList.IGetCareListTeamsService>().GetAsync();
+
+        Assert.Equal(2, entry.Count);
+        Assert.Contains(entry.Rows, r => r.NeedId == need);
+        Assert.Equal(entry.Count, chooser.YourTeams.Single(t => t.Name == "Test Standing").NoOneGoingCount);
+    }
+
+    [Fact]
     public async Task An_Assignment_made_long_ago_keeps_its_row_out_of_No_one_going_and_no_passing_of_time_ends_it()
     {
         var church = await NewChurchAsync();

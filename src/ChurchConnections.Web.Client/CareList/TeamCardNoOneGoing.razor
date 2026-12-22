@@ -1,11 +1,11 @@
-@* How many due rows have no one going yet. For a Standing Team the same count is rows with no Caregiver yet, as on Home. *@
+@* What waits for a decision: due rows with no one going, or for a Standing Team the Households with no Caregiver yet, as on Home. *@
 @if (Team.NoOneGoingCount == 0)
 {
     <span class="text-current"><Icon Name="check" Size="20" /> @(Team.Type == TeamType.Standing ? "Every Household has a Caregiver" : "Everyone due has someone going")</span>
 }
 else if (Team.Type == TeamType.Standing)
 {
-    <span><strong>@Team.NoOneGoingCount</strong> due with no Caregiver yet</span>
+    <span><strong>@Team.NoOneGoingCount</strong> @(Team.NoOneGoingCount == 1 ? "Household" : "Households") with no Caregiver yet</span>
 }
 else
 {

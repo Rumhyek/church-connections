@@ -66,7 +66,7 @@ public sealed record CareRow(
 /// <param name="OverdueCount">The number of Overdue rows.</param>
 /// <param name="DueSoonCount">The number of Due soon rows.</param>
 /// <param name="CurrentCount">The number of Current rows.</param>
-/// <param name="NoOneGoingCount">The number of Need, Overdue and Due soon rows with no one going. Current rows are not counted.</param>
+/// <param name="NoOneGoingCount">What the Team has waiting: see <see cref="TeamCare.Waiting"/>. For a Committee Team the Need, Overdue and Due soon rows with no one going; for a Standing Team its Households with no Caregiver yet.</param>
 public sealed record TeamCareList(
     int TeamId,
     IReadOnlyList<CareRow> Rows,

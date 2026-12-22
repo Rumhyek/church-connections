@@ -60,7 +60,7 @@ public static class TeamCare
             .ThenBy(r => r.NeedId ?? 0)
             .ToList();
 
-        var waiting = NoOneGoing(ordered).Count;
+        var waiting = (teamType == TeamType.Standing ? HouseholdsWithNoCaregiver(index, ordered) : NoOneGoing(ordered)).Count;
         return new TeamCareList(
             teamId,
             ordered,
@@ -81,28 +81,44 @@ public static class TeamCare
         rows.Where(r => r.Rank != CareRank.Current && r.GoingCaregiverId is null).ToList();
 
     /// <summary>
-    /// Gets, for a Standing Team, one row for each Household that has no Standing assignment, whether or not it is due:
-    /// Home's "No Caregiver yet". A Need is never one of them, and a Household that several rows or Rules cover is
-    /// listed once, at its first row in list order.
+    /// Gets what a Team has waiting for a decision: <see cref="HouseholdsWithNoCaregiver(CareSnapshot, IEnumerable{CareRow})"/>
+    /// for a Standing Team and <see cref="NoOneGoing"/> for a Committee Team. This is the one definition behind the Team
+    /// chooser's count and Home's, so the two always agree.
+    /// </summary>
+    /// <param name="snapshot">The church's data.</param>
+    /// <param name="list">The Team's list, from <see cref="Build(CareSnapshot, FineTuningValues, DateOnly, int)"/>.</param>
+    /// <returns>The rows waiting, in list order.</returns>
+    public static IReadOnlyList<CareRow> Waiting(CareSnapshot snapshot, TeamCareList list) =>
+        new CareIndex(snapshot).TeamsById.GetValueOrDefault(list.TeamId)?.Type == TeamType.Standing
+            ? HouseholdsWithNoCaregiver(snapshot, list.Rows)
+            : NoOneGoing(list.Rows);
+
+    /// <summary>
+    /// Gets, for a Standing Team, one row for each Household that has no Caregiver, whether or not it is due: Home's "No
+    /// Caregiver yet". A Household that several rows or Rules cover is listed once, at its first row that is not a Need;
+    /// a Household whose only waiting row is a Need is listed at that Need, so a Need is never lost. A Caregiver who has
+    /// left the Team holds nothing.
     /// </summary>
     /// <param name="snapshot">The church's data, which places a Person in their Household.</param>
     /// <param name="rows">The Team's rows, in list order.</param>
     /// <returns>One row per Household with no Caregiver yet, in list order.</returns>
-    public static IReadOnlyList<CareRow> HouseholdsWithNoCaregiver(CareSnapshot snapshot, IEnumerable<CareRow> rows)
+    public static IReadOnlyList<CareRow> HouseholdsWithNoCaregiver(CareSnapshot snapshot, IEnumerable<CareRow> rows) =>
+        HouseholdsWithNoCaregiver(new CareIndex(snapshot), rows);
+
+    private static IReadOnlyList<CareRow> HouseholdsWithNoCaregiver(CareIndex index, IEnumerable<CareRow> rows)
     {
-        var index = new CareIndex(snapshot);
-        var seen = new HashSet<int>();
-        var waiting = new List<CareRow>();
-        foreach (var row in rows.Where(r => r.Rank != CareRank.Need && r.GoingCaregiverId is null))
+        var ordered = rows.Where(r => r.GoingCaregiverId is null).ToList();
+        var chosen = new Dictionary<int, CareRow>();
+        foreach (var row in ordered.Where(r => r.Rank != CareRank.Need).Concat(ordered.Where(r => r.Rank == CareRank.Need)))
         {
             var household = row.Subject.Unit == Unit.Household ? row.Subject.Id : index.HouseholdOf(row.Subject.Id);
-            if (household is { } id && seen.Add(id))
+            if (household is { } id)
             {
-                waiting.Add(row);
+                chosen.TryAdd(id, row);
             }
         }
 
-        return waiting;
+        return chosen.Values.OrderBy(ordered.IndexOf).ToList();
     }
 
     private static (int? CaregiverId, GoingSource Source) GoingForNeed(CareIndex index, TeamType teamType, int teamId, NeedInput need)

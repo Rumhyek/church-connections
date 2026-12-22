@@ -18,8 +18,9 @@ namespace ChurchConnections.Abstractions.CareList;
 /// <param name="DueSoonCount">Rows that are Due soon.</param>
 /// <param name="CurrentCount">Rows that are Current.</param>
 /// <param name="NoOneGoingCount">
-/// Need, Overdue and Due soon rows with no one going: no Assignment in a Committee Team, no Standing assignment in a
-/// Standing Team. Current rows are never counted.
+/// What waits for a decision, the same number Home shows. In a Committee Team: Need, Overdue and Due soon rows with no
+/// Assignment (Current rows are never counted). In a Standing Team: Households with no Caregiver yet, due or not, each
+/// counted once, with a Need standing for its Household when nothing else does.
 /// </param>
 public sealed record CareListTeamCard(
     int TeamId,

@@ -135,9 +135,7 @@ public sealed class GetHomeService(
         var waiting = decideTeams.Select(t =>
         {
             var care = careByTeam[t.TeamId];
-            var rows = t.Type == TeamType.Standing
-                ? TeamCare.HouseholdsWithNoCaregiver(loaded.Snapshot, care.Rows)
-                : TeamCare.NoOneGoing(care.Rows);
+            var rows = TeamCare.Waiting(loaded.Snapshot, care);
             return new HomeTeamWaiting(t, rows.Count, rows.Take(WaitingGroupRows).Select(builder.Build).ToList());
         }).ToList();
 
