@@ -1,4 +1,67 @@
 @page "/care-list/households"
-@attribute [Authorize(Policy = Policies.SeeCareLists)]
+@attribute [Authorize]
+@using ChurchConnections.Abstractions.Households
+@using ChurchConnections.Web.Client.Households
+@inject IGetStandingAssignmentsService GetAssignments
 
-<PageNotBuilt Title="Households" />
+@* Plan, Care list, a Standing Team, Households: where the Team's Coordinator, or an Admin, gives each Household its
+   Caregiver. It takes the Team from ?team=<id>. It needs only a signed-in Login, not See Care lists, because the position
+   on the Team decides who may, never the Role; the Service refuses everyone else, and a refusal here is the host's
+   "not permitted" page. The Team is read once here, for the trail and the title, and by the screen again. A Committee
+   Team has no Households to give out, so this says so in a sentence and links back to it. *@
+
+@if (TeamId is null)
+{
+    <PageTitle>Households - Church Connections</PageTitle>
+    <div class="page">
+        <div class="page-title">
+            <h1>Households</h1>
+            <p>Choose a Standing Team to give out its Households.</p>
+        </div>
+        <p><a class="btn btn-quiet" href="/care-list">Choose a Team</a></p>
+    </div>
+}
+else if (notStanding)
+{
+    <PageTitle>Households - Church Connections</PageTitle>
+    <div class="page">
+        <div class="page-title">
+            <h1>Households</h1>
+            <p>That Team has no Households to give out. A Committee Team decides who goes at each meeting instead.</p>
+        </div>
+        <p><a class="btn btn-quiet" href="@HouseholdsWords.TeamAddress(TeamId.Value)">Back to the Team</a></p>
+    </div>
+}
+else if (teamName is not null)
+{
+    <PageTitle>Households - @teamName - Church Connections</PageTitle>
+    <PageTrail Steps="[new TrailStep(teamName, HouseholdsWords.TeamAddress(TeamId.Value))]" />
+    <HouseholdsScreen @rendermode="new InteractiveServerRenderMode(prerender: false)" TeamId="TeamId.Value" />
+}
+
+@code {
+    private string? teamName;
+    private bool notStanding;
+
+    /// <summary>The Standing Team whose Households are given out, from <c>?team=</c>.</summary>
+    [SupplyParameterFromQuery(Name = "team")] public int? TeamId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        teamName = null;
+        notStanding = false;
+        if (TeamId is not { } id)
+        {
+            return;
+        }
+
+        try
+        {
+            teamName = (await GetAssignments.GetAsync(id)).TeamName;
+        }
+        catch (NotAStandingTeamException)
+        {
+            notStanding = true;
+        }
+    }
+}

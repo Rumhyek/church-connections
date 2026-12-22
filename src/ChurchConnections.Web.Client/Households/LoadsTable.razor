@@ -1,0 +1,26 @@
+@* Each Caregiver's count now and after, with the change in words. Counts only: nothing here ranks or scores a Caregiver. *@
+@using ChurchConnections.Abstractions.Households
+<table class="preview">
+    <caption class="visually-hidden">Households each Caregiver holds, now and after</caption>
+    <thead>
+        <tr><th scope="col">Caregiver</th><th scope="col" class="num">Now</th><th scope="col" class="num">After</th><th scope="col">Change</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var load in Loads)
+        {
+            var change = load.After - load.Before;
+            <tr class="@(change != 0 ? "moved" : "")">
+                <th scope="row">@load.Name</th>
+                <td class="num">@load.Before</td>
+                <td class="num"><strong>@load.After</strong></td>
+                <td>@HouseholdsWords.ChangeText(change)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+<p class="small muted">Each Household keeps its visit history and its due date.</p>
+
+@code {
+    /// <summary>A row for each Caregiver in Team order, with "No Caregiver yet" when that count is involved.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ProposedLoad> Loads { get; set; } = [];
+}

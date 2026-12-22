@@ -1,0 +1,92 @@
+@* See every Household: collapsed, every Household with its Caregiver for reference, filterable by Caregiver, by "No
+   Caregiver yet" and by part of a name. A Move button on each row opens the move flow with that Household chosen. *@
+@using ChurchConnections.Abstractions.Households
+
+<section class="all" aria-labelledby="all-h">
+    <h2 id="all-h" class="all-h">
+        <button type="button" class="all-toggle" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="all-body" @onclick="() => isOpen = !isOpen">
+            <span class="chev"><Icon Name="forward" Size="20" /></span>
+            <span>See every Household</span>
+            <span class="small muted all-count">@Page.Households.Count</span>
+        </button>
+    </h2>
+    @if (isOpen)
+    {
+        var shown = Shown();
+        <div id="all-body" class="all-body">
+            <div class="all-filters">
+                <label class="field">
+                    <span class="small">Caregiver</span>
+                    <select @bind="caregiverFilter">
+                        <option value="all">Every Caregiver</option>
+                        @foreach (var caregiver in Page.Caregivers)
+                        {
+                            <option value="@caregiver.CaregiverId">@caregiver.Name (@caregiver.HouseholdCount)</option>
+                        }
+                        <option value="none">@HouseholdsWords.NoCaregiverYet (@Page.NoCaregiverCount)</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="small">Name</span>
+                    <input type="search" autocomplete="off" placeholder="Part of a name" @bind="nameFilter" @bind:event="oninput" />
+                </label>
+                <p class="small muted all-showing" aria-live="polite">Showing @shown.Count of @Page.Households.Count</p>
+            </div>
+            @if (shown.Count == 0)
+            {
+                <p class="muted">No Household matches.</p>
+            }
+            else
+            {
+                <ul class="hh-list">
+                    @foreach (var household in shown)
+                    {
+                        var id = household.HouseholdId;
+                        <li class="hh">
+                            <span class="hh-who">
+                                @if (household.FirstPersonId is { } personId)
+                                {
+                                    <a href="@HouseholdsWords.PersonAddress(personId)">@household.Name</a>
+                                }
+                                else
+                                {
+                                    @household.Name
+                                }
+                                <span class="small muted">@household.FirstPersonName</span>
+                            </span>
+                            <span class="hh-caregiver">@(household.CaregiverName ?? HouseholdsWords.NoCaregiverYet)</span>
+                            <button type="button" class="btn btn-quiet hh-move" @onclick="() => OnMove.InvokeAsync(id)">Move</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private bool isOpen;
+    private string caregiverFilter = "all";
+    private string nameFilter = "";
+
+    /// <summary>The Team's Households page.</summary>
+    [Parameter, EditorRequired] public StandingAssignments Page { get; set; } = default!;
+
+    /// <summary>Raised with a Household's identifier when its Move button is pressed.</summary>
+    [Parameter] public EventCallback<int> OnMove { get; set; }
+
+    private List<StandingHouseholdEntry> Shown()
+    {
+        IEnumerable<StandingHouseholdEntry> list = Page.Households;
+        if (caregiverFilter == "none")
+        {
+            list = list.Where(h => h.CaregiverId is null);
+        }
+        else if (int.TryParse(caregiverFilter, out var id))
+        {
+            list = list.Where(h => h.CaregiverId == id);
+        }
+
+        return list.Where(h => HouseholdsWords.Matches(h, nameFilter)).ToList();
+    }
+}

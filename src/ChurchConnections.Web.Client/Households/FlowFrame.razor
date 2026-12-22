@@ -1,0 +1,14 @@
+@* The frame of one guided flow: its title and a place for the step in view. The flows put their own markup inside, and this
+   component's style sheet styles it (::deep), so the four flows look alike and keep one style sheet between them. *@
+<section class="flow card" aria-labelledby="flow-h">
+    <h2 id="flow-h" class="flow-h">@Title</h2>
+    @ChildContent
+</section>
+
+@code {
+    /// <summary>The name of the task, such as "Move one Household".</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The step in view.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
