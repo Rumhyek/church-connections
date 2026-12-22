@@ -156,12 +156,17 @@ public sealed class GetHomeService(
         var types = await context.CircumstanceTypes.IncludingDeleted().AsNoTracking()
             .ToDictionaryAsync(t => t.Id, t => (t.Name, t.IsSensitive), cancellationToken);
 
-        return reviews.Select(r =>
-        {
-            var typeId = typeOf[r.CircumstanceId];
-            var (typeName, sensitive) = types[typeId];
-            return new HomeReview(r.PersonId, names.PersonName(r.PersonId), scope.For(r.PersonId).Circumstance(typeId, typeName, sensitive), r.ReviewDate, r.DaysUntilReview);
-        }).ToList();
+        // A Circumstance the user may not see at all (the field is hidden for that Person) is not listed, and so does not
+        // name the Person: the People page counts only the ones it may show, and Home agrees.
+        return reviews
+            .Select(r =>
+            {
+                var typeId = typeOf[r.CircumstanceId];
+                var (typeName, sensitive) = types[typeId];
+                return new HomeReview(r.PersonId, names.PersonName(r.PersonId), scope.For(r.PersonId).Circumstance(typeId, typeName, sensitive), r.ReviewDate, r.DaysUntilReview);
+            })
+            .Where(r => r.Circumstance is not null)
+            .ToList();
     }
 
     private static async Task<IReadOnlyList<HomeUncovered>> UncoveredAsync(

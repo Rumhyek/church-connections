@@ -67,6 +67,26 @@ public class HomePrivacyAndScopeTests : HomeTest
     }
 
     [Fact]
+    public async Task A_Circumstance_up_for_review_is_left_out_when_the_user_may_not_see_Circumstances()
+    {
+        var church = await NewChurchAsync();
+        var ada = await church.AddPersonAsync("Ada", "Wrenfield", status: "Inactive");
+        await church.AddTeamAsync("Test Committee", TeamType.Committee, ada);
+        var person = await church.AddPersonAsync("Dina", "Overdale", status: "Regular attender");
+        await AddReviewCircumstanceAsync(church, person, "In hospital", reviewInDays: 2);
+        var cy = await church.AddPersonAsync("Cy", "Elsewhere", status: "Inactive");
+        await church.AddTeamAsync("Test Other", TeamType.Committee, cy);
+        var coordinator = await LoginForAsync(church, cy);
+
+        var hidden = (await HomeAsync(church, coordinator)).ToDecide!;
+        await OpenFieldToViewerAsync(church, BuiltInField.Circumstance);
+        var shown = (await HomeAsync(church, coordinator)).ToDecide!;
+
+        Assert.Empty(hidden.Review);
+        Assert.Equal("In hospital", Assert.Single(shown.Review).Circumstance!.Label);
+    }
+
+    [Fact]
     public async Task Another_churchs_rows_never_appear()
     {
         var church = await NewChurchAsync();

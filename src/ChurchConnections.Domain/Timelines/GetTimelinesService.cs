@@ -102,7 +102,7 @@ public sealed class GetTimelinesService(
                 .Where(c => c.VisiteeIds.Contains(person.Id))
                 .Select(c => new TimelineMark(
                     c.Id, c.Date, c.Picture, c.Color, c.KindName, c.Outcome, c.CaregiverName,
-                    access.Mood(c.ArrivalFace, c.DepartureFace, c.MoodEnteredByCaregiver) is not null))
+                    scope.For(c.VisiteeIds).Mood(c.ArrivalFace, c.DepartureFace, c.MoodEnteredByCaregiver) is not null))
                 .ToList();
 
             var bands = new List<TimelineBand>();
