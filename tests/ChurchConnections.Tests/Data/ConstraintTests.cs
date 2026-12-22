@@ -202,6 +202,27 @@ public class ConstraintTests : DatabaseTest
         await context.SaveChangesAsync();
     }
 
+    [Fact]
+    public async Task A_Household_has_at_most_one_open_Standing_assignment_on_a_Team()
+    {
+        var (church, caregiver, visitee, team) = await SmallChurchAsync();
+        await using var context = church.Context();
+        var householdId = await context.Persons.Where(p => p.Id == visitee).Select(p => p.HouseholdId).SingleAsync();
+        var first = new StandingAssignment { TeamId = team, CaregiverId = caregiver, HouseholdId = householdId, BeganOn = Day };
+        context.StandingAssignments.Add(first);
+        await context.SaveChangesAsync();
+
+        context.StandingAssignments.Add(new StandingAssignment { TeamId = team, CaregiverId = caregiver, HouseholdId = householdId, BeganOn = Day });
+        await RefusedAsync(UniqueViolation, () => context.SaveChangesAsync());
+
+        // A replaced one does not count: the Household can be given again once the first is ended.
+        context.ChangeTracker.Clear();
+        context.StandingAssignments.Attach(first).Entity.IsDeleted = true;
+        await context.SaveChangesAsync();
+        context.StandingAssignments.Add(new StandingAssignment { TeamId = team, CaregiverId = caregiver, HouseholdId = householdId, BeganOn = Day });
+        await context.SaveChangesAsync();
+    }
+
     // Connections ------------------------------------------------------------------------------------------------
 
     [Fact]

@@ -1,0 +1,22 @@
+@* One large choice: a title and a line under it. A task on the page and a way of stepping down are both drawn with it. *@
+<button type="button" class="task @(IsFirst ? "task-first" : "")" @onclick="OnChosen">
+    <span class="task-title">@Title @if (!string.IsNullOrEmpty(Or)) { <span class="task-or">@Or</span> }</span>
+    <span class="task-line">@Line</span>
+</button>
+
+@code {
+    /// <summary>What the choice is called.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>A second name for the same choice, shown beside the title in the body size.</summary>
+    [Parameter] public string? Or { get; set; }
+
+    /// <summary>One line on what the choice does.</summary>
+    [Parameter, EditorRequired] public string Line { get; set; } = "";
+
+    /// <summary>Whether this is the most urgent choice, drawn highlighted.</summary>
+    [Parameter] public bool IsFirst { get; set; }
+
+    /// <summary>Raised when the choice is pressed.</summary>
+    [Parameter] public EventCallback OnChosen { get; set; }
+}

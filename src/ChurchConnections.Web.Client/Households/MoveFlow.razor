@@ -1,0 +1,134 @@
+@* Move one Household: find it by typing part of its name, see its Caregiver and last Connection, then choose the new
+   Caregiver, which saves at once. A Household keeps its visit history and its due date. The reference list opens this
+   flow with the Household already chosen. *@
+@using ChurchConnections.Abstractions.Households
+@inject IChangeStandingAssignmentsService Change
+
+<FlowFrame Title="Move one Household">
+    @if (step == 1)
+    {
+        var found = Found();
+        <StepHeading @key="1" Text="Which Household?" />
+        <label class="field find">
+            <span>Name</span>
+            <input type="search" autocomplete="off" placeholder="Type part of the surname" @bind="query" @bind:event="oninput" />
+        </label>
+        @if (found.Count > 0)
+        {
+            <ul class="results">
+                @foreach (var household in found.Take(ShownAtMost))
+                {
+                    var id = household.HouseholdId;
+                    <li>
+                        <button type="button" class="result" @onclick="() => Choose(id)">
+                            <span class="result-who">@household.Name <span class="small muted">@household.FirstPersonName@(household.Address is null ? "" : $" · {household.Address}")</span></span>
+                            <span class="result-caregiver">@(household.CaregiverName ?? HouseholdsWords.NoCaregiverYet)</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+            @if (found.Count > ShownAtMost)
+            {
+                <p class="small muted">Showing @ShownAtMost of @found.Count. Type more of the name to narrow it.</p>
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(query))
+        {
+            <p class="muted">No Household matches “@query”.</p>
+        }
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-quiet" @onclick="() => OnFinished.InvokeAsync(null)"><Icon Name="back" /> Back to tasks</button>
+        </nav>
+    }
+    else if (chosen is not { } household)
+    {
+        <p class="muted">That Household is no longer on the list.</p>
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-quiet" @onclick="() => step = 1"><Icon Name="back" /> Back</button>
+        </nav>
+    }
+    else
+    {
+        <div class="hh-card">
+            <StepHeading @key="@household.HouseholdId" Class="hh-name" Text="@household.Name" />
+            <p class="muted">@household.FirstPersonName@(household.Address is null ? "" : $" · {household.Address}")</p>
+            <p>
+                Now with <strong>@(household.CaregiverName ?? HouseholdsWords.NoCaregiverYet)</strong>.
+                @(household.LastConnectionDate is { } last ? $"Last Connection {last.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}; it keeps its history and its due date." : "It keeps its history and its due date.")
+            </p>
+        </div>
+        <p class="ask">Who should visit them instead?</p>
+        <div class="picks">
+            @foreach (var caregiver in Page.Caregivers.Where(c => c.CaregiverId != household.CaregiverId))
+            {
+                var id = caregiver.CaregiverId;
+                <button type="button" class="btn btn-quiet pick" disabled="@busy" @onclick="() => MoveAsync(household, id)">
+                    <span>@caregiver.Name</span> <span class="pick-count">@caregiver.HouseholdCount</span>
+                </button>
+            }
+        </div>
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-quiet" @onclick="() => step = 1"><Icon Name="back" /> Back</button>
+        </nav>
+    }
+</FlowFrame>
+
+@code {
+    private const int ShownAtMost = 8;
+
+    private int step = 1;
+    private string query = "";
+    private int? chosenId;
+    private bool busy;
+
+    /// <summary>The Team's Households page.</summary>
+    [Parameter, EditorRequired] public StandingAssignments Page { get; set; } = default!;
+
+    /// <summary>A Household already chosen, as when Move is pressed on a row of the reference list, or <see langword="null"/> to search.</summary>
+    [Parameter] public int? StartHouseholdId { get; set; }
+
+    /// <summary>Raised when the flow ends: with a note when something changed, or without one when nothing did.</summary>
+    [Parameter] public EventCallback<HouseholdsNote?> OnFinished { get; set; }
+
+    private StandingHouseholdEntry? chosen => Page.Households.FirstOrDefault(h => h.HouseholdId == chosenId);
+
+    protected override void OnInitialized()
+    {
+        if (StartHouseholdId is { } start)
+        {
+            chosenId = start;
+            step = 2;
+        }
+    }
+
+    private List<StandingHouseholdEntry> Found() => string.IsNullOrWhiteSpace(query) ? [] : Page.Households.Where(h => HouseholdsWords.Matches(h, query)).ToList();
+
+    private void Choose(int householdId)
+    {
+        chosenId = householdId;
+        step = 2;
+    }
+
+    private async Task MoveAsync(StandingHouseholdEntry household, int caregiverId)
+    {
+        busy = true;
+        try
+        {
+            var result = await Change.ChangeAsync(Page.TeamId, [new StandingChange(household.HouseholdId, household.CaregiverId, caregiverId)]);
+            if (result.Outcome != StandingChangeOutcome.Applied)
+            {
+                await OnFinished.InvokeAsync(new HouseholdsNote(
+                    $"Someone else changed {household.Name} while you were working, so nothing was changed. The page shows it as it is now.", [], IsProblem: true));
+                return;
+            }
+
+            var to = Page.Caregivers.First(c => c.CaregiverId == caregiverId).Name;
+            var text = household.CaregiverName is { } from ? $"{household.Name} moved from {from} to {to}." : $"{household.Name} given to {to}.";
+            await OnFinished.InvokeAsync(new HouseholdsNote(text, result.Previous));
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

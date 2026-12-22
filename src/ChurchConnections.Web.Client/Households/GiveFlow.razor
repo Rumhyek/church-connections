@@ -1,0 +1,216 @@
+@* Give new Households a Caregiver: one waiting Household at a time with the Suggestion as one large button, the others as
+   smaller buttons with their counts. Choosing saves at once and moves on; Back steps to the one just given, Skip leaves it,
+   and "Accept all" shows what it would do before doing it. The closing note's Undo reverses the whole run. *@
+@using ChurchConnections.Abstractions.Households
+@inject IGetStandingAssignmentsService GetAssignments
+@inject IProposeStandingAssignmentsService Propose
+@inject IChangeStandingAssignmentsService Change
+
+<FlowFrame Title="Give new Households a Caregiver">
+    @if (step == Step.AcceptAll && everyPlan is { } plan)
+    {
+        <StepHeading @key="@("all")" Text="@($"Accept all {plan.Moves.Count} suggestions?")" />
+        <p>Each waiting Household goes to whoever holds the fewest at that moment, so the loads stay even.</p>
+        <ul class="plan">
+            @foreach (var move in plan.Moves)
+            {
+                <li><span>@move.Name <span class="small muted">@move.FirstPersonName</span></span> <span class="plan-to"><Icon Name="forward" Size="20" /> @move.ToCaregiverName</span></li>
+            }
+        </ul>
+        <div class="check"><LoadsTable Loads="plan.Loads" /></div>
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-quiet" @onclick="BackFromAcceptAll"><Icon Name="back" /> Back</button>
+            <button type="button" class="btn btn-primary push" disabled="@(plan.Moves.Count == 0 || busy)" @onclick="GiveAllAsync"><Icon Name="check" /> Give all @plan.Moves.Count</button>
+        </nav>
+    }
+    else if (Current is not { } household)
+    {
+        <p>Every Household has a Caregiver.</p>
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-primary" @onclick="FinishAsync">Done</button>
+        </nav>
+    }
+    else
+    {
+        var holder = given.GetValueOrDefault(household.HouseholdId);
+        var waiting = run.Count(h => !given.ContainsKey(h.HouseholdId));
+        <p class="small muted">Household @(index + 1) of @run.Count</p>
+        <div class="hh-card">
+            <StepHeading @key="@household.HouseholdId" Class="hh-name" Text="@household.Name" />
+            <p class="muted">@household.FirstPersonName@(household.Address is null ? "" : $" · {household.Address}")</p>
+            @if (holder is { } now)
+            {
+                <p><Icon Name="check" Size="20" /> Given to <strong>@NameOf(now)</strong> just now. Choose again to change it.</p>
+            }
+        </div>
+
+        <p class="ask">Who should visit them?</p>
+        @if (suggestion is { } suggested)
+        {
+            <button type="button" class="btn btn-secondary big" disabled="@busy" aria-pressed="@(holder == suggested.CaregiverId ? "true" : "false")" @onclick="() => GiveAsync(household, suggested.CaregiverId)">
+                <span>@suggested.CaregiverName</span>
+                <span class="big-why">Suggested: fewest Households · holds @suggested.HouseholdCount</span>
+            </button>
+            <p class="small muted or">Or another Caregiver:</p>
+        }
+
+        <div class="picks">
+            @foreach (var caregiver in page.Caregivers.Where(c => c.CaregiverId != suggestion?.CaregiverId))
+            {
+                var id = caregiver.CaregiverId;
+                <button type="button" class="btn btn-quiet pick" disabled="@busy" aria-pressed="@(holder == id ? "true" : "false")" @onclick="() => GiveAsync(household, id)">
+                    <span>@caregiver.Name</span> <span class="pick-count">@caregiver.HouseholdCount</span>
+                </button>
+            }
+        </div>
+
+        <nav class="flow-nav" aria-label="Steps">
+            <button type="button" class="btn btn-quiet" disabled="@busy" @onclick="BackAsync"><Icon Name="back" /> @(index == 0 ? "Back to tasks" : "Back")</button>
+            <button type="button" class="btn btn-quiet" disabled="@busy" @onclick="NextAsync">@(index + 1 < run.Count ? "Skip this one" : "Skip and finish")</button>
+            @if (waiting > 0)
+            {
+                <button type="button" class="btn btn-quiet push" disabled="@busy" @onclick="OpenAcceptAllAsync">Accept all @waiting suggestions…</button>
+            }
+        </nav>
+    }
+</FlowFrame>
+
+@code {
+    private enum Step { One, AcceptAll }
+
+    private StandingAssignments page = default!;
+    private List<StandingHouseholdEntry> run = [];
+    private readonly Dictionary<int, int> given = [];
+    private StandingSuggestion? suggestion;
+    private StandingProposal? everyPlan;
+    private Step step;
+    private int index;
+    private bool busy;
+
+    /// <summary>The Team's Households page as it was when the flow began.</summary>
+    [Parameter, EditorRequired] public StandingAssignments Page { get; set; } = default!;
+
+    /// <summary>Raised when the flow ends: with a note when something changed, or without one when nothing did.</summary>
+    [Parameter] public EventCallback<HouseholdsNote?> OnFinished { get; set; }
+
+    private StandingHouseholdEntry? Current => index < run.Count ? run[index] : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        page = Page;
+        run = page.Households.Where(h => h.CaregiverId is null).ToList();
+        if (run.Count > 0)
+        {
+            suggestion = await Propose.SuggestAsync(page.TeamId, run[0].HouseholdId);
+        }
+    }
+
+    private string NameOf(int caregiverId) => page.Caregivers.FirstOrDefault(c => c.CaregiverId == caregiverId)?.Name ?? "Someone";
+
+    private async Task GiveAsync(StandingHouseholdEntry household, int caregiverId)
+    {
+        busy = true;
+        try
+        {
+            var result = await Change.ChangeAsync(page.TeamId, [new StandingChange(household.HouseholdId, given.TryGetValue(household.HouseholdId, out var now) ? now : null, caregiverId)]);
+            if (result.Outcome != StandingChangeOutcome.Applied)
+            {
+                await OnFinished.InvokeAsync(ProblemNote());
+                return;
+            }
+
+            given[household.HouseholdId] = caregiverId;
+            page = await GetAssignments.GetAsync(page.TeamId);
+            await NextAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task NextAsync()
+    {
+        if (index + 1 < run.Count)
+        {
+            index++;
+            suggestion = await Propose.SuggestAsync(page.TeamId, run[index].HouseholdId);
+        }
+        else
+        {
+            await FinishAsync();
+        }
+    }
+
+    private async Task BackAsync()
+    {
+        if (index > 0)
+        {
+            index--;
+            suggestion = await Propose.SuggestAsync(page.TeamId, run[index].HouseholdId);
+        }
+        else
+        {
+            await FinishAsync();
+        }
+    }
+
+    private async Task OpenAcceptAllAsync()
+    {
+        everyPlan = await Propose.ProposeGivingOutAsync(page.TeamId);
+        step = Step.AcceptAll;
+    }
+
+    private void BackFromAcceptAll() => step = Step.One;
+
+    private async Task GiveAllAsync()
+    {
+        if (everyPlan is not { } plan)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await Change.ChangeAsync(page.TeamId, plan.Moves.Select(m => new StandingChange(m.HouseholdId, null, m.ToCaregiverId)).ToList());
+            if (result.Outcome != StandingChangeOutcome.Applied)
+            {
+                await OnFinished.InvokeAsync(ProblemNote());
+                return;
+            }
+
+            foreach (var move in plan.Moves)
+            {
+                given[move.HouseholdId] = move.ToCaregiverId;
+            }
+
+            page = await GetAssignments.GetAsync(page.TeamId);
+            await FinishAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // Ends the run. The note's Undo puts every Household given in this run back to having no Caregiver.
+    private async Task FinishAsync()
+    {
+        if (given.Count == 0)
+        {
+            await OnFinished.InvokeAsync(null);
+            return;
+        }
+
+        var left = page.NoCaregiverCount;
+        var text = $"{HouseholdsWords.Households(given.Count)} given a Caregiver." + (left > 0 ? $" {left} still {(left == 1 ? "has" : "have")} none." : "");
+        await OnFinished.InvokeAsync(new HouseholdsNote(text, given.Select(g => new StandingChange(g.Key, g.Value, null)).ToList()));
+    }
+
+    // Someone else changed a Household, or it is no longer on the Team: what was given before that stays, and can be undone.
+    private HouseholdsNote ProblemNote() => new(
+        "Someone else changed a Household while you were working, so that change was not made. Nothing else was touched." + (given.Count > 0 ? $" {HouseholdsWords.Households(given.Count)} you gave out before that can still be undone." : ""),
+        given.Select(g => new StandingChange(g.Key, g.Value, null)).ToList(),
+        IsProblem: true);
+}

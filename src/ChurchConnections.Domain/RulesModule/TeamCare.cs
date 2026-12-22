@@ -140,6 +140,10 @@ public static class TeamCare
         return assignment is null ? (null, GoingSource.NoOne) : (assignment.CaregiverId, GoingSource.Assignment);
     }
 
+    /// <summary>A Household's Caregiver in a Standing Team: the Standing assignment of the Household itself, not a single Person's exception.</summary>
+    internal static int? HolderOfHousehold(CareIndex index, int teamId, int householdId) =>
+        Standing(index, teamId, a => a.HouseholdId == householdId && a.PersonId is null).CaregiverId;
+
     /// <summary>A Person's Caregiver in a Standing Team: their own Standing assignment, otherwise their Household's.</summary>
     internal static (int? CaregiverId, GoingSource Source) StandingFor(CareIndex index, int teamId, int personId)
     {

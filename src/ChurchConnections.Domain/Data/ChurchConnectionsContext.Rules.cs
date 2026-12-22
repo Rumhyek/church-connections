@@ -57,6 +57,8 @@ public partial class ChurchConnectionsContext
             standing.HasOne<TeamCaregiver>().WithMany().HasForeignKey(s => new { s.TeamId, s.CaregiverId })
                 .HasPrincipalKey(c => new { c.TeamId, c.PersonId }).IsRequired();
             standing.HasIndex(s => new { s.TeamId, s.CaregiverId });
+            // A Household has one Caregiver for the Team, whatever the number of Rules: at most one open row per Household per Team.
+            standing.HasIndex(s => new { s.TeamId, s.HouseholdId }).IsUnique().HasFilter("\"HouseholdId\" IS NOT NULL AND NOT \"IsDeleted\"");
             standing.ToTable(t => t.HasCheckConstraint(
                 "CK_StandingAssignments_HouseholdOrPerson",
                 "(\"HouseholdId\" IS NULL) <> (\"PersonId\" IS NULL)"));

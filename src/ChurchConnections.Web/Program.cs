@@ -4,6 +4,7 @@ using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.CareSheet;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Home;
+using ChurchConnections.Domain.Households;
 using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.MyVisits;
@@ -72,6 +73,9 @@ builder.Services.AddChurchConnectionsPeople();
 
 // The Timelines page's Services and the Connection detail view's.
 builder.Services.AddChurchConnectionsTimelines();
+
+// The Households page: giving each Household of a Standing Team its Caregiver.
+builder.Services.AddChurchConnectionsHouseholds();
 
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
 // until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.

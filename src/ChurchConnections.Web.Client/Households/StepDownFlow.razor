@@ -1,0 +1,142 @@
+@* A Caregiver is stepping down: who, then all to one Caregiver or spread among the others, then check and confirm. Nothing
+   changes until Confirm. Removing the Caregiver from the Team is done in Settings. *@
+@using ChurchConnections.Abstractions.Households
+@inject IProposeStandingAssignmentsService Propose
+@inject IChangeStandingAssignmentsService Change
+
+<FlowFrame Title="A Caregiver is stepping down">
+    @switch (step)
+    {
+        case 1:
+            <StepHeading @key="1" Text="Who is stepping down?" />
+            <div class="picks">
+                @foreach (var caregiver in Page.Caregivers)
+                {
+                    var id = caregiver.CaregiverId;
+                    <button type="button" class="btn btn-quiet pick" disabled="@(caregiver.HouseholdCount == 0)" @onclick="() => ChooseDeparting(id)">
+                        <span>@caregiver.Name</span> <span class="pick-count">@caregiver.HouseholdCount</span>
+                    </button>
+                }
+            </div>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => OnFinished.InvokeAsync(null)"><Icon Name="back" /> Back to tasks</button>
+            </nav>
+            break;
+
+        case 2:
+            <StepHeading @key="2" Text="@($"Where should {departing!.Name}'s {HouseholdsWords.Households(departing.HouseholdCount)} go?")" />
+            <div class="ways">
+                <TaskChoice Title="All to one Caregiver" Line="One person takes them all." OnChosen="() => step = 3" />
+                <TaskChoice Title="Spread among the others" Line="Each goes to whoever holds the fewest, so the loads stay even." OnChosen="SpreadAsync" />
+            </div>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => step = 1"><Icon Name="back" /> Back</button>
+            </nav>
+            break;
+
+        case 3:
+            <StepHeading @key="3" Text="Who takes them all?" />
+            <div class="picks">
+                @foreach (var caregiver in Page.Caregivers.Where(c => c.CaregiverId != departing!.CaregiverId))
+                {
+                    var id = caregiver.CaregiverId;
+                    <button type="button" class="btn btn-quiet pick" @onclick="() => TakeAllAsync(id)">
+                        <span>@caregiver.Name</span> <span class="pick-count">@caregiver.HouseholdCount</span>
+                    </button>
+                }
+            </div>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => step = 2"><Icon Name="back" /> Back</button>
+            </nav>
+            break;
+
+        default:
+            var plan = proposal!;
+            <StepHeading @key="4" Text="Check and confirm" />
+            <p>@(toId is null
+                ? $"{departing!.Name}'s {HouseholdsWords.Households(plan.Moves.Count)} are spread among the other Caregivers."
+                : $"All {HouseholdsWords.Households(plan.Moves.Count)} go to {Page.Caregivers.First(c => c.CaregiverId == toId).Name}.")</p>
+            <div class="check"><LoadsTable Loads="plan.Loads" /></div>
+            @if (toId is null)
+            {
+                <details class="which">
+                    <summary>See which Household goes to whom</summary>
+                    @foreach (var group in plan.Moves.GroupBy(m => m.ToCaregiverId).OrderBy(g => OrderOf(g.Key)))
+                    {
+                        <h4 class="which-h">To @group.First().ToCaregiverName <span class="small muted">@group.Count()</span></h4>
+                        <p class="which-list">@string.Join(", ", group.Select(m => m.Name))</p>
+                    }
+                </details>
+            }
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => step = toId is null ? 2 : 3"><Icon Name="back" /> Back</button>
+                <button type="button" class="btn btn-primary push" disabled="@(plan.Moves.Count == 0 || busy)" @onclick="ConfirmAsync"><Icon Name="check" /> Confirm</button>
+            </nav>
+            break;
+    }
+</FlowFrame>
+
+@code {
+    private int step = 1;
+    private StandingCaregiver? departing;
+    private int? toId;
+    private StandingProposal? proposal;
+    private bool busy;
+
+    /// <summary>The Team's Households page.</summary>
+    [Parameter, EditorRequired] public StandingAssignments Page { get; set; } = default!;
+
+    /// <summary>Raised when the flow ends: with a note when something changed, or without one when nothing did.</summary>
+    [Parameter] public EventCallback<HouseholdsNote?> OnFinished { get; set; }
+
+    private int OrderOf(int caregiverId) => Page.Caregivers.ToList().FindIndex(c => c.CaregiverId == caregiverId);
+
+    private void ChooseDeparting(int caregiverId)
+    {
+        departing = Page.Caregivers.First(c => c.CaregiverId == caregiverId);
+        step = 2;
+    }
+
+    private async Task SpreadAsync()
+    {
+        toId = null;
+        proposal = await Propose.ProposeSteppingDownAsync(Page.TeamId, departing!.CaregiverId, null);
+        step = 4;
+    }
+
+    private async Task TakeAllAsync(int caregiverId)
+    {
+        toId = caregiverId;
+        proposal = await Propose.ProposeSteppingDownAsync(Page.TeamId, departing!.CaregiverId, caregiverId);
+        step = 4;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (proposal is not { } plan)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await Change.ChangeAsync(Page.TeamId, plan.Moves.Select(m => new StandingChange(m.HouseholdId, m.FromCaregiverId, m.ToCaregiverId)).ToList());
+            if (result.Outcome != StandingChangeOutcome.Applied)
+            {
+                await OnFinished.InvokeAsync(new HouseholdsNote(
+                    "Someone else changed a Household while you were working, so nothing was changed. The page shows the Households as they are now.", [], IsProblem: true));
+                return;
+            }
+
+            var text = toId is { } to
+                ? $"{departing!.Name}'s {HouseholdsWords.Households(plan.Moves.Count)} now go to {Page.Caregivers.First(c => c.CaregiverId == to).Name}."
+                : $"{departing!.Name}'s {HouseholdsWords.Households(plan.Moves.Count)} are spread among the other Caregivers.";
+            await OnFinished.InvokeAsync(new HouseholdsNote(text, result.Previous));
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}
