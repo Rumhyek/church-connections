@@ -1,0 +1,188 @@
+@* The controls above the Timelines table: Who (a chip for each Team, My Households and Everyone, each with its count, and
+   a grouped list beside them for any other set), Order, Span and the "Quiet 3 months or more" chip, then the line that
+   always states the result. Every chip reports its pressed state with aria-pressed and a check as well as color.
+   The page owns the choices; this only draws them and reports a change. *@
+@using System.Globalization
+
+<section class="controls" aria-labelledby="who-and-when-h">
+    <h2 id="who-and-when-h" class="visually-hidden">Who and when</h2>
+
+    <div class="ctl-row">
+        <p class="label" id="set-l">Who</p>
+        <ul class="chips" aria-labelledby="set-l">
+            @foreach (var chip in WhoChips())
+            {
+                var set = chip.Set;
+                var on = Current == set;
+                <li>
+                    <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => OnSetChosen.InvokeAsync(set)">
+                        @if (on)
+                        {
+                            <Icon Name="check" Size="18" />
+                        }
+                        <span>@chip.Label</span>
+                        <span class="n">@chip.PersonCount</span>
+                    </button>
+                </li>
+            }
+        </ul>
+        @if (HasOtherSets)
+        {
+            <label class="other">
+                <span class="label">Or another set</span>
+                <select value="@OtherValue" @onchange="ChooseOther">
+                    <option value="">Choose</option>
+                    @if (Sets.Caregivers.Count > 0)
+                    {
+                        <optgroup label="A Caregiver's Standing assignments">
+                            @foreach (var choice in Sets.Caregivers)
+                            {
+                                <option value="@Encode(choice.Set)">@choice.Label (@choice.PersonCount)</option>
+                            }
+                        </optgroup>
+                    }
+                    @if (Sets.Households.Count > 0)
+                    {
+                        <optgroup label="A Household">
+                            @foreach (var choice in Sets.Households)
+                            {
+                                <option value="@Encode(choice.Set)">@choice.Label (@choice.PersonCount)</option>
+                            }
+                        </optgroup>
+                    }
+                    @if (Sets.CircumstanceTypes.Count > 0)
+                    {
+                        <optgroup label="A Circumstance">
+                            @foreach (var choice in Sets.CircumstanceTypes)
+                            {
+                                <option value="@Encode(choice.Set)">@choice.Label (@choice.PersonCount)</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </label>
+        }
+    </div>
+
+    <div class="ctl-row ctl-row-spread">
+        <div class="grp">
+            <p class="label" id="order-l">Order</p>
+            <ul class="chips" aria-labelledby="order-l">
+                @foreach (var (choice, words) in Orders)
+                {
+                    var chosen = choice;
+                    var on = Order == choice;
+                    <li>
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => OnOrderChosen.InvokeAsync(chosen)">
+                            @if (on)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@words</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </div>
+        <div class="grp">
+            <p class="label" id="span-l">Span</p>
+            <ul class="chips" aria-labelledby="span-l">
+                @foreach (var months in Spans)
+                {
+                    var chosen = months;
+                    var on = Span == months;
+                    <li>
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => OnSpanChosen.InvokeAsync(chosen)">
+                            @if (on)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@months months</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </div>
+        <button type="button" class="chip-btn" aria-pressed="@Pressed(QuietOnly)" @onclick="() => OnQuietToggled.InvokeAsync()">
+            @if (QuietOnly)
+            {
+                <Icon Name="check" Size="18" />
+            }
+            <span>Quiet @TimelinePlanner.QuietMonths months or more</span>
+            <span class="n">@QuietCount</span>
+        </button>
+    </div>
+
+    <p class="result" role="status"><strong>@ResultText</strong></p>
+</section>
+
+@code {
+    private static readonly int[] Spans = [6, 12, 18, 24];
+
+    private static readonly (TimelineOrder Order, string Words)[] Orders =
+    [
+        (TimelineOrder.QuietestFirst, "Quietest first"),
+        (TimelineOrder.AToZ, "A to Z"),
+        (TimelineOrder.MostRecentFirst, "Most recent first"),
+    ];
+
+    /// <summary>The sets on offer, from the Service.</summary>
+    [Parameter, EditorRequired] public TimelineSetList Sets { get; set; } = default!;
+
+    /// <summary>The set being shown.</summary>
+    [Parameter, EditorRequired] public TimelineSet Current { get; set; } = default!;
+
+    /// <summary>The order of the rows.</summary>
+    [Parameter] public TimelineOrder Order { get; set; }
+
+    /// <summary>The span in months.</summary>
+    [Parameter] public int Span { get; set; }
+
+    /// <summary>Whether the quiet chip is on.</summary>
+    [Parameter] public bool QuietOnly { get; set; }
+
+    /// <summary>How many rows the quiet chip would keep.</summary>
+    [Parameter] public int QuietCount { get; set; }
+
+    /// <summary>The sentence that states the result.</summary>
+    [Parameter] public string ResultText { get; set; } = "";
+
+    /// <summary>Raised with the set a chip or the list chose.</summary>
+    [Parameter] public EventCallback<TimelineSet> OnSetChosen { get; set; }
+
+    /// <summary>Raised with the order chosen.</summary>
+    [Parameter] public EventCallback<TimelineOrder> OnOrderChosen { get; set; }
+
+    /// <summary>Raised with the span chosen.</summary>
+    [Parameter] public EventCallback<int> OnSpanChosen { get; set; }
+
+    /// <summary>Raised when the quiet chip is pressed.</summary>
+    [Parameter] public EventCallback OnQuietToggled { get; set; }
+
+    private bool HasOtherSets => Sets.Caregivers.Count + Sets.Households.Count + Sets.CircumstanceTypes.Count > 0;
+
+    // The chip for a set, or none when the set is chosen from the list: the list then shows it and no chip is pressed.
+    private IEnumerable<TimelineSetChoice> WhoChips() =>
+        Sets.Teams.Concat(Sets.MyHouseholds is { } mine ? [mine] : []).Append(Sets.Everyone);
+
+    private string OtherValue => WhoChips().Any(c => c.Set == Current) ? "" : Encode(Current);
+
+    private Task ChooseOther(ChangeEventArgs e) =>
+        Decode(e.Value?.ToString()) is { } set ? OnSetChosen.InvokeAsync(set) : Task.CompletedTask;
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    private static string Encode(TimelineSet set) =>
+        ((int)set.Kind).ToString(CultureInfo.InvariantCulture) + ":" + (set.Id?.ToString(CultureInfo.InvariantCulture) ?? "");
+
+    private static TimelineSet? Decode(string? value)
+    {
+        var parts = (value ?? "").Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[0], CultureInfo.InvariantCulture, out var kind) || !Enum.IsDefined((TimelineSetKind)kind))
+        {
+            return null;
+        }
+
+        return new TimelineSet((TimelineSetKind)kind, int.TryParse(parts[1], CultureInfo.InvariantCulture, out var id) ? id : null);
+    }
+}

@@ -1,0 +1,236 @@
+@inject IPreviewFineTuningChangeService PreviewService
+@inject ISaveFineTuningService SaveService
+@implements IDisposable
+
+@* The form that replaces one Fine tuning entry while the Admin edits it. It works on a copy: Cancel throws it away, and
+   nothing is kept until Save. The sentence, the problems and the effect line come from Domain on every change, after a short
+   pause so it is not asked on every keystroke. A number outside its range is shown as a message, never adjusted. *@
+
+<form class="form" @onsubmit="SaveAsync" novalidate aria-label="@($"Change: {Entry.Title}")">
+    <div class="fields">
+        @for (var i = 0; i < Entry.Numbers.Count; i++)
+        {
+            var index = i;
+            var number = Entry.Numbers[index];
+            var fieldId = $"fine-{Entry.Key}-{index}";
+            <div class="field">
+                <label class="field-label" for="@fieldId">@number.Label</label>
+                <div class="stepper">
+                    <button type="button" class="btn btn-secondary step" disabled="@(!CanStep(index, -1))" @onclick="() => StepAsync(index, -1)" aria-label="@($"Less: {number.Label}")">&#8722;</button>
+                    <input id="@fieldId" @ref="inputs[index]" type="text" inputmode="numeric" autocomplete="off"
+                           value="@texts[index]" @oninput="e => TypedAsync(index, e)"
+                           aria-describedby="@($"{fieldId}-range")" aria-invalid="@(notNumbers[index] ? "true" : null)" />
+                    <button type="button" class="btn btn-secondary step" disabled="@(!CanStep(index, 1))" @onclick="() => StepAsync(index, 1)" aria-label="@($"More: {number.Label}")">+</button>
+                    <span class="unit">@number.Unit</span>
+                </div>
+                <p id="@($"{fieldId}-range")" class="small muted">From @number.RangeText.</p>
+                @if (notNumbers[index])
+                {
+                    <p class="error" role="alert"><Icon Name="warning" Size="20" /> <span>@FineTuningWords.NotAWholeNumber(number)</span></p>
+                }
+            </div>
+        }
+    </div>
+
+    @foreach (var problem in problems)
+    {
+        <p class="error" role="alert"><Icon Name="warning" Size="20" /> <span>@problem</span></p>
+    }
+
+    <div aria-live="polite" class="preview">
+        @if (sentence is not null)
+        {
+            <p class="sentence">@sentence</p>
+        }
+        @if (effect is not null)
+        {
+            <p class="effect">@effect</p>
+        }
+        @if (caution is not null)
+        {
+            <p class="caution"><Icon Name="warning" Size="20" /> <span>@caution</span></p>
+        }
+    </div>
+
+    <div class="actions">
+        <button type="submit" class="btn btn-primary" disabled="@(!CanSave)">Save</button>
+        <button type="button" class="btn btn-quiet" @onclick="CancelAsync">Cancel</button>
+        <button type="button" class="btn btn-quiet" disabled="@IsAtDefault" @onclick="BackToDefaultAsync">Back to the default</button>
+    </div>
+</form>
+
+@code {
+    private readonly ElementReference[] inputs = new ElementReference[3];
+    private string[] texts = [];
+    private bool[] notNumbers = [];
+    private IReadOnlyList<string> problems = [];
+    private string? sentence;
+    private string? effect;
+    private string? caution;
+    private bool waiting;
+    private bool saving;
+    private bool focusFirst = true;
+    private int version;
+    private CancellationTokenSource? pause;
+
+    /// <summary>The entry being edited, as saved.</summary>
+    [Parameter, EditorRequired] public FineTuningEntry Entry { get; set; } = null!;
+
+    /// <summary>Called with the entry as saved, after Save succeeds.</summary>
+    [Parameter] public EventCallback<FineTuningEntry> OnSaved { get; set; }
+
+    /// <summary>Called when the Admin chooses Cancel.</summary>
+    [Parameter] public EventCallback OnCancelled { get; set; }
+
+    private bool AllNumbers => !notNumbers.Any(n => n);
+
+    private bool CanSave => AllNumbers && !waiting && !saving && problems.Count == 0 && sentence is not null;
+
+    // The default button means something only while the form holds something else.
+    private bool IsAtDefault => AllNumbers && Entry.Numbers.Select((n, i) => FineTuningWords.TryParse(texts[i], out var v) && v == n.Default).All(same => same);
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        texts = Entry.Numbers.Select(n => n.Current.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        notNumbers = new bool[texts.Length];
+        // The first sentence is the one already shown, so the form opens with it and asks for an effect line at once.
+        sentence = Entry.Sentence;
+        await AskAsync(immediately: true);
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusFirst)
+        {
+            focusFirst = false;
+            try
+            {
+                await inputs[0].FocusAsync();
+            }
+            catch (Exception)
+            {
+                // Focus is a courtesy and never worth an error: the circuit may be gone.
+            }
+        }
+    }
+
+    private bool CanStep(int index, int direction)
+    {
+        var number = Entry.Numbers[index];
+        if (!FineTuningWords.TryParse(texts[index], out var value))
+        {
+            return true;
+        }
+
+        return direction > 0 ? value < number.Highest : value > number.Lowest;
+    }
+
+    private async Task StepAsync(int index, int direction)
+    {
+        var number = Entry.Numbers[index];
+        var from = FineTuningWords.TryParse(texts[index], out var value) ? value : number.Current;
+        texts[index] = FineTuningWords.Step(number, from, direction).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        notNumbers[index] = false;
+        await AskAsync(immediately: true);
+    }
+
+    private async Task TypedAsync(int index, ChangeEventArgs e)
+    {
+        texts[index] = e.Value?.ToString() ?? "";
+        notNumbers[index] = !FineTuningWords.TryParse(texts[index], out _);
+        await AskAsync(immediately: false);
+    }
+
+    private async Task BackToDefaultAsync()
+    {
+        for (var i = 0; i < texts.Length; i++)
+        {
+            texts[i] = Entry.Numbers[i].Default.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            notNumbers[i] = false;
+        }
+
+        await AskAsync(immediately: true);
+    }
+
+    private async Task AskAsync(bool immediately)
+    {
+        pause?.Cancel();
+        pause?.Dispose();
+        var mine = ++version;
+
+        if (!AllNumbers)
+        {
+            // Something is not a number: say so and leave Save unavailable, with nothing to ask Domain.
+            problems = [];
+            sentence = null;
+            effect = null;
+            caution = null;
+            waiting = false;
+            return;
+        }
+
+        waiting = true;
+        pause = new CancellationTokenSource();
+        var token = pause.Token;
+        try
+        {
+            if (!immediately)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(350), token);
+            }
+
+            var numbers = texts.Select(t => { FineTuningWords.TryParse(t, out var n); return n; }).ToList();
+            var preview = await PreviewService.PreviewAsync(Entry.Key, numbers, token);
+            if (mine != version)
+            {
+                return;
+            }
+
+            problems = preview.Problems;
+            sentence = preview.Sentence;
+            effect = preview.EffectLine;
+            caution = preview.Caution;
+            waiting = false;
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer change replaced this question.
+        }
+
+        if (mine == version)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanSave)
+        {
+            return;
+        }
+
+        saving = true;
+        var numbers = texts.Select(t => { FineTuningWords.TryParse(t, out var n); return n; }).ToList();
+        var result = await SaveService.SaveAsync(Entry.Key, numbers);
+        saving = false;
+        if (result.Entry is null)
+        {
+            problems = result.Problems;
+            return;
+        }
+
+        await OnSaved.InvokeAsync(result.Entry);
+    }
+
+    private Task CancelAsync() => OnCancelled.InvokeAsync();
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        pause?.Cancel();
+        pause?.Dispose();
+    }
+}

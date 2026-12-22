@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace ChurchConnections.Domain.Migrations
 {
     [DbContext(typeof(ChurchConnectionsContext))]
-    [Migration("20261222011051_OneCaregiverPerHouseholdPerTeam")]
+    [Migration("20261222011807_OneCaregiverPerHouseholdPerTeam")]
     partial class OneCaregiverPerHouseholdPerTeam
     {
         /// <inheritdoc />
@@ -706,7 +706,7 @@ namespace ChurchConnections.Domain.Migrations
 
                     b.ToTable("ImportColumnMappings", t =>
                         {
-                            t.HasCheckConstraint("CK_ImportColumnMappings_OneTarget", "(\"StandardField\" IS NULL) <> (\"CustomFieldDefinitionId\" IS NULL)");
+                            t.HasCheckConstraint("CK_ImportColumnMappings_AtMostOneTarget", "\"StandardField\" IS NULL OR \"CustomFieldDefinitionId\" IS NULL");
                         });
                 });
 
@@ -750,6 +750,39 @@ namespace ChurchConnections.Domain.Migrations
                     b.ToTable("ImportFlags");
                 });
 
+            modelBuilder.Entity("ChurchConnections.Domain.Import.ImportMembershipStatusValue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChurchId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MembershipStatusId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SourceSystemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SourceValue")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChurchId");
+
+                    b.HasIndex("MembershipStatusId");
+
+                    b.HasIndex("SourceSystemId", "SourceValue")
+                        .IsUnique();
+
+                    b.ToTable("ImportMembershipStatusValues");
+                });
+
             modelBuilder.Entity("ChurchConnections.Domain.Import.ImportRun", b =>
                 {
                     b.Property<int>("Id")
@@ -763,6 +796,9 @@ namespace ChurchConnections.Domain.Migrations
 
                     b.Property<int>("ChurchId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("FileName")
+                        .HasColumnType("text");
 
                     b.Property<int>("NewCount")
                         .HasColumnType("integer");
@@ -2141,6 +2177,31 @@ namespace ChurchConnections.Domain.Migrations
                     b.Navigation("ImportRun");
 
                     b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("ChurchConnections.Domain.Import.ImportMembershipStatusValue", b =>
+                {
+                    b.HasOne("ChurchConnections.Domain.Settings.Church", null)
+                        .WithMany()
+                        .HasForeignKey("ChurchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChurchConnections.Domain.People.MembershipStatus", "MembershipStatus")
+                        .WithMany()
+                        .HasForeignKey("MembershipStatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ChurchConnections.Domain.Import.SourceSystem", "SourceSystem")
+                        .WithMany()
+                        .HasForeignKey("SourceSystemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MembershipStatus");
+
+                    b.Navigation("SourceSystem");
                 });
 
             modelBuilder.Entity("ChurchConnections.Domain.Import.ImportRun", b =>

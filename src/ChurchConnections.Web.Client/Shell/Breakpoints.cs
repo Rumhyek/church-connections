@@ -26,4 +26,10 @@ public static class Breakpoints
     /// is the first screen and a section opens over it. Used by <c>SettingsFrame</c>.
     /// </summary>
     public const int SettingsTwoColumnMinWidth = 900;
+
+    /// <summary>
+    /// The narrowest width at which the Timelines page puts its key card beside the table. Below it the card sits under the
+    /// table, so the table keeps the full width. Used by <c>TimelinesView</c> and <c>TimelineKey</c>.
+    /// </summary>
+    public const int TimelinesCardBesideMinWidth = 1200;
 }

@@ -48,6 +48,14 @@ internal static class ListWordUses
         var anyRule = await ByAsync(context.RuleCoveredMembershipStatuses.Select(j => j.MembershipStatusId), cancellationToken);
         var persons = await ByAsync(context.Persons.Select(p => p.MembershipStatusId), cancellationToken);
         var anyPerson = await ByAsync(context.Persons.IncludingDeleted().Select(p => p.MembershipStatusId), cancellationToken);
+
+        // Import remembers where a Source system's status text lands, by this status's identifier (ImportMembershipStatusValue).
+        // That mapping keeps the status from being removed, since removing it would leave the mapping pointing at nothing.
+        foreach (var (statusId, count) in await ByAsync(context.ImportMembershipStatusValues.Select(v => v.MembershipStatusId), cancellationToken))
+        {
+            anyPerson[statusId] = anyPerson.GetValueOrDefault(statusId) + count;
+        }
+
         return Combine(rules, anyRule, persons, anyPerson, null, null);
     }
 

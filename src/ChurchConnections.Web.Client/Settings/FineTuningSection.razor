@@ -1,0 +1,86 @@
+@inject IGetFineTuningService Section
+
+@* The Fine tuning section: six church-wide values, each read first as plain facts and changed only through Edit, one at a
+   time, in place (docs/workflows.md, "8. Settings", section 9; ADR 0011). There is no prototype of this section: it takes
+   the look and manner of the Teams and Lists sections of the Settings variant "A list down the side". *@
+
+<section class="sec">
+    <SettingsHeading Title="Fine tuning" Description="The church-wide values behind the lists and Insights." />
+
+    @if (entries is null)
+    {
+        <p class="muted">Loading Fine tuning.</p>
+    }
+    else
+    {
+        <SettingsCallout Kind="SettingsCalloutKind.Hint">
+            <p>These values apply to the whole church and to every Rule. There is no setting for one Rule or one Team.</p>
+        </SettingsCallout>
+
+        <ul class="entries">
+            @foreach (var entry in entries)
+            {
+                <li class="card entry" aria-labelledby="@($"fine-{entry.Key}-h")">
+                    <div class="entry-head">
+                        <h3 id="@($"fine-{entry.Key}-h")">@entry.Title</h3>
+                        @if (entry.IsChanged)
+                        {
+                            <span class="chip chip-highlight">Changed from the default</span>
+                        }
+                        else
+                        {
+                            <span class="chip chip-line">At the default</span>
+                        }
+                    </div>
+
+                    @if (editingKey == entry.Key)
+                    {
+                        <FineTuningForm Entry="entry" OnSaved="SavedAsync" OnCancelled="Cancel" />
+                    }
+                    else
+                    {
+                        <p class="sentence">@entry.Sentence</p>
+                        <p class="small muted">Default: @FineTuningWords.DefaultNumbers(entry). @entry.Affects</p>
+                        @if (entry.Note is not null)
+                        {
+                            <p class="small muted">@entry.Note</p>
+                        }
+
+                        @if (entry.CanEdit)
+                        {
+                            <div>
+                                <button type="button" class="btn btn-secondary" disabled="@(editingKey is not null)" @onclick="() => Edit(entry)">Edit<span class="visually-hidden"> @entry.Title</span></button>
+                            </div>
+                        }
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<FineTuningEntry>? entries;
+    private string? editingKey;
+
+    /// <summary>The frame's context, which shows the confirmation at the top of the section.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => entries = await Section.GetAsync();
+
+    // Only one entry is in its form at a time; the other Edit buttons are unavailable meanwhile.
+    private void Edit(FineTuningEntry entry) => editingKey = entry.Key;
+
+    private void Cancel() => editingKey = null;
+
+    private async Task SavedAsync(FineTuningEntry saved)
+    {
+        editingKey = null;
+        entries = await Section.GetAsync();
+        if (Frame is not null)
+        {
+            await Frame.ReportChangeAsync($"Saved \u201c{saved.Title}\u201d.");
+        }
+    }
+}

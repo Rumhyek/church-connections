@@ -93,9 +93,17 @@ public partial class ChurchConnectionsContext
             mapping.HasOne(m => m.SourceSystem).WithMany().HasForeignKey(m => m.SourceSystemId).IsRequired();
             mapping.HasOne(m => m.CustomFieldDefinition).WithMany().HasForeignKey(m => m.CustomFieldDefinitionId).IsRequired(false);
             mapping.HasIndex(m => new { m.SourceSystemId, m.ColumnName }).IsUnique();
+            // Neither set is "do not bring in", which is remembered too so the column is not offered as new again next month.
             mapping.ToTable(t => t.HasCheckConstraint(
-                "CK_ImportColumnMappings_OneTarget",
-                "(\"StandardField\" IS NULL) <> (\"CustomFieldDefinitionId\" IS NULL)"));
+                "CK_ImportColumnMappings_AtMostOneTarget",
+                "\"StandardField\" IS NULL OR \"CustomFieldDefinitionId\" IS NULL"));
+        });
+
+        modelBuilder.Entity<ImportMembershipStatusValue>(value =>
+        {
+            value.HasOne(v => v.SourceSystem).WithMany().HasForeignKey(v => v.SourceSystemId).IsRequired();
+            value.HasOne(v => v.MembershipStatus).WithMany().HasForeignKey(v => v.MembershipStatusId).IsRequired();
+            value.HasIndex(v => new { v.SourceSystemId, v.SourceValue }).IsUnique();
         });
 
         modelBuilder.Entity<ImportFlag>(flag =>
