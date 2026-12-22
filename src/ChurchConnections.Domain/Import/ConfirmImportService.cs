@@ -30,7 +30,7 @@ public sealed class ConfirmImportService(
         var now = time.GetUtcNow();
 
         // Worked out again from the held file and the directory as it is now, not from the preview the page showed.
-        var plan = await ImportPlanner.PlanAsync(context, pending, request, DateOnly.FromDateTime(now.UtcDateTime), cancellationToken);
+        var plan = await ImportPlanner.PlanAsync(context, pending, request, ChurchDay.Of(now), cancellationToken);
         if (plan.Refusal is { } refusal)
         {
             throw new InvalidImportException(refusal);
@@ -68,7 +68,7 @@ public sealed class ConfirmImportService(
         // One save is one database transaction: the Import applies completely or not at all.
         await context.SaveChangesAsync(cancellationToken);
         held.Release(who.ChurchId!.Value, request.PendingImportId);
-        return new PastImport(run.Id, DateOnly.FromDateTime(now.UtcDateTime), run.FileName, run.NewCount, run.ChangedCount, run.NoLongerPresentCount);
+        return new PastImport(run.Id, ChurchDay.Of(now), run.FileName, run.NewCount, run.ChangedCount, run.NoLongerPresentCount);
     }
 
     /// <summary>What the flag says. The one reason the docs give; see <see cref="ImportFlagReason.NoLongerInSourceSystem"/>.</summary>

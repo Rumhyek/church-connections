@@ -45,7 +45,7 @@ public sealed class GetPersonService(
             return null;
         }
 
-        var today = PersonPageClock.Today(time);
+        var today = ChurchDay.Today(time);
         var (snapshot, fineTuning) = await snapshots.LoadAsync(cancellationToken);
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
         var access = scope.For(personId);

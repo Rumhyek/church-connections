@@ -40,7 +40,7 @@ public sealed class GetHomeService(
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
         var loaded = await snapshots.LoadAsync(cancellationToken);
         var snapshot = loaded.Snapshot;
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
         var teamRows = await context.Teams.AsNoTracking()
@@ -195,7 +195,7 @@ public sealed class GetHomeService(
             .OrderBy(f => f.Id)
             .Select(f => new { f.PersonId, f.Description })
             .ToListAsync(cancellationToken);
-        var ranOn = DateOnly.FromDateTime(last.RanAt.UtcDateTime);
+        var ranOn = ChurchDay.Of(last.RanAt);
         var days = today.DayNumber - ranOn.DayNumber;
         return new HomeImport(
             flags.Where(f => names.Knows(f.PersonId)).Select(f => new HomeFlagged(f.PersonId, names.PersonName(f.PersonId), f.Description)).ToList(),

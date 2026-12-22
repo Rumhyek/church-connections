@@ -27,7 +27,7 @@ public sealed class PreviewImportService(
 
         // The context plans over tracked entities and is never saved: dropping it is what makes this a preview.
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
-        var plan = await ImportPlanner.PlanAsync(context, pending, request, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), cancellationToken);
+        var plan = await ImportPlanner.PlanAsync(context, pending, request, ChurchDay.Today(time), cancellationToken);
 
         return new ImportPreview(
             plan.Problem,

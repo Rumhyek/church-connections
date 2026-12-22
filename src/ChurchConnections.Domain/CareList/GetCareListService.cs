@@ -39,7 +39,7 @@ public sealed class GetCareListService(
 
         var loaded = await snapshots.LoadAsync(cancellationToken);
         var snapshot = loaded.Snapshot;
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
         var team = snapshot.Teams.FirstOrDefault(t => t.Id == teamId);
         if (team is null || team.Type != TeamType.Committee)
         {

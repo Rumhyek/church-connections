@@ -30,7 +30,7 @@ public sealed class SetMembershipStatusService(
         {
             // The day it was set is one of the three dates that say when a Rule began covering the Person (ADR 0011).
             person.MembershipStatusId = membershipStatusId;
-            person.MembershipStatusSetOn = PersonPageClock.Today(time);
+            person.MembershipStatusSetOn = ChurchDay.Today(time);
         }
 
         // An Admin choosing the status is the leader's review the Import asked for, so its flags for this Person are cleared

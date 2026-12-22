@@ -63,6 +63,6 @@ public sealed class LoadRuleWorldProcessor(
             r.TookEffectOn,
             r.IsDeleted)).ToList();
 
-        return new RuleWorld(loaded, lookups, saved, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime));
+        return new RuleWorld(loaded, lookups, saved, ChurchDay.Today(time));
     }
 }

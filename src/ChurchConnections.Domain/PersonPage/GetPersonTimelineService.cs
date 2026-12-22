@@ -34,7 +34,7 @@ public sealed class GetPersonTimelineService(
             return null;
         }
 
-        var today = PersonPageClock.Today(time);
+        var today = ChurchDay.Today(time);
         var months = await context.Churches.AsNoTracking()
             .Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
         var from = today.AddMonths(-months);

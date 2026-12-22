@@ -45,7 +45,7 @@ public sealed class RaiseNeedService(
             TeamId = teamId,
             ReasonId = reasonId,
             Text = text.Trim(),
-            RaisedOn = PersonPageClock.Today(time),
+            RaisedOn = ChurchDay.Today(time),
             RaisedByLoginId = caller.LoginId,
         });
         await context.SaveChangesAsync(cancellationToken);

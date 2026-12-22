@@ -24,7 +24,7 @@ public sealed class AddCircumstanceService(
         await authorize.RequireChangeCircumstanceOrPreferenceAsync(cancellationToken);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
-        var today = PersonPageClock.Today(time);
+        var today = ChurchDay.Today(time);
         if (!await context.Persons.AnyAsync(p => p.Id == personId, cancellationToken))
         {
             return PersonEditOutcome.NotFound;

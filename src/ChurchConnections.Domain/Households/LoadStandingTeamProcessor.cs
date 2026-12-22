@@ -34,7 +34,7 @@ public sealed class LoadStandingTeamProcessor(
             throw new NotAStandingTeamException("The Team is not one of the church's Standing Teams.");
         }
 
-        var rows = StandingHouseholds.Read(loaded.Snapshot, loaded.FineTuning, CareListDay.Today(time), teamId);
+        var rows = StandingHouseholds.Read(loaded.Snapshot, loaded.FineTuning, ChurchDay.Today(time), teamId);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
         var teamFacts = await context.Teams.AsNoTracking().Where(t => t.Id == teamId).Select(t => new { t.Name, t.CoordinatorId }).SingleAsync(cancellationToken);

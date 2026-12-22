@@ -70,7 +70,7 @@ public sealed class ChangeStandingAssignmentsService(
         // The old rows are ended first and saved on their own: the one-open-row-per-Household index would otherwise see the new row first.
         await context.SaveChangesAsync(cancellationToken);
 
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
         foreach (var change in made.Where(c => c.NewCaregiverId is not null))
         {
             context.StandingAssignments.Add(new StandingAssignment

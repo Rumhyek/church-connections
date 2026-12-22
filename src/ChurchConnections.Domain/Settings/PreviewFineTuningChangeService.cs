@@ -1,5 +1,6 @@
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.RulesModule;
+using ChurchConnections.Domain.Data;
 
 namespace ChurchConnections.Domain.Settings;
 
@@ -53,7 +54,7 @@ public sealed class PreviewFineTuningChangeService(
         try
         {
             var loaded = await care.LoadAsync(cancellationToken);
-            var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+            var today = ChurchDay.Today(time);
             return key == FineTuningKeys.DueSoon
                 ? FineTuningEffects.DueSoon(loaded.Snapshot, current, proposed, today)
                 : FineTuningEffects.CircumstanceReview(loaded.Snapshot, current, proposed, today);

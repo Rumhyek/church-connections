@@ -1,5 +1,6 @@
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.RulesModule;
+using ChurchConnections.Domain.Data;
 
 namespace ChurchConnections.Domain.Settings;
 
@@ -21,7 +22,7 @@ public sealed class GetPersonIdsOnTeamsProcessor(ILoadCareSnapshotProcessor snap
         }
 
         var snapshot = (await snapshots.LoadAsync(cancellationToken)).Snapshot;
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = ChurchDay.Today(time);
 
         // A Person with an open Need on the Team.
         found.UnionWith(CareNeeds.OpenNeeds(snapshot, today).Where(n => teamIds.Contains(n.TeamId)).Select(n => n.PersonId));

@@ -47,7 +47,7 @@ public sealed class GetLoginsAndRolesService(
             l.Email ?? string.Empty,
             l.RoleId,
             l.RoleName,
-            l.LastSignedInAt is { } at ? DateOnly.FromDateTime(at.UtcDateTime) : null,
+            l.LastSignedInAt is { } at ? ChurchDay.Of(at) : null,
             l.LastSignedInAt is null,
             l.IsAdmin && admins == 1)).ToList();
 

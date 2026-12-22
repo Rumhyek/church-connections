@@ -44,7 +44,7 @@ public interface IApplyConnectionDetailsProcessor
 public sealed class ApplyConnectionDetailsProcessor(TimeProvider time) : IApplyConnectionDetailsProcessor
 {
     /// <inheritdoc />
-    public DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+    public DateOnly Today() => ChurchDay.Today(time);
 
     /// <inheritdoc />
     public async Task ApplyAsync(
