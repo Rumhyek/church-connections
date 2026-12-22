@@ -60,7 +60,10 @@ public static class PostgresServer
     /// <param name="database">The database to drop.</param>
     internal static async Task DropAsync(TestDatabase database)
     {
-        NpgsqlConnection.ClearAllPools();
+        // Only this database's pool is cleared: ClearAllPools would also close the admin pool and the pools of every test
+        // running in parallel, and each of those reopens a socket, which exhausts the machine's ephemeral ports.
+        // DROP DATABASE ... WITH (FORCE) ends any server-side connections to the database itself.
+        ClearPool(database.ConnectionString);
         await using var connection = new NpgsqlConnection(AdminConnectionString);
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
@@ -141,7 +144,13 @@ public static class PostgresServer
             await InventedChurchTemplate.LoadAsync(options, InventedReferenceDate);
         }
 
-        // CREATE DATABASE ... TEMPLATE needs the template to have no open connections.
-        NpgsqlConnection.ClearAllPools();
+        // CREATE DATABASE ... TEMPLATE needs the template to have no open connections. Clear only the template's pool.
+        ClearPool(connectionString);
+    }
+
+    private static void ClearPool(string connectionString)
+    {
+        using var connection = new NpgsqlConnection(connectionString);
+        NpgsqlConnection.ClearPool(connection);
     }
 }
