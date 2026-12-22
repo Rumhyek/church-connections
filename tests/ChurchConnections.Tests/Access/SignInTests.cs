@@ -145,7 +145,7 @@ public class SignInTests : AccessTest
     }
 
     [Fact]
-    public async Task A_code_works_just_inside_ten_minutes_and_has_expired_just_after()
+    public async Task A_code_works_just_inside_ten_minutes_and_is_refused_just_after()
     {
         await ChurchWithViewerAsync();
         var code = await RequestCodeAsync("viewer@example.org");
@@ -158,7 +158,7 @@ public class SignInTests : AccessTest
         var after = await VerifyAsync("viewer@example.org", second);
 
         Assert.Equal(SignInCodeOutcome.Succeeded, inside.Outcome);
-        Assert.Equal(SignInCodeOutcome.ExpiredCode, after.Outcome);
+        Assert.Equal(SignInCodeOutcome.WrongCode, after.Outcome);
     }
 
     [Fact]
@@ -234,5 +234,44 @@ public class SignInTests : AccessTest
         await AsNobody().GetRequiredService<IRequestSignInCodeService>().RequestAsync("shared@example.org");
 
         Assert.Empty(Email.Sent);
+    }
+
+    [Fact]
+    public async Task An_unknown_email_is_locked_after_the_same_wrong_codes_as_a_known_one_so_the_two_cannot_be_told_apart()
+    {
+        var (_, _) = await ChurchWithViewerAsync();
+        var code = await RequestCodeAsync("viewer@example.org");
+        var verify = AsNobody().GetRequiredService<IVerifySignInCodeService>();
+
+        async Task<SignInCodeOutcome[]> FiveWrongAsync(string email)
+        {
+            var outcomes = new List<SignInCodeOutcome>();
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                outcomes.Add((await verify.VerifyAsync(email, Other(code))).Outcome);
+            }
+
+            return [.. outcomes];
+        }
+
+        var known = await FiveWrongAsync("viewer@example.org");
+        var unknown = await FiveWrongAsync("nobody@example.org");
+
+        Assert.Equal(known, unknown);
+        Assert.Equal(SignInCodeOutcome.TooManyAttempts, (await verify.VerifyAsync("nobody@example.org", code)).Outcome);
+        Clock.Advance(TimeSpan.FromMinutes(16));
+        Assert.Equal(SignInCodeOutcome.WrongCode, (await verify.VerifyAsync("nobody@example.org", code)).Outcome);
+    }
+
+    [Fact]
+    public async Task A_known_email_with_no_code_requested_answers_a_code_the_same_way_as_an_unknown_one()
+    {
+        await ChurchWithViewerAsync();
+
+        var known = await VerifyAsync("viewer@example.org", "123456");
+        var unknown = await VerifyAsync("nobody@example.org", "123456");
+
+        Assert.Equal(unknown, known);
+        Assert.Equal(SignInCodeOutcome.WrongCode, known.Outcome);
     }
 }

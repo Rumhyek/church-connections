@@ -6,11 +6,12 @@ public enum SignInCodeOutcome
     /// <summary>The code was right. The host signs the Login in.</summary>
     Succeeded = 1,
 
-    /// <summary>The code was wrong. The person may try again.</summary>
+    /// <summary>
+    /// The code did not work: it was wrong, it was older than its lifetime, it was already used, or none was asked for.
+    /// All four answer alike, and so does an email with no Login, so the answer never says whether a Login exists. The
+    /// person may try again or ask for a new code.
+    /// </summary>
     WrongCode = 2,
-
-    /// <summary>There is no code to use: it is older than its lifetime, or it was already used. The person is offered a new one.</summary>
-    ExpiredCode = 3,
 
     /// <summary>Too many wrong codes. Sign-in for the Login is locked for a while, even for the right code.</summary>
     TooManyAttempts = 4,

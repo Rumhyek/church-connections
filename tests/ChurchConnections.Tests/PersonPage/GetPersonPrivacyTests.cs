@@ -305,4 +305,37 @@ public class GetPersonPrivacyTests : PersonPageTest
         var shown = Assert.Single(admin.AsCaregiver!.Assignments);
         Assert.Equal("Lost her husband", shown.NeedText);
     }
+
+    [Fact]
+    public async Task A_Coordinator_is_not_offered_a_Sensitive_Circumstance_type_for_a_Person_they_may_not_see_it_for_and_cannot_add_it()
+    {
+        var scene = await SceneAsync();
+        var grieving = await scene.Church.CircumstanceTypeIdAsync("Grieving");
+
+        // Ivo is on none of Eli's Teams, and Olga's Household is covered by Elders' Rule.
+        var elsewhere = (await PageAsync(As(scene.Church, scene.EliLogin), scene.Ivo)).Options.CircumstanceTypes.Select(t => t.Name).ToList();
+        var covered = (await PageAsync(As(scene.Church, scene.EliLogin), scene.Pim)).Options.CircumstanceTypes.Select(t => t.Name).ToList();
+        var outcome = await As(scene.Church, scene.EliLogin).GetRequiredService<IAddCircumstanceService>().AddAsync(scene.Ivo, grieving);
+
+        Assert.DoesNotContain("Grieving", elsewhere);
+        Assert.Contains("In hospital", elsewhere);
+        Assert.Equal(PersonEditOutcome.NotFound, outcome);
+    }
+
+    [Fact]
+    public async Task Adding_a_Circumstance_the_Person_has_but_the_caller_may_not_see_says_nothing_and_adds_nothing()
+    {
+        var scene = await SceneAsync();
+        await AddCircumstanceAsync(scene.Church, scene.Ivo, "Home bound");
+        var homeBound = await scene.Church.CircumstanceTypeIdAsync("Home bound");
+
+        // Eli coordinates none of Ivo's Teams and the Viewer Role may not see Circumstances: the Circumstance is hidden.
+        var outcome = await As(scene.Church, scene.EliLogin).GetRequiredService<IAddCircumstanceService>().AddAsync(scene.Ivo, homeBound);
+        var again = await As(scene.Church, scene.EliLogin).GetRequiredService<IAddCircumstanceService>().AddAsync(scene.Ivo, await scene.Church.CircumstanceTypeIdAsync("In hospital"));
+
+        Assert.NotEqual(PersonEditOutcome.AlreadyHeld, outcome);
+        Assert.Equal(PersonEditOutcome.Done, again);
+        var held = (await PageAsync(AsAdmin(scene.Church), scene.Ivo)).Circumstances.Select(c => c.Name).ToList();
+        Assert.Equal(1, held.Count(n => n == "Home bound"));
+    }
 }

@@ -19,6 +19,7 @@ public static class AccessServiceCollectionExtensions
     public static IServiceCollection AddChurchConnectionsAccess(this IServiceCollection services)
     {
         services.AddOptions<AccessOptions>();
+        services.AddSingleton<UnknownEmailAttempts>();
 
         services.AddScoped<IGetCurrentAccessProcessor, GetCurrentAccessProcessor>();
         services.AddScoped<IAuthorizeActionProcessor, AuthorizeActionProcessor>();

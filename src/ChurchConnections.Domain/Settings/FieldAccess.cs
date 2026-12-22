@@ -110,6 +110,16 @@ public sealed class FieldAccess
             : new NeedReading(reason, text);
     }
 
+    /// <summary>
+    /// Whether the caller may name a Circumstance type for this Person, which is what choosing it on a form or
+    /// answering "the Person already has that" would disclose: any type that is not Sensitive, and a Sensitive one only
+    /// when the Circumstance field and Sensitive items are both visible. Offering or confirming a type the caller may not
+    /// see would let them probe for it.
+    /// </summary>
+    /// <param name="isSensitive">Whether the type is marked Sensitive.</param>
+    /// <returns><see langword="true"/> if the caller may name the type for this Person.</returns>
+    public bool MayNameCircumstanceType(bool isSensitive) => !isSensitive || (CanSee(BuiltInField.Circumstance) && SensitiveInFull);
+
     /// <summary>Applies the privacy of the Mood field to a Connection's Mood.</summary>
     /// <param name="arrivalFace">The face at the start.</param>
     /// <param name="departureFace">The face at the end.</param>

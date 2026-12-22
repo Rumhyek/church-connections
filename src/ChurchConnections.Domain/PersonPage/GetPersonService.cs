@@ -156,7 +156,7 @@ public sealed class GetPersonService(
         var customFields = await LoadCustomFieldsAsync(context, personId, access, cancellationToken);
 
         var permissions = await BuildPermissionsAsync(caller, cancellationToken);
-        var options = await BuildOptionsAsync(context, caller, personId, visibleHeldTypeIds, snapshot, names, cancellationToken);
+        var options = await BuildOptionsAsync(context, caller, personId, access, visibleHeldTypeIds, snapshot, names, cancellationToken);
 
         return new PersonDetail(
             person.Id,
@@ -271,6 +271,7 @@ public sealed class GetPersonService(
         ChurchConnectionsContext context,
         CurrentAccess caller,
         int personId,
+        FieldAccess access,
         HashSet<int> visibleHeldTypeIds,
         CareSnapshot snapshot,
         PersonPageNames names,
@@ -279,12 +280,13 @@ public sealed class GetPersonService(
         var mayChange = caller.IsAdmin || caller.CoordinatedTeamIds.Count > 0;
 
         // Circumstance types, Reasons and Caregivers are offered by name to a caller who may use the form: they must be
-        // able to choose one, so the privacy of the Reason and Circumstance fields does not hide a choice. Types the
-        // Person already has are left out, as far as the caller can see them: leaving out one they cannot see would show
-        // it is there, so adding a hidden duplicate is refused instead.
+        // able to choose one, so the privacy of the Reason and Circumstance fields does not hide a choice, except that a
+        // Sensitive type is offered only for a Person whose Sensitive Circumstances the caller may see. Types the Person
+        // already has are left out, as far as the caller can see them: leaving out one they cannot see would show it is
+        // there, so adding a hidden duplicate is answered as if it were added.
         var circumstanceTypes = mayChange
             ? (await context.CircumstanceTypes.AsNoTracking().OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToListAsync(cancellationToken))
-                .Where(t => !visibleHeldTypeIds.Contains(t.Id))
+                .Where(t => !visibleHeldTypeIds.Contains(t.Id) && access.MayNameCircumstanceType(t.IsSensitive))
                 .Select(t => new PersonCircumstanceOption(t.Id, t.Name, t.IsTemporary, t.DefaultReviewDays))
                 .ToList()
             : [];

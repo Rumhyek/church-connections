@@ -81,10 +81,7 @@
                 Navigation.NavigateTo(LocalUrl.Safe(ReturnUrl), forceLoad: true);
                 return;
             case SignInCodeOutcome.WrongCode:
-                message = "That code is not right. Check it and try again.";
-                break;
-            case SignInCodeOutcome.ExpiredCode:
-                message = "That code has expired or has already been used. Ask for a new one below.";
+                message = "That code did not work. Check it and try again, or ask for a new one below.";
                 break;
             default:
                 message = "Too many wrong codes. Wait a few minutes, then ask for a new code.";
