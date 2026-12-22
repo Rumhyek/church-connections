@@ -35,6 +35,7 @@ public abstract class AccessTest : DatabaseTest
         services.AddChurchConnectionsDomain(Database.ConnectionString);
         services.AddSingleton<ISendEmailProcessor>(Email);
         services.AddChurchConnectionsAccess();
+        services.AddChurchConnectionsSettings();
         services.Configure<AccessOptions>(options => ConfigureAccess?.Invoke(options));
         var provider = services.BuildServiceProvider();
         providers.Add(provider);

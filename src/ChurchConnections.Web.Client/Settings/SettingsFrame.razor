@@ -1,0 +1,164 @@
+@using Microsoft.JSInterop
+@inject IGetSettingsSummaryService SummaryService
+@inject IJSRuntime Js
+
+@* The Settings frame: the nine sections as a list down the left, each with its name and one line on where it stands, and the
+   chosen section alone on the right (docs/workflows.md, "8. Settings"; the prototype's variant A). Below 900px the list is
+   the first screen and a section opens over it with an "All settings" link back.
+
+   The frame draws whatever component SettingsSections names for the chosen section; it knows nothing of Rules, Teams or
+   the rest. The page gives it the section and rule values of the address and the address does the navigating, so the
+   browser's Back button works. *@
+
+<div class="page sa @(chosen is null ? "" : "has-section")">
+    <div class="sa-layout">
+        <div class="sa-side">
+            <div class="sa-title">
+                <h1 class="sa-h1">Settings</h1>
+                <p class="small muted">For the Admin. Used rarely; changes here affect every Team.</p>
+            </div>
+            <nav class="sa-nav" aria-label="Settings sections">
+                <ul class="sa-list">
+                    @foreach (var entry in SettingsSections.All)
+                    {
+                        var summary = SummaryOf(entry);
+                        <li>
+                            <a class="sa-item" href="@SettingsAddress.ForSection(entry.Section)" aria-current="@(current == entry ? "page" : null)">
+                                <span class="sa-text">
+                                    <span class="sa-name">@entry.Label</span>
+                                    @if (summary?.Text is { Length: > 0 } text)
+                                    {
+                                        <span class="sa-sum">
+                                            @if (summary.IsWarning)
+                                            {
+                                                <Icon Name="warning" Size="18" />
+                                                <span class="visually-hidden">Warning: </span>
+                                            }
+                                            <span>@text</span>
+                                        </span>
+                                    }
+                                </span>
+                                <span class="sa-chev"><Icon Name="forward" Size="20" /></span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        </div>
+
+        <div class="sa-pane">
+            <a class="sa-back" href="@SettingsAddress.Home"><Icon Name="back" Size="20" /><span>All settings</span></a>
+
+            @if (note is not null)
+            {
+                <div class="note" role="status">
+                    <span class="note-text"><Icon Name="check" /><span>@note</span></span>
+                    <button type="button" class="btn btn-quiet" @onclick="CloseNote"><Icon Name="close" /> Close</button>
+                </div>
+            }
+
+            <CascadingValue Value="context">
+                @if (current.Component is { } component)
+                {
+                    <DynamicComponent Type="component" />
+                }
+                else
+                {
+                    <section class="sec">
+                        <SettingsHeading Title="@current.Label" />
+                        <p class="muted">This section is not built yet.</p>
+                    </section>
+                }
+            </CascadingValue>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<SettingsSectionSummary> summaries = [];
+    private SettingsSectionEntry? chosen;
+    private SettingsSectionEntry current = SettingsSections.All[0];
+    private SettingsFrameContext context = null!;
+    private string? note;
+    private bool started;
+
+    /// <summary>The <c>section</c> value of the address. Empty or unknown means none is named: Rules on a large screen, the list on a phone.</summary>
+    [Parameter] public string? Section { get; set; }
+
+    /// <summary>The <c>rule</c> value of the address: a Rule's identifier or <c>new</c>. Only the Rules section reads it.</summary>
+    [Parameter] public string? Rule { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => summaries = await SummaryService.GetAsync();
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        var next = SettingsSections.Find(Section);
+
+        // Opening a section moves focus to its heading, so the change of page is announced. Not on the first load: the page just opened.
+        var focusHeading = started && next is not null && next != chosen;
+        if (started && next != chosen)
+        {
+            note = null;
+        }
+
+        started = true;
+        chosen = next;
+        current = next ?? SettingsSections.All[0];
+        context = new SettingsFrameContext(Rule, focusHeading, ReportChangeAsync);
+    }
+
+    private SettingsSectionSummary? SummaryOf(SettingsSectionEntry entry) => summaries.FirstOrDefault(s => s.Section == entry.Section);
+
+    // Moving to another address loads the page afresh, which would lose the confirmation, so one that is about to be
+    // carried over is kept in session storage and shown once by the page that opens (see OnAfterRenderAsync).
+    private const string CarriedNoteKey = "church-connections.settings-confirmation";
+
+    private async Task ReportChangeAsync(string confirmation, bool carryToNextPage)
+    {
+        note = confirmation;
+        if (carryToNextPage)
+        {
+            await Js.InvokeVoidAsync("sessionStorage.setItem", CarriedNoteKey, $"{current.Key}|{confirmation}");
+        }
+        else
+        {
+            summaries = await SummaryService.GetAsync();
+        }
+
+        StateHasChanged();
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            var carried = await Js.InvokeAsync<string?>("sessionStorage.getItem", CarriedNoteKey);
+            if (carried is null)
+            {
+                return;
+            }
+
+            await Js.InvokeVoidAsync("sessionStorage.removeItem", CarriedNoteKey);
+            var split = carried.IndexOf('|');
+            if (split > 0 && carried[..split] == current.Key)
+            {
+                note = carried[(split + 1)..];
+                StateHasChanged();
+            }
+        }
+        catch (JSException)
+        {
+            // Session storage may be unavailable (a private window); the confirmation is a courtesy.
+        }
+    }
+
+    private void CloseNote() => note = null;
+}

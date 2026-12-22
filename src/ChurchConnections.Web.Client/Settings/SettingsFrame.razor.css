@@ -1,0 +1,220 @@
+/* Settings, "A list down the side". Large screen first (1366 wide): the page content is 1318 wide; the section list takes
+   300 and a 32 gap, leaving about 986 for the chosen section. The list is sticky under the top bar and scrolls on its own
+   if the window is short. Below 900 the list is the first screen and a section replaces it, with a link back. Gold is never
+   used: it belongs to Log. */
+
+.sa {
+    padding-top: var(--space-5);
+}
+
+.sa-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+}
+
+/* ---------- The section list ---------- */
+
+.sa-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.sa-title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.sa-h1 {
+    font-size: var(--font-size-h2);
+}
+
+.sa-nav {
+    display: flex;
+    flex-direction: column;
+}
+
+.sa-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.sa-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+    border: 1px solid transparent;
+    border-left: var(--space-1) solid transparent;
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    text-decoration: none;
+}
+
+.sa-item:hover {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+}
+
+.sa-item:hover .sa-name {
+    text-decoration: underline;
+}
+
+/* The section on screen: a bar on the left and a panel, not color alone. */
+.sa-item[aria-current=page] {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+    border-left-color: var(--color-primary);
+}
+
+.sa-item[aria-current=page] .sa-name {
+    color: var(--color-ink);
+}
+
+.sa-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.sa-name {
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-primary);
+}
+
+.sa-sum {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.sa-sum ::deep .icon {
+    flex: none;
+    color: var(--state-overdue);
+}
+
+.sa-chev {
+    display: none;
+    flex: none;
+    color: var(--color-primary);
+}
+
+/* ---------- The chosen section ---------- */
+
+.sa-pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.sa-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    align-self: flex-start;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+}
+
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+/* One confirmation, at the top of the section it belongs to. */
+.note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-card);
+}
+
+.note-text {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.note-text ::deep .icon {
+    flex: none;
+    color: var(--color-primary);
+}
+
+/* ---------- Large screen: the list down the side, sticky under the top bar ---------- */
+
+@media (min-width: 900px) {
+    .sa-layout {
+        grid-template-columns: 300px minmax(0, 1fr);
+        gap: var(--space-6);
+    }
+
+    .sa-side {
+        position: sticky;
+        top: calc(var(--target-min) + var(--space-6) + var(--space-3));
+        max-height: calc(100vh - var(--target-min) - var(--space-6) * 2);
+        overflow-y: auto;
+        /* Room for the focus ring inside the scrolling box. */
+        padding: var(--space-2);
+        margin: calc(var(--space-2) * -1);
+    }
+
+    .sa-back {
+        display: none;
+    }
+}
+
+/* ---------- Phone and small tablet: the list is the first screen; a section opens over it ---------- */
+
+@media not all and (min-width: 900px) {
+    .sa:not(.has-section) .sa-pane {
+        display: none;
+    }
+
+    .sa.has-section .sa-side {
+        display: none;
+    }
+
+    .sa-item {
+        padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+        background: var(--color-surface);
+        border: var(--border);
+    }
+
+    /* On the list screen nothing is "on screen" yet: no current marking. */
+    .sa:not(.has-section) .sa-item[aria-current=page] {
+        border: var(--border);
+    }
+
+    .sa:not(.has-section) .sa-item[aria-current=page] .sa-name {
+        color: var(--color-primary);
+    }
+
+    .sa-chev {
+        display: inline-flex;
+    }
+}

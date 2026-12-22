@@ -1,0 +1,135 @@
+@inject IGetRulesService RulesService
+@inject IRestoreRuleService RestoreService
+
+@* The Rules section: every Rule as its sentence, grouped by Team, with anyone Uncovered named at the top, and one Rule's
+   editor when the address names it (docs/workflows.md, "8. Settings"; the prototype's Settings variant A is the reference).
+   A Rule that is not there opens the list, so an old link does not fail. *@
+
+@if (overview is null)
+{
+    <section class="sec">
+        <p class="muted">Loading the Rules.</p>
+    </section>
+}
+else if (editing)
+{
+    <RuleEditor RuleId="@editingRuleId" />
+}
+else
+{
+    <section class="sec">
+        <SettingsHeading Title="Rules" Description="Each Rule is one sentence: the care the church intends. Choose a Rule to change it.">
+            <a class="btn btn-primary" href="@SettingsAddress.ForNewRule()"><Icon Name="plus" /> Add a Rule</a>
+        </SettingsHeading>
+
+        @if (overview.UncoveredNames.Count > 0)
+        {
+            <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                <p>
+                    <strong>@Count(overview.UncoveredNames.Count, "Person is", "Persons are") Uncovered.</strong>
+                    No Rule covers @RuleWords.JoinAnd(overview.UncoveredNames).
+                </p>
+            </SettingsCallout>
+        }
+
+        @foreach (var team in overview.Teams)
+        {
+            <section class="team-rules" aria-labelledby="@($"tr-{team.TeamId}")">
+                <h3 id="@($"tr-{team.TeamId}")" class="group-h">@team.TeamName <span class="count">@Count(team.Rules.Count, "Rule", "Rules")</span></h3>
+                @if (team.Rules.Count == 0)
+                {
+                    <p class="muted">No Rules for this Team yet.</p>
+                }
+                else
+                {
+                    <ul class="rule-list">
+                        @foreach (var rule in team.Rules)
+                        {
+                            <li>
+                                <a class="rule-row" href="@SettingsAddress.ForRule(rule.Id)">
+                                    <span class="rule-name">@rule.Name</span>
+                                    <span class="rule-sentence">@rule.Sentence.Text</span>
+                                    <span class="rule-meta">
+                                        <span>Covers @(rule.Unit == Unit.Household ? Count(rule.CoverCount, "Household", "Households") : Count(rule.CoverCount, "Person", "Persons"))</span>
+                                        <span class="rule-change">Change <Icon Name="forward" Size="18" /></span>
+                                    </span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+
+        @if (overview.Retired.Count > 0)
+        {
+            <section class="team-rules" aria-labelledby="retired-h">
+                <h3 id="retired-h" class="group-h">Retired Rules <span class="count">@overview.Retired.Count</span></h3>
+                <ul class="rule-list">
+                    @foreach (var rule in overview.Retired)
+                    {
+                        <li class="retired-row">
+                            <span><strong>@rule.Name</strong> <span class="muted">@rule.Sentence.Text</span></span>
+                            <button type="button" class="btn btn-quiet" @onclick="() => BringBackAsync(rule)">Bring it back</button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </section>
+}
+
+@code {
+    private RulesOverview? overview;
+    private bool editing;
+    private int? editingRuleId;
+    private string? lastKey;
+
+    /// <summary>The frame's context: the <c>rule</c> value of the address, and the way to confirm a change.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        var firstLoad = overview is null;
+        overview = await RulesService.GetAsync();
+
+        // Opening a Rule or going back to the list is a change of page: its heading takes focus.
+        var key = Frame?.RuleKey;
+        if (!firstLoad && key != lastKey)
+        {
+            Frame?.RequestHeadingFocus();
+        }
+
+        lastKey = key;
+        if (key == SettingsAddress.NewRuleKey)
+        {
+            editing = true;
+            editingRuleId = null;
+        }
+        else if (int.TryParse(key, out var id) && overview.Teams.Any(t => t.Rules.Any(r => r.Id == id)))
+        {
+            editing = true;
+            editingRuleId = id;
+        }
+        else
+        {
+            editing = false;
+            editingRuleId = null;
+        }
+    }
+
+    private async Task BringBackAsync(RetiredRuleItem rule)
+    {
+        if (await RestoreService.RestoreAsync(rule.Id))
+        {
+            overview = await RulesService.GetAsync();
+            if (Frame is not null)
+            {
+                await Frame.ReportChangeAsync($"\u201c{rule.Name}\u201d is back in use.");
+            }
+        }
+    }
+
+    private static string Count(int n, string one, string many) => RuleWords.Count(n, one, many);
+}
