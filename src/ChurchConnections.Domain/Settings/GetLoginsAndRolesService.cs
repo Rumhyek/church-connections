@@ -38,8 +38,8 @@ public sealed class GetLoginsAndRolesService(
             .Select(r => new { r.Id, r.Name, r.BuiltIn, Permissions = r.Permissions.Select(p => p.Permission).ToList() })
             .ToListAsync(cancellationToken);
 
-        // An unused invitation counts as an Admin, as in the prototype: the Admin Role is held from the moment of the invitation.
-        var admins = logins.Count(l => l.IsAdmin);
+        // An unused invitation is not an Admin who counts: only an Admin who has signed in can act, so only they are counted.
+        var admins = logins.Count(l => l.IsAdmin && l.LastSignedInAt is not null);
         var loginRows = logins.Select(l => new LoginRow(
             l.Id,
             l.PersonId,
@@ -49,7 +49,7 @@ public sealed class GetLoginsAndRolesService(
             l.RoleName,
             l.LastSignedInAt is { } at ? ChurchDay.Of(at) : null,
             l.LastSignedInAt is null,
-            l.IsAdmin && admins == 1)).ToList();
+            l.IsAdmin && l.LastSignedInAt is not null && admins == 1)).ToList();
 
         var roleRows = roles.Select(r =>
         {

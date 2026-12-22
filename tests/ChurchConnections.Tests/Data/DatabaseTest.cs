@@ -128,7 +128,7 @@ public abstract class DatabaseTest : IAsyncLifetime
         var admin = new Login
         {
             UserName = "admin@example.org", NormalizedUserName = "ADMIN@EXAMPLE.ORG", Email = "admin@example.org", NormalizedEmail = "ADMIN@EXAMPLE.ORG",
-            RoleId = adminRoleId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
+            RoleId = adminRoleId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true, LastSignedInAt = Clock.GetUtcNow(),
         };
         context.Logins.Add(admin);
         await context.SaveChangesAsync();

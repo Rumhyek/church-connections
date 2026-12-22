@@ -9,7 +9,7 @@ namespace ChurchConnections.Abstractions.Settings;
 /// <param name="RoleName">The name of the Login's Role.</param>
 /// <param name="LastSignedInOn">The date the Login last signed in, or <see langword="null"/> for an invitation nobody has used.</param>
 /// <param name="IsInvitation">Whether nobody has signed in with the Login yet.</param>
-/// <param name="IsOnlyAdmin">Whether this is the only Login holding the Admin Role, so its Role is fixed and it cannot be removed.</param>
+/// <param name="IsOnlyAdmin">Whether this is the only Admin who has signed in, so its Role is fixed and it cannot be removed. An unused invitation to the Admin Role is not another Admin.</param>
 public sealed record LoginRow(
     int LoginId,
     int? PersonId,

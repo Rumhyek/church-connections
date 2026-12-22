@@ -195,6 +195,31 @@ public class LoginAdministrationTests : AccessTest
     }
 
     [Fact]
+    public async Task An_unused_Admin_invitation_is_not_another_Admin_so_the_one_signed_in_Admin_stays_the_last()
+    {
+        var church = await NewChurchAsync();
+        var viewer = await RoleIdAsync(church, "Viewer");
+        var admin = AsAdmin(church);
+        var invited = (await admin.GetRequiredService<IInviteLoginService>()
+            .InviteAsync(new InviteLoginRequest("pending.admin@example.org", await RoleIdAsync(church, "Admin")))).LoginId!.Value;
+
+        Assert.Equal(RemoveLoginOutcome.LastAdmin, await admin.GetRequiredService<IRemoveLoginService>().RemoveAsync(church.AdminLoginId));
+        Assert.Equal(ChangeLoginRoleOutcome.LastAdmin, await admin.GetRequiredService<IChangeLoginRoleService>().ChangeAsync(church.AdminLoginId, viewer));
+        var logins = (await admin.GetRequiredService<IGetLoginsAndRolesService>().GetAsync()).Logins;
+        Assert.True(logins.Single(l => l.LoginId == church.AdminLoginId).IsOnlyAdmin);
+        Assert.False(logins.Single(l => l.LoginId == invited).IsOnlyAdmin);
+
+        // Once the invitation is used it is another Admin, and the first may go.
+        await using (var context = church.Context())
+        {
+            (await context.Logins.SingleAsync(l => l.Id == invited)).LastSignedInAt = Clock.GetUtcNow();
+            await context.SaveChangesAsync();
+        }
+
+        Assert.Equal(ChangeLoginRoleOutcome.Changed, await admin.GetRequiredService<IChangeLoginRoleService>().ChangeAsync(church.AdminLoginId, viewer));
+    }
+
+    [Fact]
     public async Task Removing_and_changing_need_the_permission_to_change_Settings()
     {
         var church = await NewChurchAsync();

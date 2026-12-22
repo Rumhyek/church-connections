@@ -52,6 +52,9 @@ public class LoginsAndRolesTests : AccessTest
         await using (var context = Context(churchId))
         {
             loginId = await context.Logins.Select(l => l.Id).SingleAsync();
+            // The first Admin signs in with a code before they can read this page.
+            (await context.Logins.SingleAsync(l => l.Id == loginId)).LastSignedInAt = Clock.GetUtcNow();
+            await context.SaveChangesAsync();
         }
 
         var section = await ReadAsync(As(churchId, loginId));

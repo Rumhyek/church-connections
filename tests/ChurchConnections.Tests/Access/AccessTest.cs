@@ -37,6 +37,8 @@ public abstract class AccessTest : DatabaseTest
         {
             UserName = email, NormalizedUserName = email.ToUpperInvariant(), Email = email, NormalizedEmail = email.ToUpperInvariant(),
             RoleId = roleId.Value, PersonId = personId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
+            // A Login made here has used its invitation; a test of an unused one invites it through the Service.
+            LastSignedInAt = Clock.GetUtcNow(),
         };
         context.Logins.Add(login);
         await context.SaveChangesAsync();
