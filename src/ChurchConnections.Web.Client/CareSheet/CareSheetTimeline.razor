@@ -41,5 +41,5 @@
 
     private string Description => Marks.Count == 0
         ? "No Connections in this period"
-        : string.Join(", ", Marks.Select(m => $"{m.KindName} {CareSheetWords.OutcomeWord(m.Outcome).ToLowerInvariant()} {CareSheetWords.Date(m.Date, End)}"));
+        : string.Join(", ", Marks.Select(m => $"{m.KindName} {CareSheetWords.OutcomeWord(m.Outcome).ToLowerInvariant()} {DateWords.Short(m.Date, End)}"));
 }

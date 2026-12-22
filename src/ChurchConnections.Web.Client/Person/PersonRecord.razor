@@ -90,10 +90,10 @@
                                     <li class="row">
                                         <span class="row-main">
                                             <strong>@item.Name</strong>
-                                            <span class="small muted">since @PersonSentences.Date(item.Began, Page.Today)</span>
+                                            <span class="small muted">since @DateWords.Short(item.Began, Page.Today)</span>
                                             @if (item.ReviewDate is { } review)
                                             {
-                                                <span class="small @(item.UpForReview ? "text-overdue" : "muted")">@(item.UpForReview ? "Up for review" : "Review") @PersonSentences.Date(review, Page.Today)</span>
+                                                <span class="small @(item.UpForReview ? "text-overdue" : "muted")">@(item.UpForReview ? "Up for review" : "Review") @DateWords.Short(review, Page.Today)</span>
                                             }
                                         </span>
                                         @if (Page.Permissions.CanChangeCircumstances)

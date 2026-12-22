@@ -100,7 +100,7 @@
             .Select(m => new PlacedMark(
                 Fraction(m.Date),
                 m,
-                $"{m.KindName} by {m.CaregiverName}, {m.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}, {m.Outcome.ToString().ToLowerInvariant()}"))
+                $"{m.KindName} by {m.CaregiverName}, {DateWords.Full(m.Date)}, {m.Outcome.ToString().ToLowerInvariant()}"))
             .ToList();
 
         var completed = ordered.Count(m => m.Outcome == Abstractions.LogConnection.Outcome.Completed);

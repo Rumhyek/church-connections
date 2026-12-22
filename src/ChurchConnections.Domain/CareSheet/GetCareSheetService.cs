@@ -101,7 +101,7 @@ public sealed class GetCareSheetService(
 
         var marks = sheets.SelectMany(s => s.Groups).SelectMany(g => g.Entries).SelectMany(e => e.Timeline);
         return new PrintedCareSheets(
-            teamId, teamName, team.Type, today.ToString("MMMM yyyy", CultureInfo.InvariantCulture), today, months,
+            teamId, teamName, team.Type, ChurchDay.MonthYear(today), today, months,
             sheets, summary, details.LegendKinds(marks));
     }
 

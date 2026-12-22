@@ -88,7 +88,7 @@ public sealed class GetMyVisitsService(
         var nobody = lists.NoCaregiver is not null || kept.Any(k => k.CaregiverId is null) ? Make(null, lists.NoCaregiver) : null;
 
         return new TeamVisits(
-            teamId, teamName, today.ToString("MMMM yyyy", CultureInfo.InvariantCulture), mayAct,
+            teamId, teamName, ChurchDay.MonthYear(today), mayAct,
             all.FirstOrDefault(l => l.CaregiverId == mainId), mainId is not null && mainId == ownId,
             all.Where(l => l.CaregiverId != mainId).ToList(), nobody,
             months, today, snapshot.Rules.Count(r => r.TeamId == teamId && !r.IsDeleted), ownId is not null, mayAct);

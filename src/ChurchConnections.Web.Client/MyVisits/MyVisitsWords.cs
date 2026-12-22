@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Shell;
 using ChurchConnections.Abstractions.CareList;
 using ChurchConnections.Abstractions.MyVisits;
 using ChurchConnections.Web.Client.CareList;
@@ -58,7 +59,7 @@ public static class MyVisitsWords
             return row.IsNeed ? null : $"No {Noun(row)} yet";
         }
 
-        var text = $"Last {Noun(row)} {CareListWords.Date(last.Date)}";
+        var text = $"Last {Noun(row)} {DateWords.Full(last.Date)}";
         return last.CaregiverId == listCaregiverId ? text : $"{text} by {last.CaregiverName}";
     }
 
@@ -136,6 +137,6 @@ public static class MyVisitsWords
         var latest = row.Connections.OrderBy(c => c.Date).ThenBy(c => c.ConnectionId).Last();
         var completed = row.Connections.Count(c => c.Outcome == Abstractions.LogConnection.Outcome.Completed);
         var many = row.Connections.Count == 1 ? "1 Connection" : $"{row.Connections.Count} Connections";
-        return $"Last {months} months: {many}, {completed} completed. Latest: {latest.KindName} by {latest.CaregiverName}, {CareListWords.Date(latest.Date)}, {latest.Outcome.ToString().ToLowerInvariant()}.";
+        return $"Last {months} months: {many}, {completed} completed. Latest: {latest.KindName} by {latest.CaregiverName}, {DateWords.Full(latest.Date)}, {latest.Outcome.ToString().ToLowerInvariant()}.";
     }
 }

@@ -75,7 +75,7 @@ public sealed class GetCareListService(
 
         var mayAct = now.CanActForTeam(teamId);
         return new CommitteeCareList(
-            teamId, await TeamNameAsync(context, teamId, cancellationToken), today.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
+            teamId, await TeamNameAsync(context, teamId, cancellationToken), ChurchDay.MonthYear(today),
             list.NeedCount, list.OverdueCount, list.DueSoonCount,
             careRows, caregivers, months, today,
             mayAct, now.MayLogOnTeam(teamId));

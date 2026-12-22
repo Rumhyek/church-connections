@@ -314,13 +314,13 @@ else
             else if (overview.IsReminderDue)
             {
                 <SettingsCallout Kind="SettingsCalloutKind.Warning">
-                    <p><strong>Time for an Import.</strong> The last one was @DaysAgo(overview.DaysSinceLastImport!.Value), on @DateWords(overview.LastImportOn.Value): older than @overview.ReminderDays days.</p>
+                    <p><strong>Time for an Import.</strong> The last one was @DaysAgo(overview.DaysSinceLastImport!.Value), on @DateWords.Full(overview.LastImportOn.Value): older than @overview.ReminderDays days.</p>
                 </SettingsCallout>
             }
             else
             {
                 <SettingsCallout Kind="SettingsCalloutKind.Good">
-                    <p>The last Import was @DaysAgo(overview.DaysSinceLastImport!.Value)@(overview.DaysSinceLastImport == 0 ? "" : $", on {DateWords(overview.LastImportOn.Value)}"). The next reminder comes in @RuleWords.Count(overview.DaysUntilNextReminder!.Value, "day", "days").</p>
+                    <p>The last Import was @DaysAgo(overview.DaysSinceLastImport!.Value)@(overview.DaysSinceLastImport == 0 ? "" : $", on {DateWords.Full(overview.LastImportOn.Value)}"). The next reminder comes in @RuleWords.Count(overview.DaysUntilNextReminder!.Value, "day", "days").</p>
                 </SettingsCallout>
             }
         </section>
@@ -347,7 +347,7 @@ else
                             @foreach (var run in overview.PastImports)
                             {
                                 <tr>
-                                    <th scope="row" class="row-name">@DateWords(run.On)</th>
+                                    <th scope="row" class="row-name">@DateWords.Full(run.On)</th>
                                     <td class="num">@run.NewCount</td>
                                     <td class="num">@run.ChangedCount</td>
                                     <td class="num">@run.NoLongerPresentCount</td>
@@ -592,7 +592,6 @@ else
 
     private static string DaysAgo(int days) => days switch { 0 => "today", 1 => "1 day ago", _ => $"{days} days ago" };
 
-    private static string DateWords(DateOnly date) => date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Writes a target as an option value: <c>std:3</c>, <c>cust:5</c>, <c>new</c> or <c>none</c>.</summary>
     private static string KeyOf(ImportTarget target) => target.Kind switch

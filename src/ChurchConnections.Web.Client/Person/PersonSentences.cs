@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.CareList;
 using ChurchConnections.Abstractions.People;
@@ -37,13 +38,6 @@ public static class PersonSentences
         return months >= 18 ? $"{(int)Math.Round(days / 365.0)} years" : $"{months} months";
     }
 
-    /// <summary>A date as "5 Jan", or "5 Jan 2025" when it is not in the year of today.</summary>
-    /// <param name="date">The date.</param>
-    /// <param name="today">Today.</param>
-    /// <returns>The words.</returns>
-    public static string Date(DateOnly date, DateOnly today) =>
-        date.ToString(date.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
-
     /// <summary>How long ago a day was: "today" or "3 weeks ago".</summary>
     /// <param name="date">The day.</param>
     /// <param name="today">Today.</param>
@@ -80,7 +74,7 @@ public static class PersonSentences
     {
         CareState.Overdue => $"was due {Span(-rule.DaysUntilDue)} ago",
         CareState.DueSoon => rule.DaysUntilDue == 0 ? "is due today" : $"is due in {Span(rule.DaysUntilDue)}",
-        _ => $"is not due until {Date(rule.Due, today)}",
+        _ => $"is not due until {DateWords.Short(rule.Due, today)}",
     };
 
     /// <summary>
@@ -140,7 +134,7 @@ public static class PersonSentences
     /// <param name="today">Today.</param>
     /// <returns>The words, or <see langword="null"/>.</returns>
     public static string? Review(PersonCircumstanceEntry circumstance, DateOnly today) => circumstance.ReviewDate is { } review
-        ? (circumstance.UpForReview ? $"up for review {Date(review, today)}" : $"review {Date(review, today)}")
+        ? (circumstance.UpForReview ? $"up for review {DateWords.Short(review, today)}" : $"review {DateWords.Short(review, today)}")
         : null;
 
     /// <summary>The Preference as a sentence for the briefing, or <see langword="null"/> for none.</summary>

@@ -205,7 +205,7 @@
             : month.ToString("MMM", CultureInfo.InvariantCulture);
 
     private static string Describe(TimelineMark mark) =>
-        $"{mark.KindName} by {mark.CaregiverName}, {mark.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}, {mark.Outcome.ToString().ToLowerInvariant()}";
+        $"{mark.KindName} by {mark.CaregiverName}, {DateWords.Full(mark.Date)}, {mark.Outcome.ToString().ToLowerInvariant()}";
 
     private Task Select(TimelineMark mark) => OnMarkSelected.InvokeAsync(mark.ConnectionId);
 

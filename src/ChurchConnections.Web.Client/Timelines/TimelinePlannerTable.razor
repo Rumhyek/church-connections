@@ -153,15 +153,15 @@
 
     private static string PersonAddress(int personId) => $"/people/{personId}";
 
-    private static string MonthName(DateOnly month) => month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    private static string MonthName(DateOnly month) => DateWords.MonthYear(month);
 
     private static string Percent(double fraction) => (fraction * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
     private string? LastTitle(TimelinePerson row) =>
-        row.LastCompleted is { } last ? $"{last.KindName} on {PersonSentences.Date(last.Date, Today)}" : null;
+        row.LastCompleted is { } last ? $"{last.KindName} on {DateWords.Short(last.Date, Today)}" : null;
 
     // Kind, Outcome, date and Caregiver name the mark for assistive technology and its tooltip.
     private string MarkLabel(TimelineMark mark) =>
-        $"{mark.KindName}, {mark.Outcome.ToString().ToLowerInvariant()}, {PersonSentences.Date(mark.Date, Today)}, by {mark.CaregiverName}"
+        $"{mark.KindName}, {mark.Outcome.ToString().ToLowerInvariant()}, {DateWords.Short(mark.Date, Today)}, by {mark.CaregiverName}"
         + (mark.MoodRecorded ? ", mood recorded" : "");
 }

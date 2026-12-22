@@ -729,7 +729,7 @@
             return;
         }
 
-        savedSentence = $"{LogFormText.KindPhrase(outcome, Kind.Name)} with {LogFormText.Who(visitee, others, included)} by {CaregiverWord}, {date:d MMMM yyyy}.";
+        savedSentence = $"{LogFormText.KindPhrase(outcome, Kind.Name)} with {LogFormText.Who(visitee, others, included)} by {CaregiverWord}, {DateWords.Full(date)}.";
         savedMood = withMood && (arrival is not null || departure is not null) ? MoodSentence() : null;
         saving = false;
         Logged.Notify();

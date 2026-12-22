@@ -16,4 +16,9 @@ public static class ChurchDay
     /// <param name="moment">The moment.</param>
     /// <returns>Its UTC date.</returns>
     public static DateOnly Of(DateTimeOffset moment) => DateOnly.FromDateTime(moment.UtcDateTime);
+
+    /// <summary>Puts a month into words for a heading. The one month-and-year format the Services return.</summary>
+    /// <param name="date">Any day of the month.</param>
+    /// <returns>For example "December 2026".</returns>
+    public static string MonthYear(DateOnly date) => date.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
 }

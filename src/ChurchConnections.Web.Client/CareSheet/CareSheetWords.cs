@@ -63,18 +63,6 @@ public static class CareSheetWords
     /// <returns>The word.</returns>
     public static string NeedsWord(int count) => count == 1 ? "Need" : "Needs";
 
-    /// <summary>A date as "5 Dec", or "5 Dec 2025" when it is not in the year of the day printed.</summary>
-    /// <param name="date">The date.</param>
-    /// <param name="printedOn">The day printed.</param>
-    /// <returns>The text.</returns>
-    public static string Date(DateOnly date, DateOnly printedOn) =>
-        date.ToString(date.Year == printedOn.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
-
-    /// <summary>The date printed, as "20 Dec 2026".</summary>
-    /// <param name="printedOn">The day printed.</param>
-    /// <returns>The text.</returns>
-    public static string PrintedOnText(DateOnly printedOn) => printedOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-
     /// <summary>The word the glossary gives an Outcome, as the legend names it: Completed, Attempted, Declined.</summary>
     /// <param name="outcome">The Outcome.</param>
     /// <returns>The word.</returns>

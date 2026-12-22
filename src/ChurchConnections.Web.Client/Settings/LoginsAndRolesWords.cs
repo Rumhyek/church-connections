@@ -32,7 +32,7 @@ public static class LoginsAndRolesWords
     /// <param name="login">The Login.</param>
     /// <returns>A date such as "14 Dec 2026", or "Not yet".</returns>
     public static string LastSignedIn(LoginRow login) =>
-        login.LastSignedInOn is { } on ? on.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) : "Not yet";
+        login.LastSignedInOn is { } on ? Shell.DateWords.Full(on) : "Not yet";
 
     /// <summary>The refusal shown under the invitation form.</summary>
     /// <param name="outcome">How the invitation ended, other than <see cref="InviteLoginOutcome.Invited"/>.</param>

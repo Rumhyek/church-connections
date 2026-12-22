@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.Home;
 using ChurchConnections.Abstractions.Settings;
@@ -147,7 +148,7 @@ public static class HomeWords
     {
         var what = review.Circumstance?.Label ?? "A Circumstance";
         var when = review.DaysUntilReview < 0 ? "was due" : "due";
-        return $"{what} · review {when} {CareListWords.Date(review.ReviewDate)}";
+        return $"{what} · review {when} {DateWords.Full(review.ReviewDate)}";
     }
 
     /// <summary>The words under the days-since-Import figure.</summary>
@@ -155,5 +156,5 @@ public static class HomeWords
     /// <returns>"Time for a new Import" once past the reminder age, otherwise the date of the last Import.</returns>
     public static string ImportSub(HomeImport import) =>
         import.IsPastReminder ? "Time for a new Import"
-        : import.LastImportOn is { } date ? $"On {CareListWords.Date(date)}" : "No Import yet";
+        : import.LastImportOn is { } date ? $"On {DateWords.Full(date)}" : "No Import yet";
 }

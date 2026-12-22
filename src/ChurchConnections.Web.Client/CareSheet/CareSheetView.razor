@@ -10,7 +10,7 @@
             <span class="period">@subtitle</span>
         }
         <span class="period">@Data.Period</span>
-        <span class="printed">printed @CareSheetWords.PrintedOnText(Data.PrintedOn)</span>
+        <span class="printed">printed @DateWords.Full(Data.PrintedOn)</span>
     </header>
 
     <section class="picture" aria-label="The whole picture">
@@ -84,7 +84,7 @@
                                 @if (entry.LastVisit is { } last)
                                 {
                                     <div class="last-who">@last.CaregiverName</div>
-                                    <div class="last-when">@CareSheetWords.Date(last.Date, Data.PrintedOn)</div>
+                                    <div class="last-when">@DateWords.Short(last.Date, Data.PrintedOn)</div>
                                 }
                                 else
                                 {
