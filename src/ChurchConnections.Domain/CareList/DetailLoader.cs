@@ -97,7 +97,7 @@ internal sealed class DetailLoader
         var subject = new CareListSubject(
             isHousehold,
             isHousehold ? names.HouseholdName(row.Subject.Id) : names.PersonName(row.Subject.Id),
-            $"/people/{(isHousehold ? visitees.FirstOrDefault() : row.Subject.Id)}");
+            isHousehold ? visitees.FirstOrDefault() : row.Subject.Id);
 
         var circumstances = new List<CareListCircumstance>();
         foreach (var person in visitees)
@@ -146,6 +146,7 @@ internal sealed class DetailLoader
             inSpan.Count(c => c.Outcome == Outcome.Completed),
             going, going is { } g ? names.PersonName(g) : null,
             going is null ? suggestion : null,
+            wasLogged ? loggedTodayBy : null,
             wasLogged ? names.PersonName(loggedTodayBy) : null);
     }
 

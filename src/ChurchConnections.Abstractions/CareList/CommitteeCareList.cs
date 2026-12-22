@@ -18,8 +18,12 @@ public sealed record CareRowTarget(int? RuleId, int? PersonId, int? HouseholdId,
 /// <summary>The Person or Household a due row is for.</summary>
 /// <param name="IsHousehold">Whether it is a Household.</param>
 /// <param name="Name">The display name, for example "Pat Quill" or "The Quill household".</param>
-/// <param name="PersonHref">The Person page to open: the Person, or for a Household its first Person.</param>
-public sealed record CareListSubject(bool IsHousehold, string Name, string PersonHref);
+/// <param name="PersonId">The Person, or for a Household its first Person, who stands for the row where one Person is needed: the Person page and the Log form.</param>
+public sealed record CareListSubject(bool IsHousehold, string Name, int PersonId)
+{
+    /// <summary>The address of the Person page the name opens.</summary>
+    public string PersonHref => $"/people/{PersonId}";
+}
 
 /// <summary>A Need as its row shows it.</summary>
 /// <param name="Id">The Need's identifier.</param>
@@ -69,7 +73,8 @@ public sealed record CareListSuggestion(int CaregiverId, string CaregiverName, s
 /// <param name="GoingCaregiverId">The Caregiver who is going, or <see langword="null"/>.</param>
 /// <param name="GoingCaregiverName">The name of the Caregiver who is going.</param>
 /// <param name="Suggestion">The Suggestion, set only when no one is going.</param>
-/// <param name="LoggedToday">The Caregiver of a completed Connection made today for this row, or <see langword="null"/> when there is none.</param>
+/// <param name="LoggedTodayCaregiverId">The Caregiver of a completed Connection made today for this row, or <see langword="null"/> when there is none.</param>
+/// <param name="LoggedTodayCaregiverName">The name of the Caregiver in <paramref name="LoggedTodayCaregiverId"/>.</param>
 public sealed record CommitteeCareRow(
     string Key,
     CareRowTarget Target,
@@ -87,10 +92,14 @@ public sealed record CommitteeCareRow(
     int? GoingCaregiverId,
     string? GoingCaregiverName,
     CareListSuggestion? Suggestion,
-    string? LoggedToday)
+    int? LoggedTodayCaregiverId,
+    string? LoggedTodayCaregiverName)
 {
     /// <summary>Whether this is a Need's row.</summary>
     public bool IsNeed => Need is not null;
+
+    /// <summary>Whether a completed Connection was made today for this row.</summary>
+    public bool IsLoggedToday => LoggedTodayCaregiverId is not null;
 }
 
 /// <summary>A Caregiver on the Team and how much they already hold.</summary>

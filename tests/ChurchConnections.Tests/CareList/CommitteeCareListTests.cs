@@ -302,7 +302,8 @@ public class CommitteeCareListTests : CareListTest
 
         Assert.DoesNotContain(fresh.Rows, r => r.Key == key);
         var row = kept.Rows.Single(r => r.Key == key);
-        Assert.Equal("Ben Yarrowby", row.LoggedToday);
+        Assert.Equal("Ben Yarrowby", row.LoggedTodayCaregiverName);
+        Assert.Equal(scene.Ben, row.LoggedTodayCaregiverId);
         Assert.Equal(CareState.Current, row.State);
         Assert.Null(row.GoingCaregiverId);
     }
@@ -321,6 +322,7 @@ public class CommitteeCareListTests : CareListTest
 
         var row = Assert.Single(kept.Rows);
         Assert.Equal(closedToday, row.Need!.Id);
-        Assert.Equal("Ben Yarrowby", row.LoggedToday);
+        Assert.Equal("Ben Yarrowby", row.LoggedTodayCaregiverName);
+        Assert.Equal(scene.Ben, row.LoggedTodayCaregiverId);
     }
 }
