@@ -153,6 +153,14 @@ One form, `LogForm` in `Web.Client/LogConnection`, hosted by the Log page (`/log
 - **Correcting.** The Connection detail view offers `LogLink.Href(LogStart.ForConnection(id))` for Change and `RemoveConnectionButton` for Remove, to a caller `CurrentUser` says may correct it.
 - **Needs.** A Need has no stored state. A completed Connection logged from it closes it and a change that makes that Connection not completed, or removes it, reopens it, because the rules module reads the Need as open when no completed Connection names it. A Connection records its Rule (`Connection.RuleId`) as well as its Need, so a correction keeps the Team that came from them.
 
+## Home
+
+- **One Service.** `IGetHomeService` (`Abstractions/Home`, implemented in `Domain/Home`, registered by `AddChurchConnectionsHome`) takes no arguments and returns one `HomeOverview`: the greeting, `ToSee` and `ToDecide`. It needs no permission beyond signing in. A part the user should not have is `null`, not empty: `ToSee` when the Login's Person is a Caregiver on no Team; `ToDecide` unless the Person coordinates a Team or the Role is Admin (position, never Role, decides it); `ToDecide.Import` unless the Role is Admin. `HomeView` (Web.Client, interactive, not prerendered) draws what it is given and makes no Role checks.
+- **Nothing is worked out in the Service.** Rows, state, Lateness and who is going come from `TeamCare.Build`; Uncovered from `RuleCoverage.Uncovered`; "up for review" from `CircumstanceReviews.UpForReview` with the Fine tuning lead time. Two functions were added to `TeamCare` for Home: `NoOneGoing` (Need, Overdue and Due soon rows with no Assignment: the one definition behind the Team chooser's count and Home's) and `HouseholdsWithNoCaregiver` (a Standing Team's Households with no Standing assignment, due or not, once each, Needs excluded).
+- **The user's own rows** are the rows they are going on (an Assignment, or a Standing assignment). A Current row on a Committee Team is also theirs when they made the Connection that made it Current, because a completed Connection ends the Assignment. Needs, Overdue and Due soon show the first five rows and a count of the rest per Team (`HomeOwnGroup.More`); "No one going" shows three.
+- **Wording** is in `HomeWords` (Web.Client): day counts become sentences with the Care list's `CareListWords`, and the addresses of People filters (`/people?filter=review|uncovered|import`) and of Import in Settings (`/settings?section=import`) are constants there.
+- **Refreshing.** `HomeView` subscribes to `ConnectionLoggedNotifier` and reads again after a Connection is saved in the Log dialog. Open and closed groups are page state; selecting a figure re-creates its group open and scrolls to it (`HomeView.razor.js`).
+
 ## Privacy in the code
 
 - Field visibility and the print flag are applied where data is read, inside `Domain`, so every page, Timeline and Care sheet gets the same answer.

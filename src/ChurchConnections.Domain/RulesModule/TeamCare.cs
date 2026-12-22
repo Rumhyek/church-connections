@@ -60,7 +60,7 @@ public static class TeamCare
             .ThenBy(r => r.NeedId ?? 0)
             .ToList();
 
-        var waiting = ordered.Where(r => r.Rank != CareRank.Current && r.GoingCaregiverId is null).Count();
+        var waiting = NoOneGoing(ordered).Count;
         return new TeamCareList(
             teamId,
             ordered,
@@ -69,6 +69,40 @@ public static class TeamCare
             ordered.Count(r => r.Rank == CareRank.DueSoon),
             ordered.Count(r => r.Rank == CareRank.Current),
             waiting);
+    }
+
+    /// <summary>
+    /// Gets the rows of a Committee Team that have no one going: Need, Overdue and Due soon rows with no Assignment.
+    /// Current rows are never counted. This is the one definition behind "no one going" on the Team chooser and on Home.
+    /// </summary>
+    /// <param name="rows">The Team's rows, in list order.</param>
+    /// <returns>The rows with no one going, in the same order.</returns>
+    public static IReadOnlyList<CareRow> NoOneGoing(IEnumerable<CareRow> rows) =>
+        rows.Where(r => r.Rank != CareRank.Current && r.GoingCaregiverId is null).ToList();
+
+    /// <summary>
+    /// Gets, for a Standing Team, one row for each Household that has no Standing assignment, whether or not it is due:
+    /// Home's "No Caregiver yet". A Need is never one of them, and a Household that several rows or Rules cover is
+    /// listed once, at its first row in list order.
+    /// </summary>
+    /// <param name="snapshot">The church's data, which places a Person in their Household.</param>
+    /// <param name="rows">The Team's rows, in list order.</param>
+    /// <returns>One row per Household with no Caregiver yet, in list order.</returns>
+    public static IReadOnlyList<CareRow> HouseholdsWithNoCaregiver(CareSnapshot snapshot, IEnumerable<CareRow> rows)
+    {
+        var index = new CareIndex(snapshot);
+        var seen = new HashSet<int>();
+        var waiting = new List<CareRow>();
+        foreach (var row in rows.Where(r => r.Rank != CareRank.Need && r.GoingCaregiverId is null))
+        {
+            var household = row.Subject.Unit == Unit.Household ? row.Subject.Id : index.HouseholdOf(row.Subject.Id);
+            if (household is { } id && seen.Add(id))
+            {
+                waiting.Add(row);
+            }
+        }
+
+        return waiting;
     }
 
     private static (int? CaregiverId, GoingSource Source) GoingForNeed(CareIndex index, TeamType teamType, int teamId, NeedInput need)
