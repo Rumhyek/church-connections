@@ -231,6 +231,19 @@ public class MyVisitsListsTests : MyVisitsTest
     }
 
     [Fact]
+    public async Task The_page_says_how_many_Rules_the_Team_has_so_a_row_names_its_Rule_only_when_there_are_several()
+    {
+        var scene = await SceneAsync();
+        await AddRuleAsync(scene.Church, "Yearly visit", scene.Team, Unit.Household, 365);
+        Assert.Equal(1, (await GetAsync(scene, scene.BenLogin)).RuleCount);
+
+        await AddRuleAsync(scene.Church, "Quarterly visit", scene.Team, Unit.Household, 90);
+        await AddRuleAsync(scene.Church, "Another Team's Rule", scene.OtherTeam, Unit.Household, 90);
+
+        Assert.Equal(2, (await GetAsync(scene, scene.BenLogin)).RuleCount);
+    }
+
+    [Fact]
     public async Task A_Committee_Team_has_no_My_visits()
     {
         var scene = await SceneAsync();
