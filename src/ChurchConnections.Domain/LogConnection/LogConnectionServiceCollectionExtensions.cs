@@ -20,6 +20,12 @@ public static class LogConnectionServiceCollectionExtensions
         services.AddScoped<IApplyConnectionDetailsProcessor, ApplyConnectionDetailsProcessor>();
         services.AddScoped<IDescribeSavedConnectionProcessor, DescribeSavedConnectionProcessor>();
 
+        services.AddScoped<IGetLogChoicesProcessor, GetLogChoicesProcessor>();
+        services.AddScoped<IGetLogPrefillProcessor, GetLogPrefillProcessor>();
+        services.AddScoped<IGetYourDueVisiteesProcessor, GetYourDueVisiteesProcessor>();
+
+        services.AddScoped<IGetLogConnectionFormService, GetLogConnectionFormService>();
+        services.AddScoped<IFindVisiteeService, FindVisiteeService>();
         services.AddScoped<ILogConnectionService, LogConnectionService>();
         services.AddScoped<IChangeConnectionService, ChangeConnectionService>();
         services.AddScoped<IRemoveConnectionService, RemoveConnectionService>();

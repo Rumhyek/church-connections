@@ -1,5 +1,6 @@
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Web;
 using ChurchConnections.Web.Access;
@@ -35,6 +36,9 @@ builder.Services.AddChurchConnectionsDomain(connectionString);
 // Sign-in, Roles, authorization and field privacy. Durations and limits are the "Access" section of the configuration.
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.AddChurchConnectionsAccess();
+
+// Log a Connection: the form, the Visitee search, and saving, changing and removing a Connection.
+builder.Services.AddChurchConnectionsLogConnection();
 
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
 // until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.
