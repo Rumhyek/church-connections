@@ -100,6 +100,11 @@ svg {
     cursor: pointer;
 }
 
+/* The invisible square that makes a mark at least 48 px to press; it takes the press but draws nothing. */
+.hit {
+    fill: transparent;
+}
+
 .mark:focus-visible {
     outline: var(--focus-ring);
 }
