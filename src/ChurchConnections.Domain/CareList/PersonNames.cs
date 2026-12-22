@@ -12,6 +12,9 @@ internal sealed record PersonName(int Id, int HouseholdId, string FirstName, str
 /// <param name="households">Household names by identifier, for the Households of its rows.</param>
 internal sealed class PersonNames(IReadOnlyDictionary<int, PersonName> persons, IReadOnlyDictionary<int, string> households)
 {
+    /// <summary>Whether the Person is known: in the directory and not removed.</summary>
+    public bool Knows(int personId) => persons.ContainsKey(personId);
+
     /// <summary>The Person's full name.</summary>
     public string PersonName(int personId) => persons.TryGetValue(personId, out var p) ? CareListWording.FullName(p.FirstName, p.LastName) : "Someone";
 
