@@ -23,6 +23,10 @@ public interface IApplyConnectionDetailsProcessor
     /// Whether to leave Mood already on the Connection alone when no faces are sent. True for a change by a caller who may
     /// not see Mood, who cannot be expected to send back what they were never shown.
     /// </param>
+    /// <param name="keepUnseenNote">
+    /// Whether to leave the Note already on the Connection alone when none is sent. True for a change by a caller who may
+    /// not see the Note, who was shown a blank and so cannot send back what they were never shown.
+    /// </param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>A task that completes when the Connection holds the answers.</returns>
     /// <exception cref="InvalidConnectionException">The answers cannot be saved as asked.</exception>
@@ -32,6 +36,7 @@ public interface IApplyConnectionDetailsProcessor
         ConnectionDetails details,
         CurrentAccess caller,
         bool keepUnseenMood,
+        bool keepUnseenNote,
         CancellationToken cancellationToken = default);
 
     /// <summary>Gets the day treated as today: the church's local day.</summary>
@@ -53,6 +58,7 @@ public sealed class ApplyConnectionDetailsProcessor(TimeProvider time) : IApplyC
         ConnectionDetails details,
         CurrentAccess caller,
         bool keepUnseenMood,
+        bool keepUnseenNote,
         CancellationToken cancellationToken = default)
     {
         var visiteeIds = details.VisiteeIds.Distinct().ToList();
@@ -111,7 +117,10 @@ public sealed class ApplyConnectionDetailsProcessor(TimeProvider time) : IApplyC
         connection.KindId = details.KindId;
         connection.ReasonId = details.ReasonId;
         connection.Outcome = details.Outcome;
-        connection.Note = notesEnabled && !string.IsNullOrWhiteSpace(details.Note) ? details.Note.Trim() : null;
+        if (!(keepUnseenNote && string.IsNullOrWhiteSpace(details.Note)))
+        {
+            connection.Note = notesEnabled && !string.IsNullOrWhiteSpace(details.Note) ? details.Note.Trim() : null;
+        }
 
         var moodApplies = details.Outcome == Outcome.Completed && kind.OffersMood;
         if (!moodApplies)
@@ -121,10 +130,15 @@ public sealed class ApplyConnectionDetailsProcessor(TimeProvider time) : IApplyC
         }
         else if (!(keepUnseenMood && details.ArrivalFace is null && details.DepartureFace is null))
         {
+            // Domain works out who entered it; the client never says. Only faces that actually change are entered by the
+            // caller: correcting a date must not relabel a Caregiver's own Mood as someone else's.
+            var facesChanged = connection.ArrivalFace != details.ArrivalFace || connection.DepartureFace != details.DepartureFace;
             connection.ArrivalFace = details.ArrivalFace;
             connection.DepartureFace = details.DepartureFace;
-            // Domain works out who entered it; the client never says.
-            connection.MoodEnteredByCaregiver = caller.PersonId == details.CaregiverId;
+            if (facesChanged)
+            {
+                connection.MoodEnteredByCaregiver = caller.PersonId == details.CaregiverId;
+            }
         }
 
         ReplaceVisitees(context, connection, visiteeIds);
