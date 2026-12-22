@@ -84,7 +84,7 @@
             var moving = Ticked();
             <StepHeading @key="4" Text="Check and confirm" />
             <p>@HouseholdsWords.Households(moving.Count) move to @receiver!.Name.</p>
-            <div class="check"><LoadsTable Loads="HouseholdsWords.LoadsAfter(Page.Caregivers, moving)" /></div>
+            <div class="check"><LoadsTable Loads="ProposalLoads.After(Page.Caregivers, moving)" /></div>
             <nav class="flow-nav" aria-label="Steps">
                 <button type="button" class="btn btn-quiet" @onclick="() => step = 3"><Icon Name="back" /> Back</button>
                 <button type="button" class="btn btn-primary push" disabled="@(moving.Count == 0 || busy)" @onclick="ConfirmAsync"><Icon Name="check" /> Confirm</button>

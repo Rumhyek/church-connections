@@ -1,11 +1,12 @@
 using ChurchConnections.Abstractions.Households;
+using ChurchConnections.Abstractions.People;
 
 namespace ChurchConnections.Web.Client.Households;
 
 /// <summary>
 /// The words and small calculations of the Households page. Which Caregiver to suggest, who takes what and how loads
 /// even out are the rules module's (through <see cref="IProposeStandingAssignmentsService"/>); this holds only wording,
-/// addresses and the arithmetic of a Coordinator unticking a Household in a proposal.
+/// addresses and the name match of the Households list.
 /// </summary>
 public static class HouseholdsWords
 {
@@ -24,27 +25,11 @@ public static class HouseholdsWords
 
     /// <summary>
     /// Whether a Household matches typed text: every word of it is somewhere in the Household's name or its first
-    /// Person's name, in any case.
+    /// Person's name, in any case (<see cref="PersonNameWords"/>, the rule every name search uses).
     /// </summary>
     /// <param name="household">The Household.</param>
     /// <param name="text">What was typed. Nothing typed matches everything.</param>
     /// <returns>Whether it matches.</returns>
-    public static bool Matches(StandingHouseholdEntry household, string? text)
-    {
-        var words = (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var haystack = $"{household.Name} {household.FirstPersonName}";
-        return words.All(word => haystack.Contains(word, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>
-    /// Works out each Caregiver's count before and after a set of moves. Used where the Coordinator has unticked some of
-    /// a proposal's Households, so the check step counts only those still ticked.
-    /// </summary>
-    /// <param name="caregivers">The Caregivers with their counts now, in Team order.</param>
-    /// <param name="moves">The moves that would be made.</param>
-    /// <returns>A row for each Caregiver in Team order.</returns>
-    public static IReadOnlyList<ProposedLoad> LoadsAfter(IReadOnlyList<StandingCaregiver> caregivers, IReadOnlyCollection<ProposedMove> moves) =>
-        caregivers.Select(c => new ProposedLoad(
-            c.CaregiverId, c.Name, c.HouseholdCount,
-            c.HouseholdCount - moves.Count(m => m.FromCaregiverId == c.CaregiverId) + moves.Count(m => m.ToCaregiverId == c.CaregiverId))).ToList();
+    public static bool Matches(StandingHouseholdEntry household, string? text) =>
+        PersonNameWords.Matches($"{household.Name} {household.FirstPersonName}", text);
 }
