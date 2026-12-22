@@ -1,0 +1,235 @@
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.list-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.list-card {
+    min-width: 0;
+}
+
+.list-edit {
+    border: 2px solid var(--color-primary);
+}
+
+.list-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+}
+
+.card-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.count {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tables ---------- */
+
+.scroll {
+    overflow-x: auto;
+}
+
+.tbl th,
+.tbl td {
+    vertical-align: middle;
+}
+
+.tbl thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.row-name {
+    font-weight: var(--font-weight-normal);
+}
+
+.tbl .end {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.kind-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.name-input {
+    width: 100%;
+    min-width: 10rem;
+}
+
+/* What a rename touches, said under the word before Save. */
+.rename-note {
+    display: block;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+.rename-problem {
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.cell-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+}
+
+.days {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.days-input {
+    width: 6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.btn-row {
+    padding: var(--space-2) var(--space-4);
+}
+
+.btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+/* ---------- The form at the foot of a list being edited ---------- */
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.add-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.grow {
+    flex: 1 1 220px;
+}
+
+.grow input {
+    width: 100%;
+}
+
+.mark-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+}
+
+.choices {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A choice drawn as the badge it would make, with a ring around the one chosen, not color alone. */
+.badge-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+    padding: var(--space-1) var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+}
+
+.badge-option:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+.badge-option:has(input:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+}
+
+.badge-option input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.error ::deep .icon {
+    flex: none;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+    .actions .btn {
+        flex: 1 1 auto;
+    }
+}
