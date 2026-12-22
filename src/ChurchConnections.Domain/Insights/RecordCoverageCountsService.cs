@@ -24,7 +24,7 @@ public sealed class RecordCoverageCountsService(
     /// <inheritdoc />
     public async Task<bool> RecordAsync(int churchId, CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = ChurchDay.Today(time);
         var month = new DateOnly(today.Year, today.Month, 1);
         var factory = new ChurchContextFactory(options, time, churchId);
 

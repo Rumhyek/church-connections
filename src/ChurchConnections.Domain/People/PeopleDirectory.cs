@@ -50,7 +50,7 @@ public sealed record DirectoryMembershipStatus(int Id, string Name, bool CountsA
 /// <param name="HouseholdId">Their Household.</param>
 /// <param name="Name">Their full name.</param>
 /// <param name="MembershipStatusId">Their Membership status.</param>
-/// <param name="IsActive">Whether the Membership status counts as active.</param>
+/// <param name="CountsAsActive">Whether the Membership status counts as active.</param>
 /// <param name="MatchesSearch">Whether the Person matches the search text the directory was loaded with. Always <see langword="true"/> when there was none.</param>
 /// <param name="State">Their worst state across every Rule that covers them or their Household, or <see langword="null"/>.</param>
 /// <param name="IsUncovered">Whether no Rule covers them and they are active.</param>
@@ -63,7 +63,7 @@ public sealed record DirectoryPerson(
     int HouseholdId,
     string Name,
     int MembershipStatusId,
-    bool IsActive,
+    bool CountsAsActive,
     bool MatchesSearch,
     CareState? State,
     bool IsUncovered,

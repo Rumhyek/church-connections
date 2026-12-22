@@ -42,7 +42,7 @@ public sealed class LoadTimelineSetResolverProcessor(
 
         return new TimelineSetResolver(
             care.Snapshot,
-            DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime),
+            ChurchDay.Today(time),
             scope,
             caller.PersonId,
             teams,

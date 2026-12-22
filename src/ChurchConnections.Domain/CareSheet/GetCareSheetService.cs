@@ -42,7 +42,7 @@ public sealed class GetCareSheetService(
 
         var loaded = await snapshots.LoadAsync(cancellationToken);
         var snapshot = loaded.Snapshot;
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
         var team = snapshot.Teams.FirstOrDefault(t => t.Id == teamId) ?? throw new ArgumentException("There is no such Team.", nameof(teamId));
 
         var whole = TeamCare.Build(snapshot, loaded.FineTuning, today, teamId);
@@ -80,9 +80,20 @@ public sealed class GetCareSheetService(
                 lines.Add(Line(name, list.Rows, noCaregiver: false));
             }
 
-            if (standing.NoCaregiver is { } nobody && nobody.Rows.Any(r => r.Rank != CareRank.Need))
+            if (standing.NoCaregiver is { } nobody)
             {
-                lines.Add(Line(NoCaregiverName, nobody.Rows, noCaregiver: true));
+                // Households nobody holds are a summary line to settle at the table, not a visit to print. A Need is a visit
+                // someone has asked for, so one that nobody holds has a sheet of its own and cannot be lost on paper.
+                if (nobody.Rows.Any(r => r.Rank != CareRank.Need))
+                {
+                    lines.Add(Line(NoCaregiverName, nobody.Rows, noCaregiver: true));
+                }
+
+                var needs = nobody.Rows.Where(r => r.Rank == CareRank.Need).ToList();
+                if (needs.Count > 0)
+                {
+                    sheets.Add(new PrintedSheet(NoCaregiverName, teamName, Counts(needs, alwaysShowNeeds: false), false, Groups(needs, row => EntryOf(row, false))));
+                }
             }
 
             summary = lines;
@@ -90,7 +101,7 @@ public sealed class GetCareSheetService(
 
         var marks = sheets.SelectMany(s => s.Groups).SelectMany(g => g.Entries).SelectMany(e => e.Timeline);
         return new PrintedCareSheets(
-            teamId, teamName, team.Type, today.ToString("MMMM yyyy", CultureInfo.InvariantCulture), today, months,
+            teamId, teamName, team.Type, ChurchDay.MonthYear(today), today, months,
             sheets, summary, details.LegendKinds(marks));
     }
 

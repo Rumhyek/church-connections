@@ -13,7 +13,7 @@ public sealed class GetPeopleFiltersService(ILoadPeopleDirectoryProcessor direct
     public async Task<PeopleFilters> GetAsync(bool includeInactive, CancellationToken cancellationToken = default)
     {
         var loaded = await directory.LoadAsync(cancellationToken: cancellationToken);
-        var listed = loaded.Persons.Where(p => includeInactive || p.IsActive).ToList();
+        var listed = loaded.Persons.Where(p => includeInactive || p.CountsAsActive).ToList();
 
         return new PeopleFilters(
             listed.Count(p => p.IsUncovered),

@@ -36,7 +36,7 @@ public sealed class CloseNeedService(
         await authorize.RequireActForTeamAsync(need.TeamId, cancellationToken);
 
         // Whether a Need is open is the rules module's answer: a completed Connection logged from it closes it too.
-        var today = PersonPageClock.Today(time);
+        var today = ChurchDay.Today(time);
         var (snapshot, _) = await snapshots.LoadAsync(cancellationToken);
         if (CareNeeds.OpenNeeds(snapshot, today).All(n => n.Id != needId))
         {

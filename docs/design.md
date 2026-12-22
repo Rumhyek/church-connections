@@ -143,6 +143,7 @@ A Connection on a Timeline is a round badge, 25 px across, with a white picture 
 - Black text on white; background fills are dropped.
 - State is carried by the shape and the word alone.
 - The Care sheet is a page designed for paper, sized in points and inches, not a screen with a print style.
+- Nothing on paper is smaller than 9 pt (a column heading or the legend). Baseline 1 (no text under 16 px) is a rule for screens; on paper the sheet is held in the hand and this is its minimum, in points like the rest of the sheet.
 - Fields not marked for print are omitted (see [ADR 0006](adr/0006-privacy-is-configured-per-field.md)).
 
 ## Rules for using the theme

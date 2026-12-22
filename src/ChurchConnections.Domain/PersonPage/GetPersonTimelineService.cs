@@ -4,6 +4,7 @@ using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Abstractions.Timelines;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Settings;
+using ChurchConnections.Domain.Timelines;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChurchConnections.Domain.PersonPage;
@@ -16,11 +17,13 @@ namespace ChurchConnections.Domain.PersonPage;
 /// <param name="contexts">Makes the context.</param>
 /// <param name="currentAccess">Says there is a current Login.</param>
 /// <param name="fieldAccess">Makes the privacy step.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="time">The clock, for the day to treat as today.</param>
 public sealed class GetPersonTimelineService(
     IDbContextFactory<ChurchConnectionsContext> contexts,
     IGetCurrentAccessProcessor currentAccess,
     IGetFieldAccessProcessor fieldAccess,
+    IGetTimelineLengthService timelineLength,
     TimeProvider time) : IGetPersonTimelineService
 {
     /// <inheritdoc />
@@ -34,9 +37,8 @@ public sealed class GetPersonTimelineService(
             return null;
         }
 
-        var today = PersonPageClock.Today(time);
-        var months = await context.Churches.AsNoTracking()
-            .Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var today = ChurchDay.Today(time);
+        var months = await timelineLength.GetAsync(cancellationToken);
         var from = today.AddMonths(-months);
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
 
@@ -84,11 +86,10 @@ public sealed class GetPersonTimelineService(
                 continue;
             }
 
-            // The band runs to the end date, or for a temporary Circumstance whose review date is still ahead to that
-            // date, and otherwise to today, as the chart's TimelineBand asks.
-            var end = circumstance.EndDate
-                ?? (circumstance.ReviewDate is { } review && review > today ? review : today);
-            bands.Add(new TimelineBand(shown.Label, circumstance.StartDate, end));
+            if (CircumstanceBands.Of(shown.Label, circumstance, today) is { } band)
+            {
+                bands.Add(band);
+            }
         }
 
         return new PersonTimeline(from, today, months, marks, bands);

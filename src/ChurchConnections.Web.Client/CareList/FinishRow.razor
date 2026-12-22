@@ -8,7 +8,7 @@ else if (Row.State is { } state && !Row.IsLoggedToday)
     <StateChip State="state" />
 }
 <a href="@Row.Subject.PersonHref">@Row.Subject.Name</a>
-<span class="small muted">@(Row.Rule?.Name ?? Row.Need?.Text)</span>
+<span class="small muted">@(Row.Rule?.Name ?? (Row.Need is { } need ? CareListWords.NeedWords(need) : null))</span>
 @if (Row.IsLoggedToday)
 {
     <span class="logged"><Icon Name="check" Size="20" /> Logged today</span>

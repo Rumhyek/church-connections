@@ -1,4 +1,17 @@
 using ChurchConnections.Abstractions.Settings;
+using ChurchConnections.Tests.Access;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using ChurchConnections.Domain.CareList;
+using ChurchConnections.Domain.CareSheet;
+using ChurchConnections.Domain.Home;
+using ChurchConnections.Domain.Households;
+using ChurchConnections.Domain.Insights;
+using ChurchConnections.Domain.LogConnection;
+using ChurchConnections.Domain.MyVisits;
+using ChurchConnections.Domain.People;
+using ChurchConnections.Domain.PersonPage;
+using ChurchConnections.Domain.Timelines;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -19,12 +32,19 @@ namespace ChurchConnections.Tests.Data;
 public abstract class DatabaseTest : IAsyncLifetime
 {
     private TestDatabase? database;
+    private readonly List<ServiceProvider> hostProviders = [];
 
     /// <summary>What the test's database starts with.</summary>
     protected virtual DatabaseTemplate Template => DatabaseTemplate.Empty;
 
     /// <summary>The clock handed to every context the test opens. It starts at midday UTC on the invented dataset's reference date.</summary>
     protected internal FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+
+    /// <summary>Every email the Services tried to send.</summary>
+    protected RecordingEmail Email { get; } = new();
+
+    /// <summary>Changes the access options a test's Services see, before the first Service is made.</summary>
+    protected Action<AccessOptions>? ConfigureAccess { get; set; }
 
     /// <summary>The test's database.</summary>
     protected TestDatabase Database => database ?? throw new InvalidOperationException("The database is created before the test runs.");
@@ -35,10 +55,48 @@ public abstract class DatabaseTest : IAsyncLifetime
     /// <inheritdoc />
     public virtual async Task DisposeAsync()
     {
+        foreach (var provider in hostProviders)
+        {
+            await provider.DisposeAsync();
+        }
+
         if (database is not null)
         {
             await database.DisposeAsync();
         }
+    }
+
+    /// <summary>
+    /// Makes a scope holding every Service the host registers, over the test's database, for the church and Login given, with
+    /// the test's <see cref="Clock"/> and <see cref="Email"/>. Pass none for a request nobody has signed in to. This is the one
+    /// composition the Service tests share, so a Service gaining a dependency needs no change to any test base.
+    /// </summary>
+    /// <param name="churchId">The current church, or <see langword="null"/> for none.</param>
+    /// <param name="loginId">The current Login, or <see langword="null"/> for none.</param>
+    /// <returns>A scope the test asks for Services; the test disposes of it with the provider when it ends.</returns>
+    protected IServiceProvider ServicesFor(int? churchId, int? loginId)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(Clock);
+        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(churchId, loginId));
+        services.AddChurchConnectionsDomain(Database.ConnectionString);
+        services.AddSingleton<ISendEmailProcessor>(Email);
+        services.AddChurchConnectionsAccess();
+        services.AddChurchConnectionsSettings();
+        services.AddChurchConnectionsLogConnection();
+        services.AddChurchConnectionsPersonPage();
+        services.AddChurchConnectionsCareList();
+        services.AddChurchConnectionsHome();
+        services.AddChurchConnectionsMyVisits();
+        services.AddChurchConnectionsCareSheet();
+        services.AddChurchConnectionsPeople();
+        services.AddChurchConnectionsTimelines();
+        services.AddChurchConnectionsHouseholds();
+        services.AddChurchConnectionsInsights();
+        services.Configure<AccessOptions>(options => ConfigureAccess?.Invoke(options));
+        var provider = services.BuildServiceProvider();
+        hostProviders.Add(provider);
+        return provider.CreateScope().ServiceProvider;
     }
 
     /// <summary>Opens a context for one church and Login. Pass no church to see what a request with no church sees.</summary>
@@ -70,7 +128,7 @@ public abstract class DatabaseTest : IAsyncLifetime
         var admin = new Login
         {
             UserName = "admin@example.org", NormalizedUserName = "ADMIN@EXAMPLE.ORG", Email = "admin@example.org", NormalizedEmail = "ADMIN@EXAMPLE.ORG",
-            RoleId = adminRoleId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
+            RoleId = adminRoleId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true, LastSignedInAt = Clock.GetUtcNow(),
         };
         context.Logins.Add(admin);
         await context.SaveChangesAsync();

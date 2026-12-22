@@ -259,6 +259,11 @@ namespace ChurchConnections.Domain.Migrations
                         {
                             Id = 9,
                             Name = "MembershipStatus"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Name = "BirthDate"
                         });
                 });
 
@@ -1280,6 +1285,9 @@ namespace ChurchConnections.Domain.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
 
                     b.Property<int>("ChurchId")
                         .HasColumnType("integer");

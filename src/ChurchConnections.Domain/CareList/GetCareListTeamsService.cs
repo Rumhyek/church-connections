@@ -30,7 +30,7 @@ public sealed class GetCareListTeamsService(
         var now = await access.RequireAsync(cancellationToken);
 
         var loaded = await snapshots.LoadAsync(cancellationToken);
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
         var teams = await context.Teams.AsNoTracking()

@@ -32,7 +32,7 @@ public sealed class LoadPeopleDirectoryProcessor(
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
         var loaded = await snapshots.LoadAsync(cancellationToken);
         var snapshot = loaded.Snapshot;
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
         var worst = RuleStates.WorstStateByPerson(snapshot, loaded.FineTuning, today);
         var uncovered = RuleCoverage.Uncovered(snapshot, today).ToHashSet();
         var reviews = CircumstanceReviews.UpForReview(snapshot, loaded.FineTuning, today).ToDictionary(r => r.CircumstanceId);

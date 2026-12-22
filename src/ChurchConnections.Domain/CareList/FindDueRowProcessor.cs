@@ -1,6 +1,7 @@
 using ChurchConnections.Abstractions.CareList;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.RulesModule;
+using ChurchConnections.Domain.Data;
 
 namespace ChurchConnections.Domain.CareList;
 
@@ -26,7 +27,7 @@ public sealed class FindDueRowProcessor(ILoadCareSnapshotProcessor snapshots, Ti
             throw new ArgumentException("The Team is not one of the church's Committee Teams.", nameof(teamId));
         }
 
-        var list = TeamCare.Build(loaded.Snapshot, loaded.FineTuning, CareListDay.Today(time), teamId);
+        var list = TeamCare.Build(loaded.Snapshot, loaded.FineTuning, ChurchDay.Today(time), teamId);
         var row = list.Rows.FirstOrDefault(r => r.Rank != CareRank.Current && Matches(r, target));
         return row is null
             ? throw new ArgumentException("That row is not a due row of the Team's Care list.", nameof(target))

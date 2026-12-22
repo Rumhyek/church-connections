@@ -12,7 +12,7 @@
 {
     <section class="card detail" aria-labelledby="@HeadingId">
         <div class="head">
-            <h3 id="@HeadingId">@card.KindName · @PersonSentences.Date(card.Date, Today)</h3>
+            <h3 id="@HeadingId">@card.KindName · @DateWords.Short(card.Date, Today)</h3>
             <button type="button" class="btn btn-quiet" @onclick="CloseAsync">
                 <Icon Name="close" /> Close
             </button>
@@ -66,9 +66,9 @@
 
     private string HeadingId => $"connection-detail-{ConnectionId}";
 
-    private DateOnly Today => DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+    private DateOnly Today => ClientClock.Today(Time);
 
-    private string Description => card is null ? "this Connection" : $"the {card.KindName} on {PersonSentences.Date(card.Date, Today)}";
+    private string Description => card is null ? "this Connection" : $"the {card.KindName} on {DateWords.Short(card.Date, Today)}";
 
     /// <summary>The Connection to show.</summary>
     [Parameter, EditorRequired] public int ConnectionId { get; set; }

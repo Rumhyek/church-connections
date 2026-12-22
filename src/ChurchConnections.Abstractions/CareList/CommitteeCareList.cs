@@ -27,10 +27,10 @@ public sealed record CareListSubject(bool IsHousehold, string Name, int PersonId
 
 /// <summary>A Need as its row shows it.</summary>
 /// <param name="Id">The Need's identifier.</param>
-/// <param name="Text">What is wanted.</param>
+/// <param name="Text">What is wanted, or <see langword="null"/> when the Need's Reason is Sensitive and the user may not see it: the row then says only the neutral label in <paramref name="Reason"/>.</param>
 /// <param name="Reason">The Need's Reason after field privacy: the Reason, the neutral label for a Sensitive one, or <see langword="null"/> when the Reason field is hidden.</param>
 /// <param name="RaisedOn">The day it was raised.</param>
-public sealed record CareListNeed(int Id, string Text, LabelledItem? Reason, DateOnly RaisedOn);
+public sealed record CareListNeed(int Id, string? Text, LabelledItem? Reason, DateOnly RaisedOn);
 
 /// <summary>A Rule as its row shows it.</summary>
 /// <param name="Id">The Rule's identifier.</param>

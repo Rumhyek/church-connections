@@ -18,6 +18,7 @@ namespace ChurchConnections.Domain.PersonPage;
 /// <param name="currentAccess">Says who is calling and which Teams they coordinate.</param>
 /// <param name="fieldAccess">Makes the privacy step for each Person.</param>
 /// <param name="authorize">Answers what the caller may do, so the page offers only that.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="time">The clock, for the day to treat as today.</param>
 public sealed class GetPersonService(
     IDbContextFactory<ChurchConnectionsContext> contexts,
@@ -25,6 +26,7 @@ public sealed class GetPersonService(
     IGetCurrentAccessProcessor currentAccess,
     IGetFieldAccessProcessor fieldAccess,
     IAuthorizeActionProcessor authorize,
+    IGetTimelineLengthService timelineLength,
     TimeProvider time) : IGetPersonService
 {
     /// <summary>
@@ -45,7 +47,7 @@ public sealed class GetPersonService(
             return null;
         }
 
-        var today = PersonPageClock.Today(time);
+        var today = ChurchDay.Today(time);
         var (snapshot, fineTuning) = await snapshots.LoadAsync(cancellationToken);
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
         var access = scope.For(personId);
@@ -53,8 +55,7 @@ public sealed class GetPersonService(
         var names = await LoadNamesAsync(context, cancellationToken);
         PersonName NameOf(int id) => new(id, names.Persons.TryGetValue(id, out var n) ? n.FullName : string.Empty);
 
-        var timelineMonths = await context.Churches.AsNoTracking()
-            .Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var timelineMonths = await timelineLength.GetAsync(cancellationToken);
 
         // The Rules, the Care lists they sit on, and who is going and who is suggested on each.
         var states = RuleStates.GetStates(snapshot, fineTuning, today)
@@ -102,14 +103,14 @@ public sealed class GetPersonService(
             .Select(need =>
             {
                 var row = lists[need.TeamId].Rows.First(r => r.NeedId == need.Id);
-                var (reason, text) = NeedFacing(access, names, need.ReasonId, names.NeedTexts.GetValueOrDefault(need.Id));
+                var (reason, text) = ReadNeed(access, names, need.ReasonId, need.Id);
                 var suggested = row.GoingCaregiverId is null && suggestions[need.TeamId].TryGetValue(row.Key, out var s) ? NameOf(s.CaregiverId) : null;
                 return new PersonNeedEntry(
                     need.Id, text, reason, need.TeamId, names.Teams.GetValueOrDefault(need.TeamId, string.Empty), need.RaisedOn,
                     row.GoingCaregiverId is { } going ? NameOf(going) : null,
                     row.GoingCaregiverId is { } g && g == caller.PersonId,
                     suggested,
-                    caller.IsAdmin || caller.CoordinatedTeamIds.Contains(need.TeamId));
+                    caller.CanActForTeam(need.TeamId));
             })
             .ToList();
 
@@ -156,7 +157,7 @@ public sealed class GetPersonService(
         var customFields = await LoadCustomFieldsAsync(context, personId, access, cancellationToken);
 
         var permissions = await BuildPermissionsAsync(caller, cancellationToken);
-        var options = await BuildOptionsAsync(context, caller, personId, visibleHeldTypeIds, snapshot, names, cancellationToken);
+        var options = await BuildOptionsAsync(context, caller, personId, access, visibleHeldTypeIds, snapshot, names, cancellationToken);
 
         return new PersonDetail(
             person.Id,
@@ -168,6 +169,7 @@ public sealed class GetPersonService(
             names.Households.GetValueOrDefault(person.HouseholdId, (string.Empty, null)).Address,
             person.Phone,
             person.Email,
+            person.BirthDate,
             today,
             timelineMonths,
             members,
@@ -183,21 +185,10 @@ public sealed class GetPersonService(
             options);
     }
 
-    /// <summary>
-    /// What leaves Domain for a Need's Reason and text. The text is withheld when the Reason is Sensitive and the caller
-    /// has no access to it; a withheld text always comes with the neutral label, even when the Reason field is hidden, so
-    /// the page can still say a Need exists.
-    /// </summary>
-    internal static (LabelledItem? Reason, string? Text) NeedFacing(FieldAccess access, PersonPageNames names, int reasonId, string? text)
+    private static NeedReading ReadNeed(FieldAccess access, PersonPageNames names, int reasonId, int needId)
     {
         var reason = names.Reasons[reasonId];
-        var shown = access.Reason(reasonId, reason.Name, reason.IsSensitive);
-        if (reason.IsSensitive && (shown is null || shown.IsReplacement))
-        {
-            return (shown ?? LabelledItem.Replacement, null);
-        }
-
-        return (shown, text);
+        return access.Need(reasonId, reason.Name, reason.IsSensitive, names.NeedTexts.GetValueOrDefault(needId, string.Empty));
     }
 
     private static PersonCaregiverPart? BuildCaregiverPart(
@@ -214,7 +205,7 @@ public sealed class GetPersonService(
         }
 
         string Household(int householdId) => $"The {names.Households.GetValueOrDefault(householdId, (string.Empty, null)).Name} household";
-        int MemberOf(int householdId) => snapshot.Persons.Where(m => m.HouseholdId == householdId).OrderBy(m => m.Id).First().Id;
+        int MemberOf(int householdId) => snapshot.Persons.Where(m => m.HouseholdId == householdId && !m.IsDeleted).OrderBy(m => m.Id).First().Id;
 
         var standing = snapshot.StandingAssignments
             .Where(s => s.CaregiverId == personId && !s.IsDeleted)
@@ -236,12 +227,12 @@ public sealed class GetPersonService(
                 if (row.NeedId is { } needId)
                 {
                     var need = needs[needId];
-                    var (_, text) = NeedFacing(scope.For(need.PersonId), names, need.ReasonId, names.NeedTexts.GetValueOrDefault(needId));
-                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, null, null, text));
+                    var (reason, text) = ReadNeed(scope.For(need.PersonId), names, need.ReasonId, needId);
+                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, null, null, text, reason));
                 }
                 else
                 {
-                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, row.State!.State, names.Rules.GetValueOrDefault(row.RuleId!.Value, string.Empty), null));
+                    assignments.Add(new PersonAssignmentEntry(teamName, who, link, row.State!.State, names.Rules.GetValueOrDefault(row.RuleId!.Value, string.Empty), null, null));
                 }
             }
         }
@@ -273,8 +264,8 @@ public sealed class GetPersonService(
     {
         var mayChange = await authorize.MayChangeCircumstanceOrPreferenceAsync(cancellationToken);
         var mayChangeSettings = await authorize.MayChangeSettingsAsync(cancellationToken);
-        var canLog = caller.IsAdmin || (caller.PersonId is not null && caller.CaregiverTeamIds.Count > 0);
-        var canRaise = caller.IsAdmin || caller.CoordinatedTeamIds.Count > 0;
+        var canLog = caller.MayLogConnections;
+        var canRaise = caller.CanActForSomeTeam;
         return new PersonPermissions(canLog, mayChange, mayChange, canRaise, mayChangeSettings);
     }
 
@@ -282,20 +273,22 @@ public sealed class GetPersonService(
         ChurchConnectionsContext context,
         CurrentAccess caller,
         int personId,
+        FieldAccess access,
         HashSet<int> visibleHeldTypeIds,
         CareSnapshot snapshot,
         PersonPageNames names,
         CancellationToken cancellationToken)
     {
-        var mayChange = caller.IsAdmin || caller.CoordinatedTeamIds.Count > 0;
+        var mayChange = caller.CanActForSomeTeam;
 
         // Circumstance types, Reasons and Caregivers are offered by name to a caller who may use the form: they must be
-        // able to choose one, so the privacy of the Reason and Circumstance fields does not hide a choice. Types the
-        // Person already has are left out, as far as the caller can see them: leaving out one they cannot see would show
-        // it is there, so adding a hidden duplicate is refused instead.
+        // able to choose one, so the privacy of the Reason and Circumstance fields does not hide a choice, except that a
+        // Sensitive type is offered only for a Person whose Sensitive Circumstances the caller may see. Types the Person
+        // already has are left out, as far as the caller can see them: leaving out one they cannot see would show it is
+        // there, so adding a hidden duplicate is answered as if it were added.
         var circumstanceTypes = mayChange
             ? (await context.CircumstanceTypes.AsNoTracking().OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToListAsync(cancellationToken))
-                .Where(t => !visibleHeldTypeIds.Contains(t.Id))
+                .Where(t => !visibleHeldTypeIds.Contains(t.Id) && access.MayNameCircumstanceType(t.IsSensitive))
                 .Select(t => new PersonCircumstanceOption(t.Id, t.Name, t.IsTemporary, t.DefaultReviewDays))
                 .ToList()
             : [];

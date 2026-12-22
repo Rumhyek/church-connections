@@ -53,7 +53,7 @@ public class ReadImportFileTests : ImportTest
         ], []);
         await admin.Scope.GetRequiredService<IConfirmImportService>().ConfirmAsync(request);
 
-        var second = await admin.ReadAsync(Csv(header + ",Birthday", rows.Select(r => r + ",1 Jan").ToArray()));
+        var second = await admin.ReadAsync(Csv(header + ",Pew", rows.Select(r => r + ",12").ToArray()));
         Assert.Equal(ImportTarget.Standard(StandardImportField.SourcePersonId), second.Columns.Single(c => c.Name == "Ref").Target);
         Assert.Equal(ImportTarget.DoNotBringIn, second.Columns.Single(c => c.Name == "Place").Target);
         Assert.False(second.Columns.Single(c => c.Name == "Place").IsNew);
@@ -62,7 +62,7 @@ public class ReadImportFileTests : ImportTest
         var envelope = second.Columns.Single(c => c.Name == "Envelope");
         Assert.Equal(ImportTargetKind.CustomField, envelope.Target.Kind);
         Assert.Contains(second.TargetOptions, o => o.Target == envelope.Target);
-        Assert.True(second.Columns.Single(c => c.Name == "Birthday").IsNew);
+        Assert.True(second.Columns.Single(c => c.Name == "Pew").IsNew);
     }
 
     [Fact]

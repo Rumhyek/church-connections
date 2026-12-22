@@ -17,24 +17,10 @@ namespace ChurchConnections.Tests.Settings;
 /// </summary>
 public abstract class SettingsSectionsTest : RulesTest
 {
-    private readonly List<ServiceProvider> sectionProviders = [];
-
     /// <summary>Makes a scope for a Login with the Settings, Care list, Log and Person Services registered.</summary>
     protected IServiceProvider Call(TestChurch church, int loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddSingleton<ISendEmailProcessor>(Email);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsSettings();
-        services.AddChurchConnectionsCareList();
-        services.AddChurchConnectionsLogConnection();
-        services.AddChurchConnectionsPersonPage();
-        var provider = services.BuildServiceProvider();
-        sectionProviders.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Makes a scope for the church's Admin Login with every page's Services registered.</summary>
@@ -48,16 +34,5 @@ public abstract class SettingsSectionsTest : RulesTest
         var privacy = await context.FieldPrivacies.Include(p => p.Roles).SingleAsync(p => p.BuiltInField == field);
         privacy.Roles.Add(new FieldPrivacyRole { RoleId = roleId });
         await context.SaveChangesAsync();
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in sectionProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
     }
 }

@@ -217,6 +217,19 @@ public class GetTimelinesRowTests : TimelinesTest
     }
 
     [Fact]
+    public async Task The_Mood_flag_of_a_Connection_is_decided_for_all_its_Visitees_together_so_it_shows_on_every_row_of_the_Connection()
+    {
+        var scene = await SceneAsync();
+        await AddConnectionAsync(scene.Church, scene.Quin, "We Care Committee", Today.AddDays(-12), [scene.Olga, scene.Rue], arrival: 3, departure: 4);
+
+        // Olga is on Quin's Team and Rue is not: the Connection is seen through Olga, on Rue's row as well.
+        var table = await TableAsync(As(scene.Church, scene.QuinLogin), TimelineSet.Everyone);
+
+        Assert.True(RowOf(table, scene.Olga).Marks.Single().MoodRecorded);
+        Assert.True(RowOf(table, scene.Rue).Marks.Single().MoodRecorded);
+    }
+
+    [Fact]
     public async Task With_the_Team_Coordinator_column_closed_for_Mood_a_Coordinator_gets_no_Mood_flag_on_any_row()
     {
         var scene = await SceneAsync();

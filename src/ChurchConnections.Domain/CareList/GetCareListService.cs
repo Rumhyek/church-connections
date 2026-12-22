@@ -21,6 +21,7 @@ namespace ChurchConnections.Domain.CareList;
 /// <param name="access">Says who is calling.</param>
 /// <param name="authorize">Asks whether the caller may see Care lists.</param>
 /// <param name="fieldAccess">Makes the privacy scope for the read.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="time">The clock.</param>
 public sealed class GetCareListService(
     IDbContextFactory<ChurchConnectionsContext> contexts,
@@ -28,6 +29,7 @@ public sealed class GetCareListService(
     IGetCurrentAccessProcessor access,
     IAuthorizeActionProcessor authorize,
     IGetFieldAccessProcessor fieldAccess,
+    IGetTimelineLengthService timelineLength,
     TimeProvider time) : IGetCareListService
 {
     /// <inheritdoc />
@@ -39,7 +41,7 @@ public sealed class GetCareListService(
 
         var loaded = await snapshots.LoadAsync(cancellationToken);
         var snapshot = loaded.Snapshot;
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
         var team = snapshot.Teams.FirstOrDefault(t => t.Id == teamId);
         if (team is null || team.Type != TeamType.Committee)
         {
@@ -53,7 +55,7 @@ public sealed class GetCareListService(
         var loggedBy = KeepRowsLoggedToday(snapshot, list, teamId, today, keepRowKeys ?? [], rows);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
-        var months = await context.Churches.Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var months = await timelineLength.GetAsync(cancellationToken);
         var names = await LoadNamesAsync(context, snapshot, rows, cancellationToken);
         var detail = await DetailLoader.LoadAsync(context, snapshot, rows, today, months, scope, names, cancellationToken);
 
@@ -71,12 +73,12 @@ public sealed class GetCareListService(
             loggedBy.GetValueOrDefault(row.Key),
             loggedBy.ContainsKey(row.Key))).ToList();
 
-        var mayAct = now.IsAdmin || now.CoordinatedTeamIds.Contains(teamId);
+        var mayAct = now.CanActForTeam(teamId);
         return new CommitteeCareList(
-            teamId, await TeamNameAsync(context, teamId, cancellationToken), today.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
+            teamId, await TeamNameAsync(context, teamId, cancellationToken), ChurchDay.MonthYear(today),
             list.NeedCount, list.OverdueCount, list.DueSoonCount,
             careRows, caregivers, months, today,
-            mayAct, mayAct || (now.PersonId is not null && now.CaregiverTeamIds.Count > 0));
+            mayAct, now.MayLogOnTeam(teamId));
     }
 
     private static Task<string> TeamNameAsync(ChurchConnectionsContext context, int teamId, CancellationToken cancellationToken) =>

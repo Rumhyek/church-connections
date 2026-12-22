@@ -21,21 +21,10 @@ public abstract class CareListTest : AccessTest
     /// <summary>The day the clock stands on.</summary>
     protected static readonly DateOnly Today = new(2026, 12, 20);
 
-    private readonly List<ServiceProvider> careProviders = [];
-
     /// <summary>Makes a scope for a Login, with the Care list Services registered.</summary>
     protected IServiceProvider Call(TestChurch church, int loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddSingleton<ISendEmailProcessor>(Email);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsCareList();
-        var provider = services.BuildServiceProvider();
-        careProviders.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>
@@ -111,15 +100,4 @@ public abstract class CareListTest : AccessTest
 
     /// <summary>Makes a scope for the church's Admin.</summary>
     protected IServiceProvider CallAsAdmin(TestChurch church) => Call(church, church.AdminLoginId);
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in careProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
-    }
 }

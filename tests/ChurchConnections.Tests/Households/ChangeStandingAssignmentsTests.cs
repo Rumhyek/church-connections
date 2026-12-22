@@ -34,6 +34,28 @@ public class ChangeStandingAssignmentsTests : HouseholdsTest
     }
 
     [Fact]
+    public async Task A_Household_held_by_a_Caregiver_since_removed_from_the_Team_reads_as_having_none_and_can_be_given_to_someone()
+    {
+        var (scene, households) = await StartAsync(1);
+        await AddStandingAsync(scene.Church, scene.Team, scene.Cara, households[0]);
+        await using (var context = scene.Church.Context())
+        {
+            (await context.TeamCaregivers.SingleAsync(c => c.TeamId == scene.Team && c.PersonId == scene.Cara)).IsDeleted = true;
+            await context.SaveChangesAsync();
+        }
+
+        var page = await ReadAsCoordinatorAsync(scene);
+        var result = await ChangeAsync(scene, new StandingChange(households[0], null, scene.Ben));
+        var visits = await GetAsAdminAsync(scene);
+
+        Assert.Null(page.Households.Single().CaregiverId);
+        Assert.Equal(1, page.NoCaregiverCount);
+        Assert.Equal(StandingChangeOutcome.Applied, result.Outcome);
+        Assert.Equal([scene.Ben], (await ReadAsCoordinatorAsync(scene)).Households.Select(h => h.CaregiverId!.Value).ToArray());
+        Assert.Null(visits.NoCaregiver);
+    }
+
+    [Fact]
     public async Task Moving_a_Household_ends_the_old_Standing_assignment_and_starts_a_new_one()
     {
         var (scene, households) = await StartAsync(1);

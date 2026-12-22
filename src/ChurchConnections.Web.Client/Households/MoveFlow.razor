@@ -54,7 +54,7 @@
             <p class="muted">@household.FirstPersonName@(household.Address is null ? "" : $" · {household.Address}")</p>
             <p>
                 Now with <strong>@(household.CaregiverName ?? HouseholdsWords.NoCaregiverYet)</strong>.
-                @(household.LastConnectionDate is { } last ? $"Last Connection {last.ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}; it keeps its history and its due date." : "It keeps its history and its due date.")
+                @(household.LastConnectionDate is { } last ? $"Last Connection {DateWords.Full(last)}; it keeps its history and its due date." : "It keeps its history and its due date.")
             </p>
         </div>
         <p class="ask">Who should visit them instead?</p>

@@ -27,7 +27,7 @@ public sealed class GetImportStatusService(
         var reminderDays = await context.Churches.Where(c => c.Id == context.CurrentChurchId).Select(c => c.ImportReminderDays).SingleAsync(cancellationToken);
         var last = await context.ImportRuns.AsNoTracking().OrderByDescending(r => r.RanAt).ThenByDescending(r => r.Id)
             .Select(r => new { r.Id, r.RanAt }).FirstOrDefaultAsync(cancellationToken);
-        var age = ImportAge.Of(last is null ? null : DateOnly.FromDateTime(last.RanAt.UtcDateTime), DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), reminderDays);
+        var age = ImportAge.Of(last is null ? null : ChurchDay.Of(last.RanAt), ChurchDay.Today(time), reminderDays);
 
         var flagged = last is null
             ? 0

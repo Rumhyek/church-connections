@@ -46,7 +46,7 @@ public sealed class MakeAssignmentService(
             PersonId = target.PersonId,
             HouseholdId = target.HouseholdId,
             NeedId = target.NeedId,
-            MadeOn = CareListDay.Today(time),
+            MadeOn = ChurchDay.Today(time),
             MadeByLoginId = now.LoginId,
         });
         await context.SaveChangesAsync(cancellationToken);

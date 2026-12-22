@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.Home;
 using ChurchConnections.Abstractions.Settings;
@@ -92,7 +93,7 @@ public static class HomeWords
     /// <param name="row">The row.</param>
     /// <returns>For example "Elders" or "We Care Committee · your Assignment".</returns>
     public static string TeamLabel(HomeRow row) =>
-        row.Team.Type == TeamType.Committee && !row.IsStandingAssignment ? $"{row.Team.Name} · your Assignment" : row.Team.Name;
+        row.Team.Type == TeamType.Committee && row.IsAssignment ? $"{row.Team.Name} · your Assignment" : row.Team.Name;
 
     /// <summary>Why a row is there, in plain words.</summary>
     /// <param name="row">The row.</param>
@@ -102,6 +103,11 @@ public static class HomeWords
         if (row.IsNeed)
         {
             var raised = row.DaysSinceRaised is > 0 and var days ? $"raised {CareListWords.Span(days)} ago" : "raised today";
+            if (row.NeedText is null)
+            {
+                return $"A {row.NeedReason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel} · {raised}";
+            }
+
             return row.NeedReason is { } reason ? $"{row.NeedText} · {reason.Label} · {raised}" : $"{row.NeedText} · {raised}";
         }
 
@@ -142,7 +148,7 @@ public static class HomeWords
     {
         var what = review.Circumstance?.Label ?? "A Circumstance";
         var when = review.DaysUntilReview < 0 ? "was due" : "due";
-        return $"{what} · review {when} {CareListWords.Date(review.ReviewDate)}";
+        return $"{what} · review {when} {DateWords.Full(review.ReviewDate)}";
     }
 
     /// <summary>The words under the days-since-Import figure.</summary>
@@ -150,5 +156,5 @@ public static class HomeWords
     /// <returns>"Time for a new Import" once past the reminder age, otherwise the date of the last Import.</returns>
     public static string ImportSub(HomeImport import) =>
         import.IsPastReminder ? "Time for a new Import"
-        : import.LastImportOn is { } date ? $"On {CareListWords.Date(date)}" : "No Import yet";
+        : import.LastImportOn is { } date ? $"On {DateWords.Full(date)}" : "No Import yet";
 }

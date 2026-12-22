@@ -141,6 +141,7 @@ internal static class ImportPlanner
 
         string Cell(IReadOnlyList<string> row, StandardImportField field) => fieldColumn.TryGetValue(field, out var i) ? row[i] : "";
         bool Maps(StandardImportField field) => fieldColumn.ContainsKey(field);
+        DateOnly? BirthDateOf(IReadOnlyList<string> row) => TryReadBirthDate(Cell(row, StandardImportField.BirthDate), out var date) ? date : null;
 
         // ---- Rows that cannot be used.
         var rowsById = new Dictionary<string, List<int>>(StringComparer.Ordinal);
@@ -176,6 +177,16 @@ internal static class ImportPlanner
             else if (Cell(row, StandardImportField.FirstName).Length == 0 || Cell(row, StandardImportField.LastName).Length == 0)
             {
                 plan.UnusableRows.Add(new ImportUnusableRow(number, "It has no first name or no last name."));
+            }
+            else if (Maps(StandardImportField.BirthDate) && Cell(row, StandardImportField.BirthDate) is { Length: > 0 } birth
+                && (!TryReadBirthDate(birth, out var born) || born > today))
+            {
+                plan.UnusableRows.Add(new ImportUnusableRow(number, "Its birth date is not a date in the past. Use year-month-day, such as 1950-03-27."));
+            }
+            else if (personBySourceId.TryGetValue(id, out var removed) && removed.IsDeleted)
+            {
+                // The Person is still held (their history stays), so the row can be neither a new Person nor an update of someone no one can see.
+                plan.UnusableRows.Add(new ImportUnusableRow(number, "This person was removed from the directory. An Import does not bring them back."));
             }
             else
             {
@@ -322,6 +333,12 @@ internal static class ImportPlanner
                     changed.Add(ImportWords.Email);
                 }
 
+                if (Maps(StandardImportField.BirthDate) && person.BirthDate != BirthDateOf(row))
+                {
+                    person.BirthDate = BirthDateOf(row);
+                    changed.Add(ImportWords.BirthDate);
+                }
+
                 var household = Resolve(row, person, last);
                 if (!ReferenceEquals(household, person.Household))
                 {
@@ -385,6 +402,7 @@ internal static class ImportPlanner
                     FirstName = first, LastName = last, SourceSystemId = sourceSystem.Id, SourcePersonId = sourceId, Household = household,
                     MembershipStatusId = statusId ?? 0, MembershipStatusSetOn = today,
                     Phone = Blank(Cell(row, StandardImportField.Phone)), Email = Blank(Cell(row, StandardImportField.Email)),
+                    BirthDate = Maps(StandardImportField.BirthDate) ? BirthDateOf(row) : null,
                 };
                 context.Persons.Add(created);
                 foreach (var (index, _, _) in customColumns.Where(c => row[c.Index].Length > 0))
@@ -412,4 +430,8 @@ internal static class ImportPlanner
     }
 
     private static string? Blank(string value) => value.Length == 0 ? null : value;
+
+    /// <summary>Reads a birth date: year-month-day, or the month/day/year an American export writes. A blank cell is no date.</summary>
+    private static bool TryReadBirthDate(string text, out DateOnly date) =>
+        DateOnly.TryParseExact(text.Trim(), ["yyyy-MM-dd", "M/d/yyyy"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out date);
 }

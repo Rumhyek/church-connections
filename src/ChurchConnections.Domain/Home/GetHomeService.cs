@@ -3,6 +3,7 @@ using ChurchConnections.Abstractions.Home;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.Import;
 using ChurchConnections.Domain.RulesModule;
 using ChurchConnections.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -40,7 +41,7 @@ public sealed class GetHomeService(
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
         var loaded = await snapshots.LoadAsync(cancellationToken);
         var snapshot = loaded.Snapshot;
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
         var teamRows = await context.Teams.AsNoTracking()
@@ -135,9 +136,7 @@ public sealed class GetHomeService(
         var waiting = decideTeams.Select(t =>
         {
             var care = careByTeam[t.TeamId];
-            var rows = t.Type == TeamType.Standing
-                ? TeamCare.HouseholdsWithNoCaregiver(loaded.Snapshot, care.Rows)
-                : TeamCare.NoOneGoing(care.Rows);
+            var rows = TeamCare.Waiting(loaded.Snapshot, care);
             return new HomeTeamWaiting(t, rows.Count, rows.Take(WaitingGroupRows).Select(builder.Build).ToList());
         }).ToList();
 
@@ -156,12 +155,17 @@ public sealed class GetHomeService(
         var types = await context.CircumstanceTypes.IncludingDeleted().AsNoTracking()
             .ToDictionaryAsync(t => t.Id, t => (t.Name, t.IsSensitive), cancellationToken);
 
-        return reviews.Select(r =>
-        {
-            var typeId = typeOf[r.CircumstanceId];
-            var (typeName, sensitive) = types[typeId];
-            return new HomeReview(r.PersonId, names.PersonName(r.PersonId), scope.For(r.PersonId).Circumstance(typeId, typeName, sensitive), r.ReviewDate, r.DaysUntilReview);
-        }).ToList();
+        // A Circumstance the user may not see at all (the field is hidden for that Person) is not listed, and so does not
+        // name the Person: the People page counts only the ones it may show, and Home agrees.
+        return reviews
+            .Select(r =>
+            {
+                var typeId = typeOf[r.CircumstanceId];
+                var (typeName, sensitive) = types[typeId];
+                return new HomeReview(r.PersonId, names.PersonName(r.PersonId), scope.For(r.PersonId).Circumstance(typeId, typeName, sensitive), r.ReviewDate, r.DaysUntilReview);
+            })
+            .Where(r => r.Circumstance is not null)
+            .ToList();
     }
 
     private static async Task<IReadOnlyList<HomeUncovered>> UncoveredAsync(
@@ -182,7 +186,8 @@ public sealed class GetHomeService(
             .Select(r => new { r.Id, r.RanAt }).FirstOrDefaultAsync(cancellationToken);
         if (last is null)
         {
-            return new HomeImport([], null, null, reminderDays, true);
+            var never = ImportAge.Of(null, today, reminderDays);
+            return new HomeImport([], null, never.Days, reminderDays, never.IsPastReminder);
         }
 
         var flags = await context.ImportFlags.AsNoTracking()
@@ -190,10 +195,10 @@ public sealed class GetHomeService(
             .OrderBy(f => f.Id)
             .Select(f => new { f.PersonId, f.Description })
             .ToListAsync(cancellationToken);
-        var ranOn = DateOnly.FromDateTime(last.RanAt.UtcDateTime);
-        var days = today.DayNumber - ranOn.DayNumber;
+        var ranOn = ChurchDay.Of(last.RanAt);
+        var age = ImportAge.Of(ranOn, today, reminderDays);
         return new HomeImport(
             flags.Where(f => names.Knows(f.PersonId)).Select(f => new HomeFlagged(f.PersonId, names.PersonName(f.PersonId), f.Description)).ToList(),
-            ranOn, days, reminderDays, days > reminderDays);
+            ranOn, age.Days, reminderDays, age.IsPastReminder);
     }
 }

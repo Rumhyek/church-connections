@@ -20,7 +20,7 @@ public sealed class EndCircumstanceService(
         await authorize.RequireChangeCircumstanceOrPreferenceAsync(cancellationToken);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
-        var today = PersonPageClock.Today(time);
+        var today = ChurchDay.Today(time);
         var circumstance = await context.Circumstances.SingleOrDefaultAsync(c => c.Id == circumstanceId, cancellationToken);
         if (circumstance is null || (circumstance.EndDate is { } ended && ended < today))
         {

@@ -71,17 +71,19 @@ internal sealed class HomeRowBuilder
         var name = isHousehold ? names.HouseholdName(row.Subject.Id) : names.PersonName(row.Subject.Id);
         var team = teams[row.TeamId];
         var standing = row.GoingSource == GoingSource.StandingAssignment;
+        var assigned = row.GoingSource == GoingSource.Assignment;
 
         if (row.NeedId is { } needId)
         {
             var (need, reasonName, sensitive) = needs[needId];
+            var reading = scope.For(need.PersonId).Need(need.ReasonId, reasonName, sensitive, need.Text);
             return new HomeRow(
-                row.Subject.Id, false, name, personId, team, standing, true, null, null, null, need.Id, need.Text,
-                scope.For(need.PersonId).Reason(need.ReasonId, reasonName, sensitive), null, today.DayNumber - need.RaisedOn.DayNumber);
+                row.Subject.Id, false, name, personId, team, standing, assigned, true, null, null, null, need.Id, reading.Text,
+                reading.Reason, null, today.DayNumber - need.RaisedOn.DayNumber);
         }
 
         return new HomeRow(
-            row.Subject.Id, isHousehold, name, personId, team, standing, false, row.State!.State, row.RuleId,
+            row.Subject.Id, isHousehold, name, personId, team, standing, assigned, false, row.State!.State, row.RuleId,
             row.RuleId is { } ruleId ? ruleNames.GetValueOrDefault(ruleId) : null, null, null, null, row.State.DaysUntilDue, null);
     }
 }

@@ -60,13 +60,17 @@ public class LoginAdministrationTests : AccessTest
         Assert.Equal(first, result.LoginId);
     }
 
-    [Fact]
-    public async Task An_email_that_is_not_an_address_is_not_valid_and_sends_nothing()
+    [Theory]
+    [InlineData("not an email")]
+    [InlineData("name@example")]
+    [InlineData("name@.example")]
+    [InlineData("name@example.")]
+    public async Task An_email_that_is_not_an_address_is_not_valid_and_sends_nothing(string email)
     {
         var church = await NewChurchAsync();
 
         var result = await AsAdmin(church).GetRequiredService<IInviteLoginService>()
-            .InviteAsync(new InviteLoginRequest("not an email", await RoleIdAsync(church, "Viewer")));
+            .InviteAsync(new InviteLoginRequest(email, await RoleIdAsync(church, "Viewer")));
 
         Assert.Equal(InviteLoginOutcome.EmailNotValid, result.Outcome);
         Assert.Empty(Email.Sent);
@@ -188,6 +192,31 @@ public class LoginAdministrationTests : AccessTest
         Assert.Equal(ChangeLoginRoleOutcome.Changed, await AsAdmin(church).GetRequiredService<IChangeLoginRoleService>().ChangeAsync(church.AdminLoginId, viewer));
         // The demoted Admin is a Viewer now, so only the second Admin may act, and it is the last again.
         Assert.Equal(RemoveLoginOutcome.LastAdmin, await As(church.Id, second).GetRequiredService<IRemoveLoginService>().RemoveAsync(second));
+    }
+
+    [Fact]
+    public async Task An_unused_Admin_invitation_is_not_another_Admin_so_the_one_signed_in_Admin_stays_the_last()
+    {
+        var church = await NewChurchAsync();
+        var viewer = await RoleIdAsync(church, "Viewer");
+        var admin = AsAdmin(church);
+        var invited = (await admin.GetRequiredService<IInviteLoginService>()
+            .InviteAsync(new InviteLoginRequest("pending.admin@example.org", await RoleIdAsync(church, "Admin")))).LoginId!.Value;
+
+        Assert.Equal(RemoveLoginOutcome.LastAdmin, await admin.GetRequiredService<IRemoveLoginService>().RemoveAsync(church.AdminLoginId));
+        Assert.Equal(ChangeLoginRoleOutcome.LastAdmin, await admin.GetRequiredService<IChangeLoginRoleService>().ChangeAsync(church.AdminLoginId, viewer));
+        var logins = (await admin.GetRequiredService<IGetLoginsAndRolesService>().GetAsync()).Logins;
+        Assert.True(logins.Single(l => l.LoginId == church.AdminLoginId).IsOnlyAdmin);
+        Assert.False(logins.Single(l => l.LoginId == invited).IsOnlyAdmin);
+
+        // Once the invitation is used it is another Admin, and the first may go.
+        await using (var context = church.Context())
+        {
+            (await context.Logins.SingleAsync(l => l.Id == invited)).LastSignedInAt = Clock.GetUtcNow();
+            await context.SaveChangesAsync();
+        }
+
+        Assert.Equal(ChangeLoginRoleOutcome.Changed, await admin.GetRequiredService<IChangeLoginRoleService>().ChangeAsync(church.AdminLoginId, viewer));
     }
 
     [Fact]

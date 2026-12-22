@@ -21,8 +21,8 @@
             <strong class="@(Row.State is { } s ? StateChip.TextClass(s) : "")">@MyVisitsWords.When(Row, Today)</strong>
             @if (Row.Need is { } need)
             {
-                <span> · @need.Text</span>
-                @if (need.Reason is { } reason)
+                <span> · @CareListWords.NeedWords(need)</span>
+                @if (need.Text is not null && need.Reason is { } reason)
                 {
                     <span class="muted"> (@reason.Label)</span>
                 }

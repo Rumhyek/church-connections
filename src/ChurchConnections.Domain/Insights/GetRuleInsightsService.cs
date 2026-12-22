@@ -13,10 +13,12 @@ namespace ChurchConnections.Domain.Insights;
 /// </summary>
 /// <param name="authorize">Asks whether the current Login holds See Insights.</param>
 /// <param name="worlds">Loads the Rules, names and the snapshot.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="contexts">Makes the context that reads Mood, anchors, the Timeline length and the saved counts.</param>
 public sealed class GetRuleInsightsService(
     IAuthorizeActionProcessor authorize,
     ILoadRuleWorldProcessor worlds,
+    IGetTimelineLengthService timelineLength,
     IDbContextFactory<ChurchConnectionsContext> contexts) : IGetRuleInsightsService
 {
     /// <inheritdoc />
@@ -33,7 +35,7 @@ public sealed class GetRuleInsightsService(
 
         var fineTuning = world.Care.FineTuning;
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
-        var timelineMonths = await context.Churches.AsNoTracking().Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var timelineMonths = await timelineLength.GetAsync(cancellationToken);
         var anchors = await context.MoodAnchors.AsNoTracking().OrderBy(a => a.Face).Select(a => a.Phrase).ToListAsync(cancellationToken);
         var faces = await context.Connections.AsNoTracking()
             .Where(c => c.ArrivalFace != null && c.DepartureFace != null)

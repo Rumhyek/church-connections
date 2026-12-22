@@ -92,6 +92,34 @@ public sealed class FieldAccess
     /// <returns>The type, the neutral label that replaces it, or <see langword="null"/> when the Circumstance field is hidden.</returns>
     public LabelledItem? Circumstance(int typeId, string name, bool isSensitive) => Item(BuiltInField.Circumstance, typeId, name, isSensitive);
 
+    /// <summary>
+    /// Applies the privacy of the Reason field to a Need and its text, the one rule for Need text on every page: the text
+    /// is withheld when the Need's Reason is Sensitive and the caller may not see it in full, and a withheld text always
+    /// comes with the neutral label, even when the Reason field is hidden, so the page can still say a Need exists.
+    /// </summary>
+    /// <param name="reasonId">The Need's Reason.</param>
+    /// <param name="reasonName">The Reason's name.</param>
+    /// <param name="reasonIsSensitive">Whether the Reason is marked Sensitive.</param>
+    /// <param name="text">What the Need asks.</param>
+    /// <returns>The Reason after privacy and the text, or <see langword="null"/> for the text when it is withheld.</returns>
+    public NeedReading Need(int reasonId, string reasonName, bool reasonIsSensitive, string text)
+    {
+        var reason = Reason(reasonId, reasonName, reasonIsSensitive);
+        return reasonIsSensitive && (reason is null || reason.IsReplacement)
+            ? new NeedReading(reason ?? LabelledItem.Replacement, null)
+            : new NeedReading(reason, text);
+    }
+
+    /// <summary>
+    /// Whether the caller may name a Circumstance type for this Person, which is what choosing it on a form or
+    /// answering "the Person already has that" would disclose: any type that is not Sensitive, and a Sensitive one only
+    /// when the Circumstance field and Sensitive items are both visible. Offering or confirming a type the caller may not
+    /// see would let them probe for it.
+    /// </summary>
+    /// <param name="isSensitive">Whether the type is marked Sensitive.</param>
+    /// <returns><see langword="true"/> if the caller may name the type for this Person.</returns>
+    public bool MayNameCircumstanceType(bool isSensitive) => !isSensitive || (CanSee(BuiltInField.Circumstance) && SensitiveInFull);
+
     /// <summary>Applies the privacy of the Mood field to a Connection's Mood.</summary>
     /// <param name="arrivalFace">The face at the start.</param>
     /// <param name="departureFace">The face at the end.</param>
@@ -137,3 +165,8 @@ public sealed class FieldAccess
         return Context == FieldContext.Print ? allowed && rule.MayPrint : allowed;
     }
 }
+
+/// <summary>A Need after field privacy: see <see cref="FieldAccess.Need"/>.</summary>
+/// <param name="Reason">The Reason, the neutral label that replaces it, or <see langword="null"/> when the Reason field is hidden and the text is not withheld.</param>
+/// <param name="Text">What the Need asks, or <see langword="null"/> when it is withheld.</param>
+public sealed record NeedReading(LabelledItem? Reason, string? Text);

@@ -23,8 +23,8 @@
                     <span aria-hidden="true"> · </span>
                     @if (Row.Need is { } need)
                     {
-                        <span><strong>Need:</strong> @need.Text</span>
-                        @if (need.Reason is { } reason)
+                        <span><strong>Need:</strong> @CareListWords.NeedWords(need)</span>
+                        @if (need.Text is not null && need.Reason is { } reason)
                         {
                             <span class="muted"> (@reason.Label)</span>
                         }

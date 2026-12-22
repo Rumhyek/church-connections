@@ -9,6 +9,7 @@ internal static class ImportWords
     public const string LastName = "Last name";
     public const string Phone = "Phone";
     public const string Email = "Email";
+    public const string BirthDate = "Birth date";
     public const string Household = "Household";
     public const string HouseholdName = "Household name";
     public const string Address = "Address";
@@ -22,6 +23,7 @@ internal static class ImportWords
         StandardImportField.LastName => LastName,
         StandardImportField.Phone => Phone,
         StandardImportField.Email => Email,
+        StandardImportField.BirthDate => BirthDate,
         StandardImportField.HouseholdKey => "Source system household ID",
         StandardImportField.HouseholdName => HouseholdName,
         StandardImportField.Address => Address,

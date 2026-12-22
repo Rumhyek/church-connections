@@ -17,6 +17,10 @@ public sealed class RemoveRoleService(
         await authorize.RequireChangeSettingsAsync(cancellationToken);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
+
+        // The same lock as an invitation and a Role change take: a Role is removed only when no Login holds it, and a Login
+        // is given a Role only while it is not removed, so the two cannot interleave.
+        await using var transaction = await LoginAdministration.BeginGuardedChangeAsync(context, cancellationToken);
         var role = await context.Roles.SingleOrDefaultAsync(r => r.Id == roleId, cancellationToken);
         if (role is null)
         {
@@ -37,6 +41,7 @@ public sealed class RemoveRoleService(
         role.IsDeleted = true;
         context.FieldPrivacyRoles.RemoveRange(context.FieldPrivacyRoles.Where(r => r.RoleId == roleId));
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return RemoveRoleOutcome.Removed;
     }
 }

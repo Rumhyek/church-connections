@@ -13,11 +13,13 @@ namespace ChurchConnections.Domain.Timelines;
 /// <param name="authorize">Asks whether the caller may see Timelines.</param>
 /// <param name="currentAccess">Reads the caller's Teams.</param>
 /// <param name="resolvers">Loads the resolver.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="contexts">Makes the context.</param>
 public sealed class GetTimelineSetsService(
     IAuthorizeActionProcessor authorize,
     IGetCurrentAccessProcessor currentAccess,
     ILoadTimelineSetResolverProcessor resolvers,
+    IGetTimelineLengthService timelineLength,
     IDbContextFactory<ChurchConnectionsContext> contexts) : IGetTimelineSetsService
 {
     /// <inheritdoc />
@@ -52,8 +54,7 @@ public sealed class GetTimelineSetsService(
         var kinds = await context.Kinds.AsNoTracking()
             .OrderBy(k => k.SortOrder).ThenBy(k => k.Id)
             .Select(k => new TimelineKindKey(k.Name, k.Picture, k.Color)).ToListAsync(cancellationToken);
-        var months = await context.Churches.AsNoTracking()
-            .Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var months = await timelineLength.GetAsync(cancellationToken);
 
         return new TimelineSetList(
             teams, myHouseholds, Choice(TimelineSet.Everyone, "Everyone"), caregivers, households, circumstanceTypes,

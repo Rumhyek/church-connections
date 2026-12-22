@@ -27,14 +27,18 @@ internal static class LoginAdministration
     private const int AdminLockKind = 1805;
 
     /// <summary>
-    /// Whether another Login that is not removed holds the built-in Admin Role, an unused invitation included. A church
-    /// that would be left with none is locked out of Settings, so the Services that remove or demote an Admin ask this first.
+    /// Whether another Login that is not removed holds the built-in Admin Role and has signed in at least once. An invitation
+    /// nobody has used is not another Admin: nobody can act through it, so a church whose only other Admin is one would be
+    /// locked out of Settings. The Services that remove or demote an Admin ask this first.
     /// </summary>
     public static Task<bool> AnotherAdminExistsAsync(ChurchConnectionsContext context, int loginId, CancellationToken cancellationToken) =>
         context.Logins.AnyAsync(
-            l => l.Id != loginId && !l.IsDeleted && l.Role!.BuiltIn == BuiltInRole.Admin, cancellationToken);
+            l => l.Id != loginId && !l.IsDeleted && l.Role!.BuiltIn == BuiltInRole.Admin && l.LastSignedInAt != null, cancellationToken);
 
-    /// <summary>Whether the Login holds the built-in Admin Role.</summary>
+    /// <summary>
+    /// Whether the Login is an Admin who counts: it holds the built-in Admin Role and has signed in. Removing or demoting an
+    /// unused Admin invitation never leaves the church without an Admin, because it was never one.
+    /// </summary>
     public static Task<bool> IsAdminAsync(ChurchConnectionsContext context, int loginId, CancellationToken cancellationToken) =>
-        context.Logins.AnyAsync(l => l.Id == loginId && l.Role!.BuiltIn == BuiltInRole.Admin, cancellationToken);
+        context.Logins.AnyAsync(l => l.Id == loginId && l.Role!.BuiltIn == BuiltInRole.Admin && l.LastSignedInAt != null, cancellationToken);
 }

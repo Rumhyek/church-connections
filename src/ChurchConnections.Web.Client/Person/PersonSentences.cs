@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.CareList;
 using ChurchConnections.Abstractions.People;
@@ -37,13 +38,6 @@ public static class PersonSentences
         return months >= 18 ? $"{(int)Math.Round(days / 365.0)} years" : $"{months} months";
     }
 
-    /// <summary>A date as "5 Jan", or "5 Jan 2025" when it is not in the year of today.</summary>
-    /// <param name="date">The date.</param>
-    /// <param name="today">Today.</param>
-    /// <returns>The words.</returns>
-    public static string Date(DateOnly date, DateOnly today) =>
-        date.ToString(date.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
-
     /// <summary>How long ago a day was: "today" or "3 weeks ago".</summary>
     /// <param name="date">The day.</param>
     /// <param name="today">Today.</param>
@@ -80,7 +74,7 @@ public static class PersonSentences
     {
         CareState.Overdue => $"was due {Span(-rule.DaysUntilDue)} ago",
         CareState.DueSoon => rule.DaysUntilDue == 0 ? "is due today" : $"is due in {Span(rule.DaysUntilDue)}",
-        _ => $"is not due until {Date(rule.Due, today)}",
+        _ => $"is not due until {DateWords.Short(rule.Due, today)}",
     };
 
     /// <summary>
@@ -129,12 +123,18 @@ public static class PersonSentences
     /// <returns>The words.</returns>
     public static string NeedWords(PersonNeedEntry need) => need.Text ?? $"A {need.Reason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel}";
 
+    /// <summary>The words that stand for a Need an Assignment is for: its text, or when its text is withheld the Reason's neutral label.</summary>
+    /// <param name="assignment">The Assignment.</param>
+    /// <returns>The words.</returns>
+    public static string NeedWords(PersonAssignmentEntry assignment) =>
+        assignment.NeedText ?? $"A {assignment.NeedReason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel}";
+
     /// <summary>The review date beside a Circumstance chip: "review 5 Jan" or "up for review 5 Jan". Empty for an ongoing one.</summary>
     /// <param name="circumstance">The Circumstance.</param>
     /// <param name="today">Today.</param>
     /// <returns>The words, or <see langword="null"/>.</returns>
     public static string? Review(PersonCircumstanceEntry circumstance, DateOnly today) => circumstance.ReviewDate is { } review
-        ? (circumstance.UpForReview ? $"up for review {Date(review, today)}" : $"review {Date(review, today)}")
+        ? (circumstance.UpForReview ? $"up for review {DateWords.Short(review, today)}" : $"review {DateWords.Short(review, today)}")
         : null;
 
     /// <summary>The Preference as a sentence for the briefing, or <see langword="null"/> for none.</summary>
@@ -160,12 +160,12 @@ public static class PersonSentences
     };
 
     /// <summary>
-    /// The address Directions opens: a search on OpenStreetMap, which needs no account or key. Only the Household's
-    /// address is sent. This is the one place the map service is named, because it is undecided (a privacy choice).
+    /// The address Directions opens: Google Maps directions to the Household's address, from wherever the person is. Only the
+    /// Household's address is sent. This is the one place the map service is named.
     /// </summary>
     /// <param name="address">The Household's address.</param>
     /// <returns>The address of the map.</returns>
-    public static string DirectionsAddress(string address) => $"https://www.openstreetmap.org/search?query={Uri.EscapeDataString(address)}";
+    public static string DirectionsAddress(string address) => $"https://www.google.com/maps/dir/?api=1&destination={Uri.EscapeDataString(address)}";
 
     /// <summary>The address of Log a Connection with this Person already chosen as the Visitee.</summary>
     /// <param name="personId">The Person.</param>

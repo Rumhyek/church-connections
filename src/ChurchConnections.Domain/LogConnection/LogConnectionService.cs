@@ -44,7 +44,7 @@ public sealed class LogConnectionService(
             LoggedByLoginId = caller.LoginId,
             LoggedAt = time.GetUtcNow(),
         };
-        await apply.ApplyAsync(context, connection, ConnectionDetails.From(request), caller, keepUnseenMood: false, cancellationToken);
+        await apply.ApplyAsync(context, connection, ConnectionDetails.From(request), caller, keepUnseenMood: false, keepUnseenNote: false, cancellationToken);
         context.Connections.Add(connection);
         await context.SaveChangesAsync(cancellationToken);
 

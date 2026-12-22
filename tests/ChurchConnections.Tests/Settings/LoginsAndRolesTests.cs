@@ -52,6 +52,9 @@ public class LoginsAndRolesTests : AccessTest
         await using (var context = Context(churchId))
         {
             loginId = await context.Logins.Select(l => l.Id).SingleAsync();
+            // The first Admin signs in with a code before they can read this page.
+            (await context.Logins.SingleAsync(l => l.Id == loginId)).LastSignedInAt = Clock.GetUtcNow();
+            await context.SaveChangesAsync();
         }
 
         var section = await ReadAsync(As(churchId, loginId));
@@ -439,6 +442,31 @@ public class LoginsAndRolesTests : AccessTest
     }
 
     [Fact]
+    public async Task Inviting_changing_a_Role_and_removing_a_Login_are_refused_to_a_Viewer_a_custom_Role_and_a_Teams_Coordinator()
+    {
+        var church = await NewChurchAsync();
+        var viewer = await AddLoginAsync(church, "viewer.logins@example.org");
+        var customRole = await AddCustomRoleAsync(church, "Everything but Settings", Permission.SeeCareLists, Permission.SeeTimelines, Permission.SeeInsights);
+        var custom = await AddLoginAsync(church, "custom.logins@example.org", roleId: customRole);
+        var coordinator = await church.AddPersonAsync("Cory", "Coordinator");
+        await church.AddTeamAsync("Coordinated Team", TeamType.Committee, coordinator);
+        var coordinating = await AddLoginAsync(church, "coordinator.logins@example.org", personId: coordinator);
+        var viewerRole = await RoleIdAsync(church, "Viewer");
+
+        foreach (var login in new[] { viewer, custom, coordinating })
+        {
+            var scope = As(church.Id, login);
+            await Assert.ThrowsAsync<NotPermittedException>(() => scope.GetRequiredService<IInviteLoginService>().InviteAsync(new InviteLoginRequest("someone@example.org", viewerRole)));
+            await Assert.ThrowsAsync<NotPermittedException>(() => scope.GetRequiredService<IChangeLoginRoleService>().ChangeAsync(viewer, customRole));
+            await Assert.ThrowsAsync<NotPermittedException>(() => scope.GetRequiredService<IRemoveLoginService>().RemoveAsync(viewer));
+        }
+
+        var read = await ReadAsync(AsAdmin(church));
+        Assert.DoesNotContain(read.Logins, l => l.Email == "someone@example.org");
+        Assert.Equal(viewerRole, read.Logins.Single(l => l.LoginId == viewer).RoleId);
+    }
+
+    [Fact]
     public async Task Adding_a_Role_is_refused_to_a_Viewer()
     {
         var church = await NewChurchAsync();
@@ -481,6 +509,32 @@ public class LoginsAndRolesTests : AccessTest
         Assert.Equal(RemoveRoleOutcome.BuiltIn, await remove.RemoveAsync(await RoleIdAsync(church, "Admin")));
         Assert.Equal(RemoveRoleOutcome.NotFound, await remove.RemoveAsync(999_999));
         Assert.Equal(3, (await ReadAsync(AsAdmin(church))).Roles.Count);
+    }
+
+    [Fact]
+    public async Task Removing_a_Role_and_giving_the_Role_to_someone_wait_for_each_other_so_a_Login_never_holds_a_removed_Role()
+    {
+        var church = await NewChurchAsync();
+        var elders = await AddCustomRoleAsync(church, "Elders", Permission.SeeCareLists);
+
+        // Another Admin is part-way through an invitation or Role change: it holds the church's Login lock.
+        await using var holder = Context(church.Id, church.AdminLoginId);
+        await using var held = await holder.Database.BeginTransactionAsync();
+        await holder.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({1805}, {church.Id})");
+
+        var removal = AsAdmin(church).GetRequiredService<IRemoveRoleService>().RemoveAsync(elders);
+        var invitation = AsAdmin(church).GetRequiredService<IInviteLoginService>().InviteAsync(new InviteLoginRequest("elder@example.org", elders));
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.False(removal.IsCompleted);
+        Assert.False(invitation.IsCompleted);
+
+        await held.CommitAsync();
+        var outcomes = (await removal, (await invitation).Outcome);
+
+        // Whichever went first, the other saw it: a Role in use is not removed and a removed Role is not given.
+        Assert.True(
+            outcomes is (RemoveRoleOutcome.InUse, InviteLoginOutcome.Invited) or (RemoveRoleOutcome.Removed, InviteLoginOutcome.RoleOrPersonNotFound),
+            outcomes.ToString());
     }
 
     [Fact]

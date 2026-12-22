@@ -27,12 +27,17 @@ public sealed class InviteLoginService(
         await authorize.RequireChangeSettingsAsync(cancellationToken);
 
         var address = (request.Email ?? string.Empty).Trim();
-        if (!MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
+        // MailAddress accepts "name@example", which no mail server delivers to: the domain must have a dot inside it.
+        if (!MailAddress.TryCreate(address, out var parsed) || parsed.Address != address
+            || parsed.Host.Trim('.').Length != parsed.Host.Length || !parsed.Host.Contains('.'))
         {
             return new InviteLoginResult(InviteLoginOutcome.EmailNotValid);
         }
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
+
+        // Under the church's Login lock, so a Role cannot be removed between the check that it exists and the save.
+        await using var transaction = await LoginAdministration.BeginGuardedChangeAsync(context, cancellationToken);
         if (!await context.Roles.AnyAsync(r => r.Id == request.RoleId, cancellationToken))
         {
             return new InviteLoginResult(InviteLoginOutcome.RoleOrPersonNotFound);
@@ -106,6 +111,7 @@ public sealed class InviteLoginService(
         login.InvitedAt = now;
         login.InvitedByLoginId = invitedBy;
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         await mail.SendAsync(
             new EmailMessage(EmailKind.Invitation, address, settings.Value.ApplicationName, SignInAddress: settings.Value.SignInAddress),

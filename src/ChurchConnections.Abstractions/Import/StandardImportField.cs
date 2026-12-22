@@ -36,4 +36,7 @@ public enum StandardImportField
 
     /// <summary>The Person's Membership status, as the Source system names it.</summary>
     MembershipStatus = 9,
+
+    /// <summary>The Person's date of birth, as a year-month-day date or a month/day/year one.</summary>
+    BirthDate = 10,
 }

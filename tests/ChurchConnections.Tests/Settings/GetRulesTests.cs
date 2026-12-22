@@ -98,20 +98,16 @@ public class GetRulesTests : RulesTest
     }
 
     [Fact]
-    public async Task All_nine_sections_are_returned_in_order_and_one_nobody_has_supplied_a_line_for_has_no_text()
+    public async Task All_nine_sections_are_returned_in_order_each_with_a_line()
     {
         var church = await NewChurchAsync();
-        var authorize = AsAdmin(church).GetRequiredService<IAuthorizeActionProcessor>();
 
-        // Only the Rules line is supplied here, as when no sibling ticket has built its section.
-        var rulesLine = AsAdmin(church).GetServices<IGetSettingsSectionSummaryProcessor>().Single(p => p.Section == SettingsSection.Rules);
-        var summaries = await new GetSettingsSummaryService(authorize, [rulesLine]).GetAsync();
+        var summaries = await AdminService<IGetSettingsSummaryService>(church).GetAsync();
 
         Assert.Equal(
             [SettingsSection.Rules, SettingsSection.Teams, SettingsSection.Lists, SettingsSection.Mood, SettingsSection.TimelineLength,
              SettingsSection.Privacy, SettingsSection.LoginsAndRoles, SettingsSection.Import, SettingsSection.FineTuning],
             summaries.Select(s => s.Section));
-        Assert.NotNull(summaries[0].Text);
-        Assert.All(summaries.Skip(1), s => { Assert.Null(s.Text); Assert.False(s.IsWarning); });
+        Assert.All(summaries, s => Assert.False(string.IsNullOrWhiteSpace(s.Text)));
     }
 }

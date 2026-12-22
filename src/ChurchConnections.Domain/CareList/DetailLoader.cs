@@ -116,7 +116,8 @@ internal sealed class DetailLoader
         if (row.NeedId is { } needId)
         {
             var (entity, reasonName, reasonSensitive) = needs[needId];
-            need = new CareListNeed(entity.Id, entity.Text, access.Reason(entity.ReasonId, reasonName, reasonSensitive), entity.RaisedOn);
+            var reading = access.Need(entity.ReasonId, reasonName, reasonSensitive, entity.Text);
+            need = new CareListNeed(entity.Id, reading.Text, reading.Reason, entity.RaisedOn);
         }
 
         var mine = connections.Where(c => c.Visitees.Any(v => visitees.Contains(v.PersonId))).ToList();
@@ -124,7 +125,7 @@ internal sealed class DetailLoader
         var marks = inSpan.Select(c => new TimelineMark(
             c.Id, c.Date, kinds[c.KindId].Picture, kinds[c.KindId].Color, kinds[c.KindId].Name, c.Outcome,
             names.PersonName(c.CaregiverId),
-            access.Mood(c.ArrivalFace, c.DepartureFace, c.MoodEnteredByCaregiver) is not null)).ToList();
+            scope.For(c.Visitees.Select(v => v.PersonId)).Mood(c.ArrivalFace, c.DepartureFace, c.MoodEnteredByCaregiver) is not null)).ToList();
 
         CareListConnectionSummary Summary(Connection c) => new(c.Date, kinds[c.KindId].Name, names.PersonName(c.CaregiverId), c.Outcome);
         var lastCompleted = mine.LastOrDefault(c => c.Outcome == Outcome.Completed);

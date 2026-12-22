@@ -41,6 +41,20 @@ public class StandingVisitsTests
     }
 
     [Fact]
+    public void A_Household_held_by_someone_no_longer_on_the_Team_is_a_row_nobody_holds_yet()
+    {
+        // Caregiver 6 was removed from the Team: their Standing assignment is kept but holds nothing.
+        var scenario = StandingTeam().Person(1, household: 10).Person(2, household: 11).Rule(1, Unit.Household)
+            .Standing(6, household: 10).Standing(7, household: 11).Need(1, person: 1);
+        var visits = Build(scenario);
+
+        Assert.Equal(["need:1", "rule:1:household:10"], Keys(visits.NoCaregiver!));
+        Assert.Equal(["rule:1:household:11"], Keys(visits.Caregivers[0]));
+        var list = TeamCare.Build(scenario.Build(), FineTuningValues.Defaults, Today, 1);
+        Assert.Equal(["rule:1:household:10"], TeamCare.HouseholdsWithNoCaregiver(scenario.Build(), list.Rows).Select(r => r.Key).ToArray());
+    }
+
+    [Fact]
     public void A_list_is_ranked_Need_then_Overdue_by_Lateness_then_Due_soon_then_Current_by_soonest_due()
     {
         var scenario = StandingTeam()

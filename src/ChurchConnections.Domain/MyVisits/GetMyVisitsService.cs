@@ -26,6 +26,7 @@ namespace ChurchConnections.Domain.MyVisits;
 /// <param name="access">Says who is calling.</param>
 /// <param name="authorize">Asks whether the caller may see Care lists.</param>
 /// <param name="fieldAccess">Makes the privacy scope for the read.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="time">The clock.</param>
 public sealed class GetMyVisitsService(
     IDbContextFactory<ChurchConnectionsContext> contexts,
@@ -33,6 +34,7 @@ public sealed class GetMyVisitsService(
     IGetCurrentAccessProcessor access,
     IAuthorizeActionProcessor authorize,
     IGetFieldAccessProcessor fieldAccess,
+    IGetTimelineLengthService timelineLength,
     TimeProvider time) : IGetMyVisitsService
 {
     private const string NoCaregiverName = "No Caregiver yet";
@@ -46,7 +48,7 @@ public sealed class GetMyVisitsService(
 
         var loaded = await snapshots.LoadAsync(cancellationToken);
         var snapshot = loaded.Snapshot;
-        var today = CareListDay.Today(time);
+        var today = ChurchDay.Today(time);
         var team = snapshot.Teams.FirstOrDefault(t => t.Id == teamId);
         if (team is null || team.Type != TeamType.Standing)
         {
@@ -56,14 +58,14 @@ public sealed class GetMyVisitsService(
         var lists = StandingVisits.Build(snapshot, loaded.FineTuning, today, teamId);
         var kept = KeepNeedsClosedToday(snapshot, teamId, today, keepRowKeys ?? []);
 
-        var mayAct = now.IsAdmin || now.CoordinatedTeamIds.Contains(teamId);
+        var mayAct = now.CanActForTeam(teamId);
         var ownId = now.PersonId is { } me && team.CaregiverIds.Contains(me) ? me : (int?)null;
         var mainId = mayAct && caregiverId is { } asked && team.CaregiverIds.Contains(asked) ? asked : ownId;
 
         var allRows = lists.Caregivers.SelectMany(c => c.Rows).Concat(lists.NoCaregiver?.Rows ?? []).Concat(kept.SelectMany(k => k.Rows)).ToList();
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
-        var months = await context.Churches.Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var months = await timelineLength.GetAsync(cancellationToken);
         var names = await LoadNamesAsync(context, allRows, cancellationToken);
         var detail = await DetailLoader.LoadAsync(context, snapshot, allRows, today, months, scope, names, cancellationToken);
         var rules = await LoadRulesAsync(context, allRows, cancellationToken);
@@ -86,7 +88,7 @@ public sealed class GetMyVisitsService(
         var nobody = lists.NoCaregiver is not null || kept.Any(k => k.CaregiverId is null) ? Make(null, lists.NoCaregiver) : null;
 
         return new TeamVisits(
-            teamId, teamName, today.ToString("MMMM yyyy", CultureInfo.InvariantCulture), mayAct,
+            teamId, teamName, ChurchDay.MonthYear(today), mayAct,
             all.FirstOrDefault(l => l.CaregiverId == mainId), mainId is not null && mainId == ownId,
             all.Where(l => l.CaregiverId != mainId).ToList(), nobody,
             months, today, snapshot.Rules.Count(r => r.TeamId == teamId && !r.IsDeleted), ownId is not null, mayAct);

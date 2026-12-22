@@ -138,11 +138,13 @@ public class CommitteeCareListTests : CareListTest
         var viewerRow = viewer.Rows.Single(r => r.Need?.Id == need);
         Assert.Equal("care need", viewerRow.Need!.Reason!.Label);
         Assert.True(viewerRow.Need.Reason.IsReplacement);
+        Assert.Null(viewerRow.Need.Text);
         var circumstances = viewer.Rows.First(r => r.Rule is not null && r.Subject.Name == "Odo Mournley").Circumstances;
         Assert.Contains(circumstances, c => c.Item.Label == "care need" && c.Item.IsReplacement);
         Assert.Contains(circumstances, c => c.Item.Label == "Home bound");
         Assert.DoesNotContain(circumstances, c => c.Item.Label == "Grieving");
         Assert.Equal("Bereavement", admin.Rows.Single(r => r.Need?.Id == need).Need!.Reason!.Label);
+        Assert.Equal("Would welcome a card", admin.Rows.Single(r => r.Need?.Id == need).Need!.Text);
     }
 
     [Fact]
@@ -247,6 +249,18 @@ public class CommitteeCareListTests : CareListTest
         Assert.False((await ListAsync(Call(scene.Church, scene.BenLogin), scene.Team)).MayAssign);
         Assert.False((await ListAsync(Call(scene.Church, scene.OtherCoordinatorLogin), scene.Team)).MayAssign);
         Assert.False((await ListAsync(Call(scene.Church, scene.ViewerLogin), scene.Team)).MayAssign);
+    }
+
+    [Fact]
+    public async Task Who_may_log_from_a_row_is_this_Teams_Coordinator_Caregivers_and_Admins_and_not_a_Caregiver_of_another_Team()
+    {
+        var scene = await SceneAsync();
+
+        Assert.True((await ListAsync(Call(scene.Church, scene.CoordinatorLogin), scene.Team)).MayLog);
+        Assert.True((await ListAsync(Call(scene.Church, scene.BenLogin), scene.Team)).MayLog);
+        Assert.True((await ListAsync(CallAsAdmin(scene.Church), scene.Team)).MayLog);
+        Assert.False((await ListAsync(Call(scene.Church, scene.OtherCoordinatorLogin), scene.Team)).MayLog);
+        Assert.False((await ListAsync(Call(scene.Church, scene.ViewerLogin), scene.Team)).MayLog);
     }
 
     [Fact]

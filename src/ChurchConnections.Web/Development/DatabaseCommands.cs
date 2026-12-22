@@ -56,7 +56,7 @@ public static class DatabaseCommands
 
                 var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<ChurchConnectionsContext>>();
                 var time = scope.ServiceProvider.GetRequiredService<TimeProvider>();
-                var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+                var today = ChurchDay.Today(time);
                 var churches = await new LoadInventedChurchProcessor(options, time).LoadAsync(today);
                 Console.WriteLine($"Loaded the invented church (church {churches.ChurchId}) and a second one (church {churches.SecondChurchId}), placed around {today:yyyy-MM-dd}.");
                 return 0;
@@ -92,7 +92,7 @@ public static class DatabaseCommands
             }
             else
             {
-                var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+                var today = ChurchDay.Today(time);
                 churchId = await new CreateChurchWithDefaultsProcessor(options, time).CreateAsync(settings.FirstChurchName, today);
                 Console.WriteLine($"Created the church '{settings.FirstChurchName}' (church {churchId}) with its default configuration.");
             }

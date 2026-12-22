@@ -19,22 +19,10 @@ namespace ChurchConnections.Tests.People;
 /// </summary>
 public abstract class PeopleTest : CareListTest
 {
-    private readonly List<ServiceProvider> peopleProviders = [];
-
     /// <summary>Makes a scope for a Login, with the People Services registered.</summary>
     protected IServiceProvider Open(TestChurch church, int? loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddSingleton<ISendEmailProcessor>(Email);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsPeople();
-        services.AddChurchConnectionsLogConnection();
-        var provider = services.BuildServiceProvider();
-        peopleProviders.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Gets the list as the church's Admin.</summary>
@@ -105,16 +93,5 @@ public abstract class PeopleTest : CareListTest
         await context.SaveChangesAsync();
         context.ImportFlags.Add(new ImportFlag { PersonId = personId, ImportRunId = run.Id, Reason = Abstractions.Import.ImportFlagReason.NoLongerInSourceSystem, Description = description });
         await context.SaveChangesAsync();
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in peopleProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
     }
 }

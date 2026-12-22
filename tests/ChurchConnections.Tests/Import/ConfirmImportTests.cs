@@ -32,6 +32,59 @@ public class ConfirmImportTests : ImportTest
         Assert.Equal(3, persons.Select(p => p.HouseholdId).Distinct().Count());
     }
 
+    private const string BirthHeader = Header + ",Birth date";
+
+    [Fact]
+    public async Task A_birth_date_column_is_brought_in_changed_by_the_Source_system_cleared_when_blank_and_shown_on_the_Person_page()
+    {
+        var church = await NewChurchAsync();
+        var admin = AdminSession(church);
+        var rows = new[]
+        {
+            "P100,Ada,Quillfeather,555-0101,ada@example.org,H1,Quillfeather,1 Lantern Row,Member,1950-03-27",
+            "P101,Bram,Quillfeather,,,H1,Quillfeather,1 Lantern Row,Child,11/2/2015",
+            "P102,Cora,Thistledown,555-0102,,H2,Thistledown,2 Marrow Lane,Regular attender,",
+        };
+
+        await admin.ConfirmAsync(Csv(BirthHeader, rows));
+
+        var persons = await PersonsAsync(church);
+        Assert.Equal(new DateOnly(1950, 3, 27), persons.Single(p => p.SourcePersonId == "P100").BirthDate);
+        Assert.Equal(new DateOnly(2015, 11, 2), persons.Single(p => p.SourcePersonId == "P101").BirthDate);
+        Assert.Null(persons.Single(p => p.SourcePersonId == "P102").BirthDate);
+        var page = await AsAdmin(church).GetRequiredService<Abstractions.Person.IGetPersonService>().GetAsync(persons.Single(p => p.SourcePersonId == "P100").Id);
+        Assert.Equal(new DateOnly(1950, 3, 27), page!.BirthDate);
+
+        // The Source system is master: a changed date is reported and written, and a blank one clears it.
+        var changedRows = new[] { rows[0].Replace("1950-03-27", "1950-03-28"), rows[1].Replace("11/2/2015", ""), rows[2] };
+        var preview = await admin.PreviewAsync(Csv(BirthHeader, changedRows));
+        Assert.Equal(2, preview.ChangedPersons.Count);
+        Assert.All(preview.ChangedPersons, c => Assert.Contains("Birth date", c.ChangedFields));
+        await admin.ConfirmAsync(Csv(BirthHeader, changedRows));
+        persons = await PersonsAsync(church);
+        Assert.Equal(new DateOnly(1950, 3, 28), persons.Single(p => p.SourcePersonId == "P100").BirthDate);
+        Assert.Null(persons.Single(p => p.SourcePersonId == "P101").BirthDate);
+    }
+
+    [Fact]
+    public async Task A_row_with_a_birth_date_that_is_not_a_date_in_the_past_is_unusable_and_stops_confirming()
+    {
+        var church = await NewChurchAsync();
+        var rows = new[]
+        {
+            "P100,Ada,Quillfeather,,,H1,Quillfeather,1 Lantern Row,Member,not a date",
+            "P101,Bram,Quillfeather,,,H1,Quillfeather,1 Lantern Row,Child,2999-01-01",
+            "P102,Cora,Thistledown,,,H2,Thistledown,2 Marrow Lane,Regular attender,2001-05-06",
+        };
+
+        var preview = await AdminSession(church).PreviewAsync(Csv(BirthHeader, rows));
+
+        Assert.Equal([2, 3], preview.UnusableRows.Select(r => r.RowNumber));
+        Assert.Contains("birth date", preview.UnusableRows[0].Reason);
+        Assert.False(preview.CanConfirm);
+        Assert.Equal(["Cora Thistledown"], preview.NewPersons.Select(p => p.Name));
+    }
+
     [Fact]
     public async Task Running_the_same_file_twice_leaves_the_directory_unchanged_and_records_a_second_Import_of_nothing()
     {

@@ -24,6 +24,11 @@ public sealed class SavePrivacySettingsService(IAuthorizeActionProcessor authori
         var definitions = await context.CustomFieldDefinitions.Select(d => d.Id).ToListAsync(cancellationToken);
 
         var problems = new List<string>();
+        if ((draft.Fields ?? []).GroupBy(f => (f.BuiltIn, f.CustomFieldDefinitionId)).Any(g => g.Count() > 1))
+        {
+            problems.Add("A field is in the table more than once.");
+        }
+
         foreach (var field in draft.Fields ?? [])
         {
             if ((field.BuiltIn is null) == (field.CustomFieldDefinitionId is null))

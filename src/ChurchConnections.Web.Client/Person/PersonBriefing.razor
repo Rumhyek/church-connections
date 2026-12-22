@@ -93,7 +93,7 @@
                         @PersonSentences.RuleGoing(rule)
                     </p>
                     <p class="small muted">
-                        @rule.TeamName@(rule.LastCompletedOn is { } completedOn && rule.LastCompletedBy is { } by ? $" · last completed {PersonSentences.Date(completedOn, Page.Today)} by {by.Name}" : " · no completed Connection yet")
+                        @rule.TeamName@(rule.LastCompletedOn is { } completedOn && rule.LastCompletedBy is { } by ? $" · last completed {DateWords.Short(completedOn, Page.Today)} by {by.Name}" : " · no completed Connection yet")
                     </p>
                 </div>
             </li>
@@ -134,7 +134,7 @@
                 {
                     <p>
                         <strong>Last seen:</strong>
-                        @last.KindName on @PersonSentences.Date(last.Date, Page.Today) by @last.Caregiver.Name (@last.TeamName)
+                        @last.KindName on @DateWords.Short(last.Date, Page.Today) by @last.Caregiver.Name (@last.TeamName)
                         <span class="small muted">@PersonSentences.Ago(last.Date, Page.Today)</span>
                     </p>
                 }

@@ -206,6 +206,51 @@ public class CorrectConnectionServiceTests : LogConnectionTest
     }
 
     [Fact]
+    public async Task A_caller_who_may_not_see_the_Note_keeps_the_Note_when_they_change_the_Connection_and_send_none()
+    {
+        var scene = await SceneAsync();
+        await using (var context = scene.Church.Context())
+        {
+            (await context.Churches.SingleAsync(c => c.Id == scene.Church.Id)).NotesEnabled = true;
+            await context.SaveChangesAsync();
+        }
+
+        var (id, same) = await LoggedElderVisitAsync(scene, scene.Quin);
+        await ChangeAs(scene, scene.AdminLogin, same with { Note = "Asked about the grandchildren" });
+
+        // Quin is a Viewer, whom the Note field is closed to: the form handed him a blank Note.
+        await ChangeAs(scene, scene.QuinLogin, same with { Date = Today.AddDays(-1) });
+
+        await using var read = scene.Church.Context();
+        Assert.Equal("Asked about the grandchildren", (await read.Connections.SingleAsync(c => c.Id == id)).Note);
+    }
+
+    [Fact]
+    public async Task Changing_only_the_date_leaves_a_Caregivers_own_Mood_first_hand_even_when_an_Admin_makes_the_change()
+    {
+        var scene = await SceneAsync();
+        var kind = await scene.Church.KindIdAsync("Visit");
+        var reason = await scene.Church.ReasonIdAsync("Elder visit");
+        var saved = await LogAs(scene, scene.QuinLogin, new LogConnectionRequest(
+            [scene.Dorothy, scene.Clement], scene.Quin, Today, kind, reason, Outcome.Completed, 2, 4, null,
+            await scene.Church.RuleIdAsync(ElderRule), null, null));
+
+        await ChangeAs(scene, scene.AdminLogin, new ChangeConnectionRequest(
+            saved.ConnectionId, [scene.Dorothy, scene.Clement], scene.Quin, Today.AddDays(-1), kind, reason, Outcome.Completed, 2, 4, null, null));
+
+        await using var context = scene.Church.Context();
+        var stored = await context.Connections.SingleAsync(c => c.Id == saved.ConnectionId);
+        Assert.True(stored.MoodEnteredByCaregiver);
+        Assert.Equal((2, 4), (stored.ArrivalFace, stored.DepartureFace));
+
+        // Changing a face by an Admin does make it secondhand.
+        await ChangeAs(scene, scene.AdminLogin, new ChangeConnectionRequest(
+            saved.ConnectionId, [scene.Dorothy, scene.Clement], scene.Quin, Today.AddDays(-1), kind, reason, Outcome.Completed, 3, 4, null, null));
+        await using var after = scene.Church.Context();
+        Assert.False((await after.Connections.SingleAsync(c => c.Id == saved.ConnectionId)).MoodEnteredByCaregiver);
+    }
+
+    [Fact]
     public async Task Each_is_accepted_from_the_Connections_own_Caregiver_the_Coordinator_of_its_Team_and_an_Admin()
     {
         var scene = await SceneAsync();

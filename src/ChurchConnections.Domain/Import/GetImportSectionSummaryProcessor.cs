@@ -23,7 +23,7 @@ public sealed class GetImportSectionSummaryProcessor(IDbContextFactory<ChurchCon
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
         var reminderDays = await context.Churches.Where(c => c.Id == context.CurrentChurchId).Select(c => c.ImportReminderDays).SingleAsync(cancellationToken);
         var last = await context.ImportRuns.AsNoTracking().OrderByDescending(r => r.RanAt).Select(r => (DateTimeOffset?)r.RanAt).FirstOrDefaultAsync(cancellationToken);
-        var age = ImportAge.Of(last is { } ranAt ? DateOnly.FromDateTime(ranAt.UtcDateTime) : null, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), reminderDays);
+        var age = ImportAge.Of(last is { } ranAt ? ChurchDay.Of(ranAt) : null, ChurchDay.Today(time), reminderDays);
 
         return age.Days is not { } days
             ? new SettingsSectionSummary(Section, "No Import yet", true)

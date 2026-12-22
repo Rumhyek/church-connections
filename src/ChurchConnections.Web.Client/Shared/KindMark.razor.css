@@ -1,9 +1,4 @@
-/* The badge takes its color from one custom property, set by the Kind's color class or by the one-ink option. */
-.color-indigo { --kind-color: var(--color-kind-visit); }
-.color-blue { --kind-color: var(--color-kind-call); }
-.color-rust { --kind-color: var(--color-kind-card); }
-.color-olive { --kind-color: var(--color-kind-message); }
-
+/* The badge takes its color from one custom property, set from the Kind's color (KindColors) or by the one-ink option. */
 .one-ink { --kind-color: currentColor; }
 
 .kind-mark {

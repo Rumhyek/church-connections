@@ -6,6 +6,7 @@ using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Domain.Settings;
+using ChurchConnections.Tests.Access;
 using ChurchConnections.Tests.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,49 +19,20 @@ namespace ChurchConnections.Tests.PersonPage;
 /// church is the default one from <see cref="DatabaseTest.NewChurchAsync"/>, which already has the Teams Elders and We
 /// Care Committee and four Rules, so a Member is covered by the yearly Elder visit through their Household.
 /// </summary>
-public abstract class PersonPageTest : DatabaseTest
+public abstract class PersonPageTest : AccessTest
 {
-    private readonly List<ServiceProvider> providers = [];
-
     /// <summary>The day the clock starts on, which is the day a new church's Rules take effect.</summary>
     protected static readonly DateOnly Today = new(2026, 12, 20);
 
     /// <summary>Makes a scope whose current Login is the one given.</summary>
     protected IServiceProvider As(TestChurch church, int? loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddDevelopmentEmail();
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsPersonPage();
-        var provider = services.BuildServiceProvider();
-        providers.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
-
-    /// <summary>Makes a scope for the church's Admin Login.</summary>
-    protected IServiceProvider AsAdmin(TestChurch church) => As(church, church.AdminLoginId);
 
     /// <summary>Makes a scope for a new Viewer Login linked to a Person, or to nobody.</summary>
     protected async Task<IServiceProvider> AsViewerAsync(TestChurch church, int? personId = null) =>
-        As(church, await AddLoginAsync(church, $"viewer{Guid.NewGuid():N}@example.org", "Viewer", personId));
-
-    /// <summary>Adds a Login to a church and returns its identifier.</summary>
-    protected async Task<int> AddLoginAsync(TestChurch church, string email, string roleName = "Viewer", int? personId = null)
-    {
-        await using var context = church.Context();
-        var roleId = await context.Roles.Where(r => r.Name == roleName).Select(r => r.Id).SingleAsync();
-        var login = new Login
-        {
-            UserName = email, NormalizedUserName = email.ToUpperInvariant(), Email = email, NormalizedEmail = email.ToUpperInvariant(),
-            RoleId = roleId, PersonId = personId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
-        };
-        context.Logins.Add(login);
-        await context.SaveChangesAsync();
-        return login.Id;
-    }
+        As(church, await AddLoginAsync(church, $"viewer{Guid.NewGuid():N}@example.org", personId: personId));
 
     /// <summary>Makes a Person a Caregiver on one of the church's Teams, and its Coordinator when asked.</summary>
     protected async Task AddCaregiverAsync(TestChurch church, string teamName, int personId, bool coordinator = false)
@@ -142,15 +114,4 @@ public abstract class PersonPageTest : DatabaseTest
     /// <summary>Reads a Person's page as the scope's Login.</summary>
     protected static async Task<PersonDetail> PageAsync(IServiceProvider scope, int personId) =>
         await scope.GetRequiredService<IGetPersonService>().GetAsync(personId) ?? throw new Xunit.Sdk.XunitException("Expected a Person.");
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in providers)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
-    }
 }

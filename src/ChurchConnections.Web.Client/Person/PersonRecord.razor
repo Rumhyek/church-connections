@@ -90,10 +90,10 @@
                                     <li class="row">
                                         <span class="row-main">
                                             <strong>@item.Name</strong>
-                                            <span class="small muted">since @PersonSentences.Date(item.Began, Page.Today)</span>
+                                            <span class="small muted">since @DateWords.Short(item.Began, Page.Today)</span>
                                             @if (item.ReviewDate is { } review)
                                             {
-                                                <span class="small @(item.UpForReview ? "text-overdue" : "muted")">@(item.UpForReview ? "Up for review" : "Review") @PersonSentences.Date(review, Page.Today)</span>
+                                                <span class="small @(item.UpForReview ? "text-overdue" : "muted")">@(item.UpForReview ? "Up for review" : "Review") @DateWords.Short(review, Page.Today)</span>
                                             }
                                         </span>
                                         @if (Page.Permissions.CanChangeCircumstances)
@@ -310,7 +310,7 @@
                                                     <StateChip State="assignment.State!.Value" />
                                                 }
                                                 <a href="/people/@assignment.LinkPersonId">@assignment.Who</a>
-                                                <span class="small muted">@(assignment.RuleName ?? assignment.NeedText ?? "")</span>
+                                                <span class="small muted">@(assignment.RuleName ?? PersonSentences.NeedWords(assignment))</span>
                                             </span>
                                         </li>
                                     }
@@ -333,6 +333,7 @@
                         <dl class="facts">
                             <div><dt>Phone</dt><dd>@(Page.Phone ?? "None on file")</dd></div>
                             <div><dt>Email</dt><dd>@(Page.Email ?? "None on file")</dd></div>
+                            <div><dt>Birth date</dt><dd>@(Page.BirthDate is { } born ? DateWords.Full(born) : "None on file")</dd></div>
                             <div><dt>Address</dt><dd>@(Page.Address ?? "None on file")</dd></div>
                             <div><dt>Household</dt><dd>The @Page.HouseholdName household</dd></div>
                             <div>

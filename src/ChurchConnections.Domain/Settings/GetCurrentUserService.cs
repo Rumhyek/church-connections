@@ -10,14 +10,6 @@ public sealed class GetCurrentUserService(IGetCurrentAccessProcessor access) : I
     public async Task<CurrentUser> GetAsync(CancellationToken cancellationToken = default)
     {
         var now = await access.RequireAsync(cancellationToken);
-        return new CurrentUser(
-            now.LoginId,
-            now.DisplayName,
-            now.RoleName,
-            now.IsAdmin,
-            now.Permissions.Order().ToList(),
-            now.PersonId,
-            now.CaregiverTeamIds.Order().ToList(),
-            now.CoordinatedTeamIds.Order().ToList());
+        return now.ToUser();
     }
 }

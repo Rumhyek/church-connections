@@ -226,7 +226,7 @@
 
     private int MoreCount => membership.Count + circumstances.Count + teams.Count;
 
-    /// <summary>The address of a Person's page. The Person page is built by its own ticket.</summary>
+    /// <summary>The address of a Person's page.</summary>
     private static string PersonHref(PeopleListMember member) => $"/people/{member.PersonId}";
 
     protected override async Task OnInitializedAsync()

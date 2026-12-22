@@ -24,8 +24,8 @@ public sealed class GetImportOverviewService(
         var sourceName = await context.SourceSystems.OrderBy(s => s.Id).Select(s => s.Name).FirstOrDefaultAsync(cancellationToken) ?? "the Source system";
         var runs = await context.ImportRuns.AsNoTracking().OrderByDescending(r => r.RanAt).ThenByDescending(r => r.Id).ToListAsync(cancellationToken);
 
-        var past = runs.Select(r => new PastImport(r.Id, DateOnly.FromDateTime(r.RanAt.UtcDateTime), r.FileName, r.NewCount, r.ChangedCount, r.NoLongerPresentCount)).ToList();
-        var age = ImportAge.Of(past.FirstOrDefault()?.On, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), reminderDays);
+        var past = runs.Select(r => new PastImport(r.Id, ChurchDay.Of(r.RanAt), r.FileName, r.NewCount, r.ChangedCount, r.NoLongerPresentCount)).ToList();
+        var age = ImportAge.Of(past.FirstOrDefault()?.On, ChurchDay.Today(time), reminderDays);
         return new ImportOverview(sourceName, past.FirstOrDefault()?.On, age.Days, reminderDays, age.IsPastReminder, age.DaysUntilReminder, past);
     }
 }

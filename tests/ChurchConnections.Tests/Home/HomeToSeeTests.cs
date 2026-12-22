@@ -45,6 +45,7 @@ public class HomeToSeeTests : HomeTest
         var household = see.Overdue.Rows.Single(r => r.IsHousehold);
         Assert.Equal("The Quill household", household.Name);
         Assert.True(household.IsStandingAssignment);
+        Assert.False(household.IsAssignment);
         Assert.Equal(quill, household.SubjectId);
         Assert.Equal(quillAdult, household.PersonId);
         Assert.Equal(TeamType.Standing, household.Team.Type);
@@ -52,6 +53,7 @@ public class HomeToSeeTests : HomeTest
         Assert.Equal("Household visit", household.RuleName);
         var person = see.Overdue.Rows.Single(r => !r.IsHousehold);
         Assert.False(person.IsStandingAssignment);
+        Assert.True(person.IsAssignment);
         Assert.Equal("Dina Overdale", person.Name);
         Assert.Equal("Test Committee", person.Team.Name);
         Assert.Equal(-10, person.DaysUntilDue);

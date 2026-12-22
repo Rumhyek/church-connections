@@ -346,11 +346,13 @@ public class MyVisitsRowsTests : MyVisitsTest
         var viewerNeed = viewer.Single(r => r.Need?.Id == need).Need!.Reason!;
         Assert.Equal("care need", viewerNeed.Label);
         Assert.True(viewerNeed.IsReplacement);
+        Assert.Null(viewer.Single(r => r.Need?.Id == need).Need!.Text);
         var circumstances = viewer.Single(r => r.Rule is not null).Circumstances;
         Assert.Contains(circumstances, c => c.Item.IsReplacement && c.Item.Label == "care need");
         Assert.Contains(circumstances, c => c.Item.Label == "Home bound" && c.MemberName == "Sue");
         Assert.DoesNotContain(circumstances, c => c.Item.Label == "Grieving");
         Assert.Equal("Bereavement", admin.Single(r => r.Need?.Id == need).Need!.Reason!.Label);
+        Assert.Equal("Would welcome a card", admin.Single(r => r.Need?.Id == need).Need!.Text);
         Assert.Contains(admin.Single(r => r.Rule is not null).Circumstances, c => c.Item.Label == "Grieving" && c.MemberName == "Pat");
     }
 }

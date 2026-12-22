@@ -102,7 +102,7 @@ public sealed class GetTimelinesService(
                 .Where(c => c.VisiteeIds.Contains(person.Id))
                 .Select(c => new TimelineMark(
                     c.Id, c.Date, c.Picture, c.Color, c.KindName, c.Outcome, c.CaregiverName,
-                    access.Mood(c.ArrivalFace, c.DepartureFace, c.MoodEnteredByCaregiver) is not null))
+                    scope.For(c.VisiteeIds).Mood(c.ArrivalFace, c.DepartureFace, c.MoodEnteredByCaregiver) is not null))
                 .ToList();
 
             var bands = new List<TimelineBand>();
@@ -114,9 +114,10 @@ public sealed class GetTimelinesService(
                     continue;
                 }
 
-                // An ongoing Circumstance runs to today, the last column of the table.
-                var end = circumstance.EndDate is { } ended && ended < today ? ended : today;
-                bands.Add(new TimelineBand(shown.Label, circumstance.StartDate, end));
+                if (CircumstanceBands.Of(shown.Label, circumstance, today) is { } band)
+                {
+                    bands.Add(band);
+                }
             }
 
             rows.Add(new TimelinePerson(

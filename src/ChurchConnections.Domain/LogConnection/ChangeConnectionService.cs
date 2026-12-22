@@ -57,13 +57,13 @@ public sealed class ChangeConnectionService(
             }
         }
 
-        var mayReadMood = (await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken))
-            .For(connection.Visitees.Select(v => v.PersonId))
-            .CanSee(BuiltInField.Mood);
+        var seen = (await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken)).For(connection.Visitees.Select(v => v.PersonId));
+        var mayReadMood = seen.CanSee(BuiltInField.Mood);
+        var mayReadNote = seen.CanSee(BuiltInField.Note);
         var before = connection.Outcome;
 
         connection.TeamId = teamId;
-        await apply.ApplyAsync(context, connection, ConnectionDetails.From(request), caller, keepUnseenMood: !mayReadMood, cancellationToken);
+        await apply.ApplyAsync(context, connection, ConnectionDetails.From(request), caller, keepUnseenMood: !mayReadMood, keepUnseenNote: !mayReadNote, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         // A Need is closed by a completed Connection logged from it and by nothing else, so a change that makes or unmakes

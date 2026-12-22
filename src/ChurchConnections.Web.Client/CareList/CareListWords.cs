@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.CareList;
 
@@ -23,6 +24,12 @@ public static class CareListWords
         };
     }
 
+    /// <summary>The words that stand for a Need: its text, or when its text is withheld the Reason's neutral label.</summary>
+    /// <param name="need">The Need.</param>
+    /// <returns>The words.</returns>
+    public static string NeedWords(CareListNeed need) =>
+        need.Text ?? $"A {need.Reason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel}";
+
     /// <summary>How late a row is, or when it is due, or how long a Need has waited, as the item's lead.</summary>
     /// <param name="row">The row.</param>
     /// <param name="today">Today.</param>
@@ -44,11 +51,6 @@ public static class CareListWords
         };
     }
 
-    /// <summary>A date as "5 Dec 2026".</summary>
-    /// <param name="date">The date.</param>
-    /// <returns>The text.</returns>
-    public static string Date(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
-
     /// <summary>The sentence under a row's Timeline: how long since the last completed Connection, and by whom.</summary>
     /// <param name="row">The row.</param>
     /// <param name="today">Today.</param>
@@ -60,11 +62,11 @@ public static class CareListWords
         {
             var ago = today.DayNumber - last.Date.DayNumber;
             var lead = ago <= 0 ? "Completed today." : $"{Span(ago)} since the last completed Connection.";
-            return (lead, $"{last.KindName} by {last.CaregiverName}, {Date(last.Date)}. {row.CompletedInSpan} completed in {months} months.");
+            return (lead, $"{last.KindName} by {last.CaregiverName}, {DateWords.Full(last.Date)}. {row.CompletedInSpan} completed in {months} months.");
         }
 
         var tried = row.LastAttempt is { } attempt
-            ? $"Last tried: {attempt.KindName} by {attempt.CaregiverName}, {Date(attempt.Date)}, {attempt.Outcome.ToString().ToLowerInvariant()}."
+            ? $"Last tried: {attempt.KindName} by {attempt.CaregiverName}, {DateWords.Full(attempt.Date)}, {attempt.Outcome.ToString().ToLowerInvariant()}."
             : "No attempts either.";
         return ($"No completed Connection in {months} months.", tried);
     }

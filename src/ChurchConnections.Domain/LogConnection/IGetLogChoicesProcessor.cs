@@ -93,7 +93,7 @@ public sealed class GetLogChoicesProcessor : IGetLogChoicesProcessor
         var groups = new List<LogCaregiverGroup>();
         foreach (var team in teams)
         {
-            var offered = caller.IsAdmin || caller.CoordinatedTeamIds.Contains(team.Id)
+            var offered = caller.CanActForTeam(team.Id)
                 ? team.Caregivers
                 : team.Caregivers.Where(c => c.PersonId == caller.PersonId).ToList();
             if (offered.Count > 0)

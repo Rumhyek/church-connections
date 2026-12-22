@@ -18,8 +18,6 @@ namespace ChurchConnections.Tests.Insights;
 /// </summary>
 public abstract class InsightsTest : CareListTest
 {
-    private readonly List<ServiceProvider> insightsProviders = [];
-
     /// <summary>One Connection to lay down: who made it, how long ago, and the two faces.</summary>
     /// <param name="Caregiver">The Caregiver.</param>
     /// <param name="DaysAgo">How many days before today it happened.</param>
@@ -30,16 +28,7 @@ public abstract class InsightsTest : CareListTest
     /// <summary>Makes a scope for a Login, with the Insights Services registered.</summary>
     protected IServiceProvider OpenInsights(TestChurch church, int? loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddSingleton<ISendEmailProcessor>(Email);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsInsights();
-        var provider = services.BuildServiceProvider();
-        insightsProviders.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Reads the Insights of a Rule as the church's Admin.</summary>
@@ -116,16 +105,5 @@ public abstract class InsightsTest : CareListTest
         await using var context = church.Context();
         context.UncoveredCounts.Add(new UncoveredCount { Month = month, Count = count });
         await context.SaveChangesAsync();
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in insightsProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
     }
 }

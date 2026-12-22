@@ -10,7 +10,7 @@
 <InsightsPanel HeadingId="@($"{Key}-unc-h")" Title="Coverage: Uncovered" Measure="Persons, whole church, by month" Finding="@Finding">
     <div class="cv" style="--plot-h: @(PlotHeight)px">
         <div class="cv-axis" aria-hidden="true">
-            <span style="top: 0px">@top</span>
+            <span style="top: 0">@top</span>
             <span style="top: @(PlotHeight)px">0</span>
         </div>
         <div class="cv-plot">
@@ -59,6 +59,8 @@
     /// <summary>The sentence under the chart.</summary>
     [Parameter, EditorRequired] public string Finding { get; set; } = "";
 
+    private string MonthRange => Coverage.Count == 0 ? "no month" : $"{DateWords.MonthYear(Coverage[0].Start)} to {DateWords.MonthYear(Coverage[^1].Start)}";
+
     private string Label =>
-        $"Persons Uncovered in the whole church each month, {Coverage.FirstOrDefault()?.Start:MMMM yyyy} to {Coverage.LastOrDefault()?.Start:MMMM yyyy}. {Finding}";
+        $"Persons Uncovered in the whole church each month, {MonthRange}. {Finding}";
 }

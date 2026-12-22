@@ -27,6 +27,9 @@ public class Person : IChurchScoped, ISoftDeletable
     /// <summary>The Person's email address, if the Source system has one.</summary>
     public string? Email { get; set; }
 
+    /// <summary>The Person's date of birth, if the Source system has one. The Source system is master for it.</summary>
+    public DateOnly? BirthDate { get; set; }
+
     /// <summary>The Source system the Person was imported from.</summary>
     public int SourceSystemId { get; set; }
 

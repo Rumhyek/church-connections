@@ -117,6 +117,19 @@ public class LogConnectionServiceTests : LogConnectionTest
         await Log(scene, scene.OlgaLogin).LogAsync(request with { Date = Today });
     }
 
+    [Fact]
+    public async Task The_day_a_date_may_not_pass_is_the_UTC_day_whatever_the_servers_time_zone()
+    {
+        var scene = await SceneAsync();
+        var request = await ElderVisitAsync(scene);
+
+        // Midday UTC on the 20th is already the 21st in New Zealand: the one "today" of the app is still the 20th.
+        Clock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("Pacific/Auckland"));
+
+        await Assert.ThrowsAsync<InvalidConnectionException>(() => Log(scene, scene.OlgaLogin).LogAsync(request with { Date = Today.AddDays(1) }));
+        await Log(scene, scene.OlgaLogin).LogAsync(request with { Date = Today });
+    }
+
     private async Task<(int? Arrival, int? Departure, bool ByCaregiver, string? Note)> StoredAsync(LogScene scene, int connectionId)
     {
         await using var context = scene.Church.Context();
@@ -305,8 +318,8 @@ public class LogConnectionServiceTests : LogConnectionTest
             await context.SaveChangesAsync();
         }
 
-        var custom = await AddLoginOnCustomRoleAsync(scene.Church, "rue.custom@example.org", scene.Rue, Permission.SeeInsights);
-        var viewer = await AddLoginAsync(scene.Church, "quin2@example.org", scene.Quin);
+        var custom = await AddLoginAsync(scene.Church, "rue.custom@example.org", personId: scene.Rue, roleId: await AddCustomRoleAsync(scene.Church, "Custom rue", Permission.SeeInsights));
+        var viewer = await AddLoginAsync(scene.Church, "quin2@example.org", personId: scene.Quin);
 
         await Log(scene, viewer).LogAsync(await ElderVisitAsync(scene, caregiver: scene.Quin));
         await Log(scene, custom).LogAsync((await ElderVisitAsync(scene, caregiver: scene.Rue)) with { RuleId = null, TeamId = scene.Pastor });

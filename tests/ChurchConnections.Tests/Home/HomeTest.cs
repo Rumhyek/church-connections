@@ -21,22 +21,10 @@ namespace ChurchConnections.Tests.Home;
 /// </summary>
 public abstract class HomeTest : CareListTest
 {
-    private readonly List<ServiceProvider> homeProviders = [];
-
     /// <summary>Reads Home as a Login of the church.</summary>
     protected async Task<HomeOverview> HomeAsync(TestChurch church, int loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddSingleton<ISendEmailProcessor>(Email);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsHome();
-        var provider = services.BuildServiceProvider();
-        homeProviders.Add(provider);
-        await using var scope = provider.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<IGetHomeService>().GetAsync();
+        return await ServicesFor(church.Id, loginId).GetRequiredService<IGetHomeService>().GetAsync();
     }
 
     /// <summary>Reads Home as the church's Admin.</summary>
@@ -112,15 +100,4 @@ public abstract class HomeTest : CareListTest
     /// <summary>Makes the Person's Login: a Viewer unless a Role is named.</summary>
     protected Task<int> LoginForAsync(TestChurch church, int personId, string roleName = "Viewer") =>
         AddLoginAsync(church, $"person{personId}@example.org", roleName, personId);
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in homeProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
-    }
 }

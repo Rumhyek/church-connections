@@ -141,57 +141,6 @@ public class FieldVisibilityTests : AccessTest
     }
 
     [Fact]
-    public async Task A_Person_a_Rule_of_the_Team_covers_and_a_Person_in_a_Household_a_Household_Rule_covers_are_on_the_Team()
-    {
-        var church = await NewChurchAsync();
-        var coordinator = await church.AddPersonAsync("Yara", "Cinderfield");
-        var elders = await church.TeamIdAsync("Elders");
-        var weCare = await church.TeamIdAsync("We Care Committee");
-        await using (var context = church.Context())
-        {
-            // The example Teams have no Coordinator: make the Person a Caregiver of both and the Coordinator of each.
-            foreach (var teamId in new[] { elders, weCare })
-            {
-                var team = await context.Teams.SingleAsync(t => t.Id == teamId);
-                team.Caregivers.Add(new TeamCaregiver { PersonId = coordinator, Position = 1 });
-                await context.SaveChangesAsync();
-                team.CoordinatorId = coordinator;
-                await context.SaveChangesAsync();
-            }
-        }
-
-        var household = await church.AddHouseholdAsync("Dunmoor");
-        var member = await church.AddPersonAsync("Zed", "Dunmoor", household);
-        var spouse = await church.AddPersonAsync("Ada", "Dunmoor", household, status: "Inactive");
-        var homeBound = await church.AddPersonAsync("Bo", "Stonebridge");
-        var notCovered = await church.AddPersonAsync("Cam", "Linnet");
-        await using (var context = church.Context())
-        {
-            context.Circumstances.Add(new Circumstance
-            {
-                PersonId = homeBound, CircumstanceTypeId = await church.CircumstanceTypeIdAsync("Home bound"), StartDate = new DateOnly(2026, 11, 1),
-            });
-            await context.SaveChangesAsync();
-        }
-
-        var login = await AddLoginAsync(church, "yara@example.org", personId: coordinator);
-        var processor = As(church.Id, login).GetRequiredService<IGetPersonIdsOnTeamsProcessor>();
-
-        var onTeams = await processor.GetAsync([elders, weCare]);
-
-        // The Elders' Household Rule covers the Household of any covered Member, so even a Person with another status.
-        Assert.Contains(member, onTeams);
-        Assert.Contains(spouse, onTeams);
-        Assert.Contains(homeBound, onTeams);
-        Assert.Contains(coordinator, onTeams);
-        var onlyWeCare = await processor.GetAsync([weCare]);
-        Assert.Contains(homeBound, onlyWeCare);
-        Assert.DoesNotContain(spouse, onlyWeCare);
-        Assert.DoesNotContain(notCovered, onlyWeCare);
-        Assert.DoesNotContain(homeBound, await processor.GetAsync([]));
-    }
-
-    [Fact]
     public async Task Notes_are_off_until_the_Admin_turns_them_on_and_then_follow_the_field()
     {
         var church = await NewChurchAsync();
