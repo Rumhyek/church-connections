@@ -159,7 +159,7 @@
                     @foreach (var k in Choices.Kinds)
                     {
                         var option = k;
-                        <button type="button" class="tile kind" style="--kind: var(@ColorToken(option.Color))" aria-pressed="@(kindId == option.Id ? "true" : "false")" @onclick="() => kindId = option.Id">
+                        <button type="button" class="tile kind" style="--kind: var(@KindColors.Token(option.Color))" aria-pressed="@(kindId == option.Id ? "true" : "false")" @onclick="() => kindId = option.Id">
                             <KindMark Picture="option.Picture" Color="option.Color" />
                             <span>@option.Name</span>
                             @if (kindId == option.Id)
@@ -768,14 +768,6 @@
         0 => "due today",
         1 => "due tomorrow",
         var days => $"due in {days} days",
-    };
-
-    private static string ColorToken(KindColor color) => color switch
-    {
-        KindColor.Blue => "--color-kind-call",
-        KindColor.Rust => "--color-kind-card",
-        KindColor.Olive => "--color-kind-message",
-        _ => "--color-kind-visit",
     };
 
     private static string IsoDate(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

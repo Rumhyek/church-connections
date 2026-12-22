@@ -2,7 +2,7 @@
    Completed is filled, Attempted is hollow and Declined is hollow with a slash.
    The badge is drawn around its own center, so it sits inside another SVG (X and Y are where its center goes) or alone. *@
 @using System.Globalization
-<svg class="kind-mark @ColorClass @(OneInk ? "one-ink" : null)"
+<svg class="kind-mark @(OneInk ? "one-ink" : null)" style="@(OneInk ? null : $"--kind-color: var({KindColors.Token(Color)})")"
      x="@Number(X - Half * Scale)" y="@Number(Y - Half * Scale)"
      width="@Number(Size * Scale)" height="@Number(Size * Scale)"
      viewBox="@(-Half) @(-Half) @Size @Size" aria-hidden="true" focusable="false">
@@ -62,14 +62,6 @@
 
     /// <summary>Draws the badge in the surrounding text color instead of the Kind's color, so it prints in black.</summary>
     [Parameter] public bool OneInk { get; set; }
-
-    private string ColorClass => Color switch
-    {
-        KindColor.Blue => "color-blue",
-        KindColor.Rust => "color-rust",
-        KindColor.Olive => "color-olive",
-        _ => "color-indigo",
-    };
 
     // A filled badge has a white picture. A hollow one has a picture in the Kind's color.
     private string GlyphTone => Outcome == Outcome.Completed ? "filled" : "hollow";
