@@ -1,0 +1,21 @@
+@using ChurchConnections.Abstractions.Home
+@* The onward links under a long group: how many more rows each Team has, and where to see them. *@
+@if (Group.More.Count > 0)
+{
+    <ul class="onward">
+        @foreach (var more in Group.More)
+        {
+            <li>
+                <a class="onward-link" href="@HomeWords.ListAddress(more.Team)">
+                    <span>@more.Hidden more on @HomeWords.PlaceName(more.Team)</span>
+                    <Icon Name="forward" Size="20" />
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>The group the links belong to.</summary>
+    [Parameter, EditorRequired] public HomeOwnGroup Group { get; set; } = default!;
+}
