@@ -1,0 +1,204 @@
+/* The briefing: the name, three thumb-sized actions, then the "Before you go" statements. Values come from theme.css. */
+
+.head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.name {
+    font-size: var(--font-size-h2);
+}
+
+.meta {
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Actions: three large tiles in a row ---------- */
+
+.acts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+}
+
+.act {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    height: 100%;
+    min-height: calc(var(--target-min) + var(--space-5));
+    padding: var(--space-2);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    text-align: center;
+    text-decoration: none;
+}
+
+a.act:hover {
+    border-color: var(--color-primary);
+}
+
+/* Pressed: the tile sinks and darkens while the thumb is on it. */
+a.act:active {
+    background: var(--color-ground);
+    box-shadow: inset 0 2px 0 var(--color-line);
+}
+
+/* Gold is reserved for Log. */
+.act-primary {
+    background: var(--color-highlight);
+    border-color: var(--color-highlight);
+    color: var(--color-on-highlight);
+}
+
+a.act-primary:hover {
+    border-color: var(--color-on-highlight);
+}
+
+a.act-primary:active {
+    background: var(--color-on-highlight);
+    border-color: var(--color-on-highlight);
+    color: var(--color-highlight);
+}
+
+.act-sub {
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+/* Nothing to call or no address: said in words, visibly not a button. */
+.act-none {
+    border-style: dashed;
+    background: transparent;
+    color: var(--color-muted);
+    font-weight: var(--font-weight-normal);
+}
+
+/* ---------- The briefing ---------- */
+
+.brief {
+    gap: var(--space-2);
+    padding: var(--space-4);
+}
+
+.brief-h {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.statements {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* One statement: its picture, then the sentence. Lines between, no boxes. */
+.st {
+    display: grid;
+    grid-template-columns: calc(var(--space-6) + var(--space-1)) minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+}
+
+.st + .st {
+    border-top: var(--border);
+}
+
+.pic {
+    display: inline-flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 1px;
+    color: var(--color-muted);
+}
+
+.pic.text-current { color: var(--state-current); }
+.pic.text-due-soon { color: var(--state-due-soon); }
+.pic.text-overdue { color: var(--state-overdue); }
+
+.need-dot {
+    display: inline-block;
+    width: var(--space-5);
+    height: var(--space-5);
+    margin-top: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-highlight);
+    border: 2px solid var(--color-on-highlight);
+}
+
+.st-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Circumstances as chips, each with its review date. */
+.tags {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.tag {
+    white-space: normal;
+    gap: var(--space-1) var(--space-2);
+    flex-wrap: wrap;
+}
+
+.tag-name {
+    color: var(--color-ink);
+}
+
+.tag-review {
+    font-weight: var(--font-weight-normal);
+}
+
+/* Household members: one link each, a full touch target. */
+.members {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.members li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+}
+
+.member {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+@media (max-width: 699px) {
+    .brief {
+        padding: var(--space-3) var(--space-4);
+    }
+}
