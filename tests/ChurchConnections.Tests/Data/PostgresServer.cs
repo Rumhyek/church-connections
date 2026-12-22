@@ -1,3 +1,4 @@
+using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
