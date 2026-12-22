@@ -10,11 +10,25 @@ namespace ChurchConnections.Domain.People;
 /// <param name="Households">The Households, in no particular order.</param>
 /// <param name="Persons">The Persons, in order of identifier. Inactive Persons are included: the caller decides whether to list them.</param>
 /// <param name="MembershipStatuses">The Membership statuses, in the order of Settings.</param>
+/// <param name="CircumstanceTypes">The Circumstance types the caller may filter on: those whose name they see in full, whatever Team a Person is on. In the order of Settings.</param>
+/// <param name="Teams">The Teams, in the order of Settings.</param>
 public sealed record PeopleDirectory(
     bool CanSeeImportFlags,
     IReadOnlyList<DirectoryHousehold> Households,
     IReadOnlyList<DirectoryPerson> Persons,
-    IReadOnlyList<DirectoryMembershipStatus> MembershipStatuses);
+    IReadOnlyList<DirectoryMembershipStatus> MembershipStatuses,
+    IReadOnlyList<DirectoryCircumstanceType> CircumstanceTypes,
+    IReadOnlyList<DirectoryTeam> Teams);
+
+/// <summary>A Circumstance type the caller may filter on, in the <see cref="PeopleDirectory"/>.</summary>
+/// <param name="Id">The type.</param>
+/// <param name="Name">Its name.</param>
+public sealed record DirectoryCircumstanceType(int Id, string Name);
+
+/// <summary>A Team in the <see cref="PeopleDirectory"/>.</summary>
+/// <param name="Id">The Team.</param>
+/// <param name="Name">Its name.</param>
+public sealed record DirectoryTeam(int Id, string Name);
 
 /// <summary>A Household in the <see cref="PeopleDirectory"/>.</summary>
 /// <param name="Id">The Household.</param>
@@ -42,6 +56,7 @@ public sealed record DirectoryMembershipStatus(int Id, string Name, bool CountsA
 /// <param name="IsUpForReview">Whether one of the Circumstances the caller may see is up for review.</param>
 /// <param name="ImportFlagText">What the standing Import flags say, or <see langword="null"/>. Always <see langword="null"/> unless the caller is an Admin.</param>
 /// <param name="Circumstances">The current Circumstances the caller may see, in the order they started.</param>
+/// <param name="CaregiverTeamIds">The Teams the Person is a Caregiver on.</param>
 public sealed record DirectoryPerson(
     int Id,
     int HouseholdId,
@@ -53,7 +68,8 @@ public sealed record DirectoryPerson(
     bool IsUncovered,
     bool IsUpForReview,
     string? ImportFlagText,
-    IReadOnlyList<DirectoryCircumstance> Circumstances)
+    IReadOnlyList<DirectoryCircumstance> Circumstances,
+    IReadOnlyList<int> CaregiverTeamIds)
 {
     /// <summary>Whether the last Import flagged the Person and the caller may know it.</summary>
     public bool IsFlaggedByImport => ImportFlagText is not null;

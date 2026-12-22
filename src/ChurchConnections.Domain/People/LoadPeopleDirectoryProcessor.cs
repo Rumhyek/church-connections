@@ -56,6 +56,17 @@ public sealed class LoadPeopleDirectoryProcessor(
                 .Select(f => new { f.PersonId, f.Description }).ToListAsync(cancellationToken))
                 .GroupBy(f => f.PersonId).ToDictionary(g => g.Key, g => string.Join("; ", g.Select(f => f.Description)))
             : [];
+        var teams = await context.Teams.AsNoTracking().OrderBy(t => t.SortOrder).ThenBy(t => t.Id)
+            .Select(t => new DirectoryTeam(t.Id, t.Name)).ToListAsync(cancellationToken);
+        var teamIdsByCaregiver = snapshot.Teams
+            .SelectMany(t => t.CaregiverIds.Select(personId => (personId, teamId: t.Id)))
+            .ToLookup(x => x.personId, x => x.teamId);
+        // A type is offered as a filter by the Role alone: a Person's Team never widens it, so that filtering cannot
+        // disclose what a label hides.
+        var roleAlone = scope.ForRoleAlone();
+        var offered = types.Values.Where(t => !t.IsDeleted).OrderBy(t => t.SortOrder).ThenBy(t => t.Id)
+            .Where(t => roleAlone.Circumstance(t.Id, t.Name, t.IsSensitive) is { IsReplacement: false })
+            .Select(t => new DirectoryCircumstanceType(t.Id, t.Name)).ToList();
         var circumstancesByPerson = snapshot.Circumstances
             .Where(c => CareIndex.InForce(c, today))
             .OrderBy(c => c.StartDate).ThenBy(c => c.Id)
@@ -83,13 +94,15 @@ public sealed class LoadPeopleDirectoryProcessor(
             return new DirectoryPerson(
                 id, householdId, CareListWording.FullName(firstName, lastName), statusId, activeStatusIds.Contains(statusId),
                 matchingSearch is null || matchingSearch.Contains(id), worst.TryGetValue(id, out var state) ? state : null,
-                uncovered.Contains(id), upForReview, flags.GetValueOrDefault(id), circumstances);
+                uncovered.Contains(id), upForReview, flags.GetValueOrDefault(id), circumstances, teamIdsByCaregiver[id].Order().ToList());
         }
 
         return new PeopleDirectory(
             now.IsAdmin,
             households,
             persons.Select(p => Build(p.Id, p.HouseholdId, p.FirstName, p.LastName, p.MembershipStatusId)).ToList(),
-            statuses);
+            statuses,
+            offered,
+            teams);
     }
 }
