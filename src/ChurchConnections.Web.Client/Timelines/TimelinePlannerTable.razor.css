@@ -1,0 +1,356 @@
+/* The planner's measures. All twelve months fit at laptop width beside the key card with no sideways scroll: the name
+   column, the Last column and twelve months of --cell-min share a scroll box about a thousand pixels wide. */
+.scroll {
+    --name-w: 140px;
+    --last-w: 84px;
+    --cell-min: 65px;
+    --mark-w: 20px;
+    --row-h: var(--target-min);
+    --band-step: calc(var(--space-5) - var(--space-1));
+    --band-h: 6px;
+
+    /* Its own scroll box, so the month row and the name column can stick. */
+    overflow: auto;
+    max-height: calc(100vh - var(--target-min) * 3);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    scrollbar-width: thin;
+}
+
+.planner {
+    width: 100%;
+    min-width: calc(var(--name-w) + var(--months) * var(--cell-min) + var(--last-w));
+    table-layout: fixed;
+    /* Separate borders: collapsed borders do not travel with sticky cells. */
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.c-name {
+    width: var(--name-w);
+}
+
+.c-last {
+    width: var(--last-w);
+}
+
+.planner th,
+.planner td {
+    padding: 0;
+    border-bottom: var(--border);
+    vertical-align: top;
+}
+
+/* The month row. */
+.planner thead th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-ground);
+    border-bottom: 2px solid var(--color-line);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    vertical-align: bottom;
+    text-align: left;
+}
+
+.h-name,
+.h-last {
+    color: var(--color-muted);
+}
+
+.planner thead .h-name {
+    left: 0;
+    z-index: 6;
+    border-right: var(--border);
+}
+
+.planner thead .h-last {
+    right: 0;
+    z-index: 6;
+}
+
+.h-month {
+    border-right: var(--border);
+}
+
+.mn,
+.yr {
+    display: block;
+}
+
+.yr {
+    min-height: 1.15em;
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+/* This month: filled, and the word "now" (not color alone). */
+.planner thead .h-month.now {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.h-month.now .yr {
+    color: var(--color-on-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+/* Every body cell: one line of marks at the top, then one line per Circumstance band. */
+.planner tbody th,
+.planner tbody td {
+    height: calc(var(--row-h) + var(--bands, 0) * var(--band-step));
+}
+
+/* The name column: the whole cell is the link to the Person. */
+.planner tbody .name {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--color-surface);
+    border-right: var(--border);
+    font-weight: var(--font-weight-normal);
+    text-align: left;
+}
+
+.who {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--row-h);
+    padding: 0 var(--space-2);
+    color: var(--color-ink);
+    text-decoration: none;
+    line-height: var(--line-height-heading);
+}
+
+.who:hover .nm {
+    text-decoration: underline;
+}
+
+/* The name wraps so it reads whole; the Household line may still be cut short. */
+.nm {
+    overflow-wrap: anywhere;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.hh {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+/* A month's square. */
+.cell {
+    position: relative;
+    border-right: var(--border);
+}
+
+.cell.now {
+    background: var(--color-ground);
+}
+
+/* An empty month: plain, with a faint dot. */
+.none {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--row-h);
+}
+
+.none::after {
+    content: "";
+    width: var(--space-1);
+    height: var(--space-1);
+    border-radius: 50%;
+    background: var(--color-line);
+}
+
+/* The month's marks, side by side on one line, never stacked. */
+.marks {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    height: var(--row-h);
+    white-space: nowrap;
+}
+
+.mk {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--mark-w);
+    height: calc(var(--target-min) * 0.6);
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-row);
+    background: transparent;
+    cursor: pointer;
+}
+
+.mk svg {
+    display: block;
+    overflow: visible;
+}
+
+.mk:hover {
+    background: var(--color-line);
+}
+
+.mk:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+    position: relative;
+    z-index: 1;
+}
+
+/* The selected mark: a dark ring. */
+.mk[aria-pressed=true] {
+    box-shadow: 0 0 0 2px var(--color-ink);
+    background: var(--color-surface);
+    position: relative;
+    z-index: 1;
+}
+
+/* The Mood dot, drawn in the mark's own picture space. */
+.mood {
+    fill: var(--color-highlight);
+    stroke: var(--color-ink);
+    stroke-width: 1;
+}
+
+/* More than three: the three tuck together (their white edges keep them apart) beside "+N". */
+.crowded .mk + .mk {
+    margin-inline-start: calc(var(--mark-w) * -0.5);
+}
+
+.more {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: calc(var(--mark-w) + 2px);
+    height: calc(var(--target-min) * 0.6);
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+    cursor: pointer;
+}
+
+.more:hover {
+    border-color: var(--color-primary);
+}
+
+.more:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+}
+
+/* "+N" opened: all the month's marks on one line, laid over the row beside it. */
+.marks.open {
+    position: absolute;
+    top: var(--space-1);
+    left: 0;
+    z-index: 3;
+    height: calc(var(--row-h) - var(--space-2));
+    background: var(--color-surface);
+    border: 1px solid var(--color-ink);
+    border-radius: var(--radius-row);
+}
+
+/* The last few months open toward the left, so the line stays on the table. */
+.marks.open.to-left {
+    left: auto;
+    right: 0;
+}
+
+/* A Circumstance: a thin band along the bottom of the squares it spans, labelled once at its first square. */
+.band {
+    position: absolute;
+    bottom: calc(var(--space-1) + var(--lvl, 0) * var(--band-step));
+    height: var(--band-h);
+    background: var(--color-highlight);
+    pointer-events: none;
+}
+
+.band-start {
+    border-top-left-radius: var(--radius-pill);
+    border-bottom-left-radius: var(--radius-pill);
+}
+
+.band-label {
+    position: absolute;
+    bottom: calc(var(--space-1) + var(--band-h) + 1px + var(--lvl, 0) * var(--band-step));
+    z-index: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-on-highlight);
+    pointer-events: none;
+}
+
+/* The plain answer. */
+.planner tbody .last {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: var(--color-surface);
+    border-left: var(--border);
+}
+
+.last-in {
+    display: flex;
+    align-items: center;
+    min-height: var(--row-h);
+    padding: 0 var(--space-1) 0 var(--space-2);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+/* Quiet three months or more: the words go bold. */
+.is-quiet .last-in {
+    font-weight: var(--font-weight-bold);
+}
+
+/* ---------- Phone: a few rows, the months scroll sideways and open on the most recent ---------- */
+
+@media (max-width: 699px) {
+    .scroll {
+        --name-w: 132px;
+        --last-w: 96px;
+        --cell-min: 76px;
+
+        /* A right-to-left scroller opens at its right end, which holds the newest month; the table inside reads as usual. */
+        direction: rtl;
+        max-height: 70vh;
+    }
+
+    .planner {
+        direction: ltr;
+    }
+
+    /* "Last" scrolls with the months here: the scroller opens on it. */
+    .planner tbody .last {
+        position: static;
+    }
+
+    .planner thead .h-last {
+        right: auto;
+        z-index: 4;
+    }
+}

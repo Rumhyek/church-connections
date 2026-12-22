@@ -5,6 +5,8 @@
 @using ChurchConnections.Abstractions.Person
 @inject IGetPersonService People
 @inject IGetPersonTimelineService Timelines
+@inject ConnectionLoggedNotifier Logged
+@implements IDisposable
 
 @if (loading)
 {
@@ -44,6 +46,20 @@ else
 
     /// <summary>The Person's identifier.</summary>
     [Parameter, EditorRequired] public int PersonId { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Logged.ConnectionLogged += OnConnectionLogged;
+
+    /// <inheritdoc />
+    public void Dispose() => Logged.ConnectionLogged -= OnConnectionLogged;
+
+    // A Connection logged, changed or removed through Log changes the Timeline and the briefing, so read the Person again
+    // and keep the reader's place.
+    private void OnConnectionLogged() => _ = InvokeAsync(async () =>
+    {
+        await ReloadAsync();
+        StateHasChanged();
+    });
 
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
