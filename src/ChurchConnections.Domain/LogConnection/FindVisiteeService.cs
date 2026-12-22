@@ -1,6 +1,7 @@
 using ChurchConnections.Abstractions.LogConnection;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,19 +23,14 @@ public sealed class FindVisiteeService(
             throw new NotPermittedException("You may not log Connections.");
         }
 
-        var words = (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (words.Length == 0 || maximum < 1)
+        if (PersonNameSearch.Words(text).Count == 0 || maximum < 1)
         {
             return [];
         }
 
+        // The same name search as the People page, so the two never disagree.
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
-        var persons = context.Persons.AsQueryable();
-        foreach (var pattern in words.Select(word => "%" + Escape(word) + "%"))
-        {
-            // Every word has to be in the first or the last name, so "dorothy quarry" tells two Dorothys apart.
-            persons = persons.Where(p => EF.Functions.ILike(p.FirstName, pattern, "\\") || EF.Functions.ILike(p.LastName, pattern, "\\"));
-        }
+        var persons = context.Persons.WhereNameContainsEveryWord(text);
 
         return await persons
             .OrderBy(p => p.LastName).ThenBy(p => p.FirstName).ThenBy(p => p.Id)
@@ -42,7 +38,4 @@ public sealed class FindVisiteeService(
             .Select(p => new LogVisitee(p.Id, p.FirstName, p.FirstName + " " + p.LastName, p.HouseholdId, p.Household!.Name))
             .ToListAsync(cancellationToken);
     }
-
-    // The characters LIKE treats as wildcards are matched as themselves.
-    private static string Escape(string word) => word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 }

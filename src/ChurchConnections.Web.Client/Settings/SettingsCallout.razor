@@ -1,0 +1,20 @@
+@* A message set apart in a Settings section. A warning has a shape and a word as well as a tint (docs/design.md): Uncovered is always one of these. *@
+<div class="callout @Kind.ToString().ToLowerInvariant()">
+    @if (Kind == SettingsCalloutKind.Warning)
+    {
+        <Icon Name="warning" />
+    }
+    else if (Kind == SettingsCalloutKind.Good)
+    {
+        <Icon Name="check" />
+    }
+    <div class="callout-body">@ChildContent</div>
+</div>
+
+@code {
+    /// <summary>What sort of message this is.</summary>
+    [Parameter] public SettingsCalloutKind Kind { get; set; } = SettingsCalloutKind.Warning;
+
+    /// <summary>The words. Start with a bold sentence that says the point.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

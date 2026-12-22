@@ -1,0 +1,501 @@
+@inject IGetRuleService RuleService
+@inject IGetRuleChoicesService ChoicesService
+@inject IPreviewRuleService PreviewService
+@inject ISaveRuleService SaveService
+@inject IRetireRuleService RetireService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* The Rule editor, where the sentence is the form (docs/workflows.md, "8. Settings"; the prototype's Settings variant A is
+   the reference). Each part that can change is an underlined control inside the sentence; under it, "Who this Rule would
+   cover" recounts as the sentence changes. The sentence's words come from Domain with every preview and are never
+   assembled here. *@
+
+@if (form is null || choices is null || preview is null)
+{
+    <section class="sec editor">
+        <p class="muted">Loading the Rule.</p>
+    </section>
+}
+else
+{
+    var sentence = preview.Sentence;
+    var shownNames = showAllCovered ? preview.CoveredNames : preview.CoveredNames.Take(6).ToList();
+    var more = preview.CoveredNames.Count - shownNames.Count;
+    var blocked = preview.Problems.Count > 0 || previewIsStale || saving;
+
+    <section class="sec editor">
+        <a class="btn btn-quiet back-btn" href="@SettingsAddress.ForSection(SettingsSection.Rules)"><Icon Name="back" /> All Rules</a>
+
+        <SettingsHeading Title="@(RuleId is null ? "A new Rule" : $"Change \u201c{loadedName}\u201d")" Description="The Rule is the sentence below. Choose any underlined part to rewrite it." />
+
+        <label class="field name-field">
+            <span class="field-label">Short name</span>
+            <input type="text" autocomplete="off" placeholder="For example: Monthly home bound visit" value="@form.Name" @oninput="OnNameInput" />
+        </label>
+
+        <div class="sentence-card">
+            <div class="sentence-form" role="group" aria-label="The Rule, as a sentence">
+                <span>Every</span>
+                <button type="button" class="slot" aria-expanded="@(openPart == "who" ? "true" : "false")" aria-controls="rule-part" @onclick="@(() => TogglePart("who"))">
+                    <span class="visually-hidden">Who this Rule covers: </span>@sentence.Who
+                </button>
+                <span>should receive</span>
+                <button type="button" class="slot" aria-expanded="@(openPart == "kind" ? "true" : "false")" aria-controls="rule-part" @onclick="@(() => TogglePart("kind"))">
+                    <span class="visually-hidden">Kind: </span>@sentence.Kind
+                </button>
+                <span>from</span>
+                <span class="slot-sel">
+                    <label class="visually-hidden" for="rule-continuity">Continuity: who should go</label>
+                    <select id="rule-continuity" @bind="form.Continuity" @bind:after="RefreshPreviewAsync">
+                        @foreach (var c in choices.Continuities)
+                        {
+                            <option value="@c.Value">@c.Wording</option>
+                        }
+                    </select>
+                    <Icon Name="forward" Size="20" />
+                </span>
+                <span>in</span>
+                <span class="slot-sel">
+                    <label class="visually-hidden" for="rule-team">Team</label>
+                    <select id="rule-team" @bind="form.TeamId" @bind:after="RefreshPreviewAsync">
+                        @foreach (var t in choices.Teams)
+                        {
+                            <option value="@t.Id">@t.Name</option>
+                        }
+                    </select>
+                    <Icon Name="forward" Size="20" />
+                </span>
+                <span class="slot-end">
+                    <span class="slot-sel">
+                        <label class="visually-hidden" for="rule-interval">Interval: how often</label>
+                        <select id="rule-interval" @bind="form.IntervalDays" @bind:after="RefreshPreviewAsync">
+                            @foreach (var i in choices.Intervals)
+                            {
+                                <option value="@i.Days">@i.Wording</option>
+                            }
+                        </select>
+                        <Icon Name="forward" Size="20" />
+                    </span><span>.</span>
+                </span>
+            </div>
+            <div class="sentence-form sentence-2" role="group" aria-label="Which Connections count">
+                <span>@sentence.ReasonLead</span>
+                <span class="slot-end">
+                    <button type="button" class="slot" aria-expanded="@(openPart == "reason" ? "true" : "false")" aria-controls="rule-part" @onclick="@(() => TogglePart("reason"))">
+                        <span class="visually-hidden">Reasons: </span>@sentence.Reasons
+                    </button><span>.</span>
+                </span>
+            </div>
+        </div>
+
+        @if (openPart is not null)
+        {
+            <div id="rule-part" class="part" role="group" aria-labelledby="rule-part-h" @onkeydown="OnPartKey">
+                @switch (openPart)
+                {
+                    case "who":
+                        <h3 id="rule-part-h" class="part-h">Who this Rule covers</h3>
+                        <fieldset class="choices">
+                            <legend>Each one is a</legend>
+                            <div class="checks">
+                                @foreach (var unit in new[] { Unit.Person, Unit.Household })
+                                {
+                                    var u = unit;
+                                    <label class="check"><input type="radio" name="rule-unit" checked="@(form.Unit == u)" @onchange="@(() => ChooseUnitAsync(u))" /><span>@u</span></label>
+                                }
+                            </div>
+                            <p class="small muted">A Household Rule is met by a Connection with anyone in the Household.</p>
+                        </fieldset>
+                        <fieldset class="choices">
+                            <legend>With the Membership status</legend>
+                            <div class="checks">
+                                @foreach (var s in choices.MembershipStatuses)
+                                {
+                                    var id = s.Id;
+                                    <label class="check"><input type="checkbox" checked="@form.MembershipStatusIds.Contains(id)" @onchange="@(() => ToggleAsync(form.MembershipStatusIds, id))" /><span>@s.Name</span></label>
+                                }
+                            </div>
+                        </fieldset>
+                        <fieldset class="choices">
+                            <legend>And the Circumstance</legend>
+                            <div class="checks">
+                                @foreach (var c in choices.CircumstanceTypes)
+                                {
+                                    var id = c.Id;
+                                    <label class="check">
+                                        <input type="checkbox" checked="@form.CircumstanceTypeIds.Contains(id)" @onchange="@(() => ToggleAsync(form.CircumstanceTypeIds, id))" />
+                                        <span>@c.Name</span>
+                                        @if (c.IsSensitive)
+                                        {
+                                            <span class="chip chip-line">Sensitive</span>
+                                        }
+                                    </label>
+                                }
+                            </div>
+                            <p class="small muted">Tick none to cover everyone with those Membership statuses. Tick several to cover anyone with any of them.</p>
+                        </fieldset>
+                        break;
+                    case "kind":
+                        <h3 id="rule-part-h" class="part-h">Which Kind of Connection</h3>
+                        <fieldset class="choices">
+                            <legend>Any of these counts</legend>
+                            <div class="checks">
+                                @foreach (var k in choices.Kinds)
+                                {
+                                    var id = k.Id;
+                                    <label class="check"><input type="checkbox" checked="@form.KindIds.Contains(id)" @onchange="@(() => ToggleAsync(form.KindIds, id))" /><span>@k.Name</span></label>
+                                }
+                            </div>
+                        </fieldset>
+                        break;
+                    default:
+                        <h3 id="rule-part-h" class="part-h">Which Reasons count</h3>
+                        <fieldset class="choices">
+                            <legend>A Connection counts toward this Rule when its Reason is</legend>
+                            <div class="checks">
+                                @foreach (var r in choices.Reasons)
+                                {
+                                    var id = r.Id;
+                                    <label class="check">
+                                        <input type="checkbox" checked="@form.ReasonIds.Contains(id)" @onchange="@(() => ToggleAsync(form.ReasonIds, id))" />
+                                        <span>@r.Name</span>
+                                        @if (r.IsSensitive)
+                                        {
+                                            <span class="chip chip-line">Sensitive</span>
+                                        }
+                                    </label>
+                                }
+                            </div>
+                            <p class="small muted">Tick none and a Connection of any Reason counts.</p>
+                        </fieldset>
+                        break;
+                }
+                <div>
+                    <button type="button" class="btn btn-primary" @onclick="ClosePart"><Icon Name="check" /> Done</button>
+                </div>
+            </div>
+        }
+
+        <section class="preview" aria-labelledby="rule-preview-h">
+            <h3 id="rule-preview-h" class="part-h">Who this Rule would cover</h3>
+            <p class="cover-count" role="status">
+                <strong>@CoverText(form.Unit, preview.CoverCount)</strong>
+                @if (form.Unit == Unit.Household && preview.CoverCount > 0)
+                {
+                    <span class="muted"> (@RuleWords.Count(preview.PersonCount, "Person", "Persons") in them)</span>
+                }
+                @if (preview.SavedCoverCount is { } savedCount && (savedCount != preview.CoverCount || loadedUnit != form.Unit))
+                {
+                    <span class="muted"> &middot; saved Rule: @CoverText(loadedUnit, savedCount)</span>
+                }
+            </p>
+            @if (preview.CoverCount > 0)
+            {
+                <p>
+                    @(more > 0 ? string.Join(", ", shownNames) + $", and {more} more" : RuleWords.JoinAnd(shownNames)).
+                    @if (preview.CoveredNames.Count > 6)
+                    {
+                        <button type="button" class="link-btn" @onclick="ToggleShowAll">@(showAllCovered ? "Show fewer" : $"See all {preview.CoveredNames.Count}")</button>
+                    }
+                </p>
+            }
+            else
+            {
+                <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                    <p><strong>As written, this Rule covers nobody.</strong> Check the Membership statuses and Circumstances.</p>
+                </SettingsCallout>
+            }
+
+            @if (preview.WouldBecomeUncovered.Count > 0)
+            {
+                <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                    <p><strong>Careful: saving this would leave @RuleWords.Count(preview.WouldBecomeUncovered.Count, "Person", "Persons") Uncovered.</strong> No other Rule covers @RuleWords.JoinAnd(preview.WouldBecomeUncovered).</p>
+                </SettingsCallout>
+            }
+            @if (preview.WouldBecomeCovered.Count > 0)
+            {
+                <SettingsCallout Kind="SettingsCalloutKind.Good">
+                    <p>This would cover @RuleWords.Count(preview.WouldBecomeCovered.Count, "Person who is", "Persons who are") Uncovered now: @RuleWords.JoinAnd(preview.WouldBecomeCovered).</p>
+                </SettingsCallout>
+            }
+            <p class="small muted">
+                @(preview.UncoveredAfter.Count == 0
+                    ? "Across all Rules, no one would be Uncovered."
+                    : $"Across all Rules, {RuleWords.Count(preview.UncoveredAfter.Count, "Person", "Persons")} would be Uncovered: {RuleWords.JoinAnd(preview.UncoveredAfter)}.")
+                Worked out from today's Membership statuses and Circumstances.
+            </p>
+        </section>
+
+        @if (preview.Problems.Count > 0 || saveProblems.Count > 0)
+        {
+            <SettingsCallout Kind="SettingsCalloutKind.Hint">
+                <p><strong>Before you can save:</strong></p>
+                <ul>
+                    @foreach (var problem in preview.Problems.Count > 0 ? preview.Problems : saveProblems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            </SettingsCallout>
+        }
+
+        @if (RuleId is not null && retirePreview is not null)
+        {
+            <div class="confirm" role="group" aria-labelledby="rule-retire-h">
+                <h3 id="rule-retire-h" class="part-h">Retire &ldquo;@retirePreview.Name&rdquo;?</h3>
+                <p>It stops putting anyone on the @retirePreview.TeamName Care list. Connections already logged stay on every Timeline, and you can bring the Rule back later.</p>
+                @if (retirePreview.WouldBecomeUncovered.Count > 0)
+                {
+                    <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                        <p><strong>@RuleWords.Count(retirePreview.WouldBecomeUncovered.Count, "Person", "Persons") would become Uncovered:</strong> @RuleWords.JoinAnd(retirePreview.WouldBecomeUncovered).</p>
+                    </SettingsCallout>
+                }
+                <div class="actions">
+                    <button type="button" class="btn btn-primary" @onclick="RetireAsync">Yes, retire it</button>
+                    <button type="button" class="btn btn-quiet" @onclick="KeepRule">No, keep it</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="actions">
+                <button type="button" class="btn btn-primary" disabled="@blocked" @onclick="SaveAsync"><Icon Name="check" /> Save</button>
+                <a class="btn btn-quiet" href="@SettingsAddress.ForSection(SettingsSection.Rules)">Cancel</a>
+                @if (RuleId is not null)
+                {
+                    <button type="button" class="btn btn-quiet push" @onclick="AskToRetireAsync">Retire this Rule</button>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The Rule's own editable state: sets, so a tick toggles one entry.</summary>
+    private sealed class RuleForm
+    {
+        public string Name { get; set; } = "";
+        public int TeamId { get; set; }
+        public Unit Unit { get; set; }
+        public HashSet<int> MembershipStatusIds { get; } = [];
+        public HashSet<int> CircumstanceTypeIds { get; } = [];
+        public HashSet<int> KindIds { get; } = [];
+        public HashSet<int> ReasonIds { get; } = [];
+        public Continuity Continuity { get; set; }
+        public int IntervalDays { get; set; }
+    }
+
+    private RuleForm? form;
+    private RuleChoices? choices;
+    private RulePreview? preview;
+    private RuleRetirePreview? retirePreview;
+    private IReadOnlyList<string> saveProblems = [];
+    private string loadedName = "";
+    private Unit loadedUnit;
+    private string? openPart;
+    private bool showAllCovered;
+    private bool previewIsStale;
+    private bool saving;
+    private bool loadedOnce;
+    private int? loadedFor;
+    private int previewVersion;
+    private CancellationTokenSource? debounce;
+
+    /// <summary>The frame's context, to confirm a change.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <summary>The Rule to edit, or <see langword="null"/> for a new Rule.</summary>
+    [Parameter] public int? RuleId { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedOnce && loadedFor == RuleId)
+        {
+            return;
+        }
+
+        loadedOnce = true;
+        loadedFor = RuleId;
+        openPart = null;
+        retirePreview = null;
+        saveProblems = [];
+        choices = await ChoicesService.GetAsync();
+        var draft = RuleId is { } id ? await RuleService.GetAsync(id) : await RuleService.GetNewAsync();
+        if (draft is null)
+        {
+            // Retired or removed since the address was made: the list is the place to be.
+            Navigation.NavigateTo(SettingsAddress.ForSection(SettingsSection.Rules));
+            return;
+        }
+
+        loadedName = draft.Name;
+        loadedUnit = draft.Unit;
+        form = new RuleForm { Name = draft.Name, TeamId = draft.TeamId, Unit = draft.Unit, Continuity = draft.Continuity, IntervalDays = draft.IntervalDays };
+        form.MembershipStatusIds.UnionWith(draft.MembershipStatusIds);
+        form.CircumstanceTypeIds.UnionWith(draft.CircumstanceTypeIds);
+        form.KindIds.UnionWith(draft.KindIds);
+        form.ReasonIds.UnionWith(draft.ReasonIds);
+        await RefreshPreviewAsync();
+    }
+
+    private RuleDraft ToDraft() => new(
+        RuleId, form!.Name, form.TeamId, form.Unit,
+        form.MembershipStatusIds.ToList(), form.CircumstanceTypeIds.ToList(), form.KindIds.ToList(), form.ReasonIds.ToList(),
+        form.Continuity, form.IntervalDays);
+
+    private async Task RefreshPreviewAsync()
+    {
+        if (form is null)
+        {
+            return;
+        }
+
+        var version = ++previewVersion;
+        var result = await PreviewService.PreviewAsync(ToDraft());
+
+        // An answer to an older question must not replace a newer one.
+        if (version == previewVersion)
+        {
+            preview = result;
+            previewIsStale = false;
+            saveProblems = [];
+        }
+    }
+
+    private async Task ToggleAsync(HashSet<int> set, int id)
+    {
+        if (!set.Remove(id))
+        {
+            set.Add(id);
+        }
+
+        await RefreshPreviewAsync();
+    }
+
+    private async Task ChooseUnitAsync(Unit unit)
+    {
+        form!.Unit = unit;
+        await RefreshPreviewAsync();
+    }
+
+    // Typing recounts after a short pause, not at every key: each recount reads the whole church.
+    private void OnNameInput(ChangeEventArgs e)
+    {
+        form!.Name = e.Value?.ToString() ?? "";
+        previewIsStale = true;
+        debounce?.Cancel();
+        debounce?.Dispose();
+        debounce = new CancellationTokenSource();
+        _ = RefreshAfterPauseAsync(debounce.Token);
+    }
+
+    private async Task RefreshAfterPauseAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(300, token);
+            await InvokeAsync(async () =>
+            {
+                await RefreshPreviewAsync();
+                StateHasChanged();
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer keystroke has taken over.
+        }
+    }
+
+    private void TogglePart(string part)
+    {
+        openPart = openPart == part ? null : part;
+        retirePreview = null;
+    }
+
+    private void ClosePart() => openPart = null;
+
+    private void OnPartKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            openPart = null;
+        }
+    }
+
+    private void ToggleShowAll() => showAllCovered = !showAllCovered;
+
+    private async Task SaveAsync()
+    {
+        if (form is null || saving)
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var name = form.Name.Trim();
+            var result = await SaveService.SaveAsync(ToDraft());
+            if (result.RuleId is null)
+            {
+                saveProblems = result.Problems;
+                return;
+            }
+
+            if (Frame is not null)
+            {
+                await Frame.ReportChangeAsync($"Saved \u201c{name}\u201d.", carryToNextPage: true);
+            }
+
+            Navigation.NavigateTo(SettingsAddress.ForSection(SettingsSection.Rules));
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task AskToRetireAsync()
+    {
+        if (RuleId is not { } id)
+        {
+            return;
+        }
+
+        openPart = null;
+        retirePreview = await PreviewService.PreviewRetireAsync(id);
+    }
+
+    private void KeepRule() => retirePreview = null;
+
+    private async Task RetireAsync()
+    {
+        if (RuleId is not { } id || retirePreview is null)
+        {
+            return;
+        }
+
+        var name = retirePreview.Name;
+        if (await RetireService.RetireAsync(id))
+        {
+            if (Frame is not null)
+            {
+                await Frame.ReportChangeAsync($"Retired \u201c{name}\u201d. Connections already logged stay on every Timeline.", carryToNextPage: true);
+            }
+
+            Navigation.NavigateTo(SettingsAddress.ForSection(SettingsSection.Rules));
+        }
+    }
+
+    private static string CoverText(Unit unit, int count) =>
+        unit == Unit.Household ? RuleWords.Count(count, "Household", "Households") : RuleWords.Count(count, "Person", "Persons");
+
+    /// <summary>Stops a recount that is waiting for the Admin to finish typing.</summary>
+    public void Dispose()
+    {
+        debounce?.Cancel();
+        debounce?.Dispose();
+    }
+}

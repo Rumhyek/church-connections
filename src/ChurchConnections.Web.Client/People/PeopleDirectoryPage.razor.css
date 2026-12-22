@@ -1,0 +1,414 @@
+/* People variant A, "Households, with chips". Phone first: search, one sideways-scrolling row of chips, the result
+   line, then one white block per Household with its members as 48px name rows.
+   Laptop (900px and up): the chips wrap; the More filters groups stand in an always-open panel on the left, sticky
+   under the shell's top bar; search, chips and the list on the right. The shell adds the bottom bar room on phones. */
+
+.pa {
+    gap: var(--space-4);
+}
+
+/* A restrained page title: the h1 at section size. */
+.pa-h1 {
+    font-size: var(--font-size-h2);
+}
+
+.pa-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+}
+
+.top {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+/* Quiet group labels. */
+.label {
+    margin: 0 0 var(--space-1);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+/* ---------- Search ---------- */
+
+.search {
+    position: relative;
+    max-width: 720px;
+}
+
+.search-icon {
+    position: absolute;
+    left: var(--space-4);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-muted);
+    display: flex;
+    pointer-events: none;
+}
+
+.search input {
+    width: 100%;
+    min-height: calc(var(--target-min) + var(--space-2));
+    padding-left: calc(var(--space-4) * 2 + var(--space-5)) !important;
+    font-size: var(--font-size-h3);
+    border-radius: var(--radius-card);
+}
+
+/* ---------- The one chip row ---------- */
+
+/* Phone: one line that scrolls sideways, bleeding to the screen edges. */
+.chip-row {
+    list-style: none;
+    margin: 0 calc(var(--space-4) * -1);
+    padding: var(--space-2) calc(var(--space-4) + var(--space-6)) var(--space-2) var(--space-4);
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.chip-row > li {
+    flex: none;
+}
+
+/* The right edge fades out so a row that goes on past the screen looks like it does; the padding on the right lets the
+   last chip scroll clear of the fade. */
+.chip-row {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
+}
+
+/* A little more room between the attention chips, the states and More filters. */
+.sep-before {
+    margin-left: var(--space-3);
+}
+
+.chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* A toggle chip, as Log variant C. */
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-4);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.chip-btn:hover {
+    border-color: var(--color-primary);
+}
+
+/* Pressed: filled, a dark edge and a check mark (the check is in the markup). */
+.chip-btn[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+/* The count on a chip: a small quiet badge. */
+.n {
+    display: inline-flex;
+    justify-content: center;
+    min-width: var(--space-5);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-body);
+}
+
+.chip-btn[aria-pressed=true] .n {
+    background: var(--color-surface);
+    color: var(--color-ink);
+}
+
+/* A state chip's shape: in its state color, white once pressed. */
+.shape-wrap {
+    display: inline-flex;
+}
+
+.chip-btn[aria-pressed=true] .shape-wrap {
+    color: var(--color-on-primary);
+}
+
+.shape {
+    flex: none;
+}
+
+/* More filters (phone only): a disclosure chip with a turning chevron. */
+.more-btn {
+    color: var(--color-primary);
+}
+
+.more-btn[aria-expanded=true] {
+    border-color: var(--color-primary);
+    background: var(--color-ground);
+}
+
+.chev {
+    display: inline-flex;
+    transition: transform 0.15s;
+}
+
+.more-btn[aria-expanded=true] .chev {
+    transform: rotate(90deg);
+}
+
+.more-panel {
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.more-panel[hidden] {
+    display: none;
+}
+
+.groups {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* ---------- Result line ---------- */
+
+.result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    min-height: var(--target-min);
+}
+
+.clear {
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--font-size-small);
+}
+
+/* ---------- Side panel (laptop) ---------- */
+
+.side {
+    display: none;
+}
+
+.side-h {
+    font-size: var(--font-size-body);
+}
+
+/* ---------- The list: Households ---------- */
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.households {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+/* One Household: a white block, its name and address on top, its members below. */
+.hh {
+    padding: var(--space-3) var(--space-4) var(--space-1);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.hh-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+    padding-bottom: var(--space-1);
+}
+
+.hh-h {
+    font-size: var(--font-size-body);
+}
+
+.members {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.members > li + li {
+    border-top: var(--border);
+}
+
+/* A member: the whole row is the link, at least 48px tall. */
+/* From a tablet up the names line up in a column. */
+.member {
+    display: grid;
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-height: var(--target-min);
+    margin: 0 calc(var(--space-2) * -1);
+    padding: var(--space-2);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-normal);
+    text-decoration: none;
+}
+
+.member:hover .m-name {
+    text-decoration: underline;
+}
+
+.m-name {
+    font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+/* While searching or filtering: matches stand out on a tinted band, the rest of the Household goes quiet. */
+.member.hit {
+    background: var(--color-ground);
+}
+
+.member.quiet .m-name {
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+.m-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}
+
+.m-uncovered {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+}
+
+.m-chip {
+    padding: 0 var(--space-2);
+    font-weight: var(--font-weight-normal);
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.page-more {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+/* ---------- Phone: the name and its details flow together ---------- */
+
+@media (max-width: 699px) {
+    .member {
+        display: flex;
+    }
+}
+
+/* ---------- Laptop: the side panel on the left, always open ---------- */
+
+@media (min-width: 900px) {
+    .pa-grid {
+        grid-template-columns: 300px minmax(0, 1fr);
+        grid-template-areas:
+            "side top"
+            "side list";
+        column-gap: var(--space-6);
+        row-gap: var(--space-4);
+        align-items: start;
+    }
+
+    .top {
+        grid-area: top;
+    }
+
+    .list {
+        grid-area: list;
+    }
+
+    /* Sticky under the shell's top bar, scrolling on its own if taller than the window. */
+    .side {
+        grid-area: side;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        position: sticky;
+        top: calc(var(--target-min) + var(--space-6) + var(--space-3));
+        max-height: calc(100vh - var(--target-min) - var(--space-6) * 2);
+        overflow-y: auto;
+        padding: var(--space-4);
+        background: var(--color-surface);
+        border: var(--border);
+        border-radius: var(--radius-card);
+    }
+
+    /* The chips wrap; More filters lives in the side panel instead. */
+    .chip-row {
+        flex-wrap: wrap;
+        overflow: visible;
+        margin: 0;
+        padding: 0;
+        -webkit-mask-image: none;
+        mask-image: none;
+    }
+
+    .more-li,
+    .more-panel {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chev {
+        transition: none;
+    }
+}

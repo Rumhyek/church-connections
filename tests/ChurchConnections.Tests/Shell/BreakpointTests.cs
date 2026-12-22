@@ -9,7 +9,13 @@ public partial class BreakpointTests
     [Fact]
     public void Every_width_a_stylesheet_switches_at_is_one_the_Breakpoints_class_states()
     {
-        int[] stated = [Breakpoints.PhoneMaxWidth, Breakpoints.MiddleMaxWidth, Breakpoints.LogDialogMinWidth];
+        int[] stated =
+        [
+            Breakpoints.PhoneMaxWidth,
+            Breakpoints.MiddleMaxWidth,
+            Breakpoints.LogDialogMinWidth,
+            Breakpoints.SettingsTwoColumnMinWidth,
+        ];
 
         foreach (var file in RepositoryFiles.SourceFiles(".css"))
         {

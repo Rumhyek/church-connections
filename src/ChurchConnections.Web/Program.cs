@@ -2,6 +2,7 @@ using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.MyVisits;
 using ChurchConnections.Domain.Settings;
@@ -42,6 +43,9 @@ builder.Services.AddChurchConnectionsDomain(connectionString);
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.AddChurchConnectionsAccess();
 
+// The Settings page's Services: the frame, its section summaries and each section's own.
+builder.Services.AddChurchConnectionsSettings();
+
 // Log a Connection: the form, the Visitee search, and saving, changing and removing a Connection.
 builder.Services.AddChurchConnectionsLogConnection();
 
@@ -53,6 +57,9 @@ builder.Services.AddChurchConnectionsCareList();
 
 // My visits, a Standing Team's Care list.
 builder.Services.AddChurchConnectionsMyVisits();
+
+// The People page's Services.
+builder.Services.AddChurchConnectionsPeople();
 
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
 // until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.
