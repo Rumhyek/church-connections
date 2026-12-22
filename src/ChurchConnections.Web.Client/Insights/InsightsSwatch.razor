@@ -1,0 +1,9 @@
+@* A sample of one line's stroke, so a name can be matched to its line by dash as well as by color. *@
+<svg class="sw" width="24" height="10" viewBox="0 0 24 10" aria-hidden="true" focusable="false">
+    <line class="@($"s s{Style % 3}")" x1="2" x2="22" y1="5" y2="5" />
+</svg>
+
+@code {
+    /// <summary>Which stroke: the group's place in its set. 0 is solid, 1 dashed, 2 dotted.</summary>
+    [Parameter, EditorRequired] public int Style { get; set; }
+}

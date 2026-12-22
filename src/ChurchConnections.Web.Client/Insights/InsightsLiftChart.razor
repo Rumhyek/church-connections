@@ -1,0 +1,88 @@
+@using ChurchConnections.Abstractions.Insights
+@* Lift: a horizontal bar for each group, from zero, with its value written at the bar's end. Under each name sits the evidence
+   (a small proportional bar and the count). A group below the minimum gets a hatched placeholder with its count and never a
+   bar, because the Service sent it no Lift. Both Lift charts on the page are given the same scale. *@
+<InsightsPanel HeadingId="@($"{Key}-lift-h")" Title="@($"{Title}: Lift")" Measure="in faces" Finding="@Finding">
+    <p class="visually-hidden">@InsightsWords.LiftLabel(Title, Groups, Scale)</p>
+    <ul class="lift" aria-hidden="true">
+        @for (var i = 0; i < Groups.Count; i++)
+        {
+            var group = Groups[i];
+            <li class="lift-row">
+                <div class="lift-lab">
+                    <span class="lift-name">
+                        <InsightsSwatch Style="i" />
+                        <span>@group.Label</span>
+                        @if (Asked is { } asked && asked == group.Pattern)
+                        {
+                            <span class="ask">This Rule</span>
+                        }
+                    </span>
+                    <span class="ev">
+                        <span class="ev-track"><span class="ev-fill" style="width: @InsightsWords.Percent((double)group.ConnectionCount / EvidenceMax)"></span></span>
+                        <span>@InsightsWords.Connections(group.ConnectionCount)</span>
+                    </span>
+                </div>
+                <div class="lift-track">
+                    @if (group.HasEnough)
+                    {
+                        var value = (group.Lift!.Value - Scale.Low) / (Scale.High - Scale.Low);
+                        <span class="zero" style="left: @InsightsWords.Percent(Zero)"></span>
+                        <span class="lift-bar" style="left: @InsightsWords.Percent(Math.Min(Zero, value)); width: @InsightsWords.Percent(Math.Abs(value - Zero))"></span>
+                        <span class="lift-val" style="left: @InsightsWords.Percent(Math.Max(Zero, value))">@InsightsWords.Signed(group.Lift!.Value)</span>
+                    }
+                    else
+                    {
+                        <InsightsNotEnough Text="@($"{InsightsWords.NotEnoughYet} ({group.ConnectionCount})")" />
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+    <div class="lift-axis" aria-hidden="true">
+        <span></span>
+        <div class="ticks">
+            @foreach (var tick in Ticks)
+            {
+                <span class="@(tick >= Scale.High - 0.001 ? "t-end" : "")" style="left: @InsightsWords.Percent((tick - Scale.Low) / (Scale.High - Scale.Low))">@(Math.Abs(tick) < 0.001 ? "0" : InsightsWords.Signed(tick))</span>
+            }
+        </div>
+    </div>
+</InsightsPanel>
+
+@code {
+    /// <summary>Identifies the chart on the page, for the heading's identifier.</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+
+    /// <summary>The chart's name: "Continuity" or "Interval".</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The groups, in the order they are drawn.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<InsightGroup> Groups { get; set; } = [];
+
+    /// <summary>The scale shared with the other Lift chart.</summary>
+    [Parameter, EditorRequired] public LiftScale Scale { get; set; } = new(0, 1.5);
+
+    /// <summary>The scale of the count bars, shared by every group on the page: its largest count, or the minimum if larger.</summary>
+    [Parameter, EditorRequired] public int EvidenceMax { get; set; } = 1;
+
+    /// <summary>The group the Rule asks for, marked "This Rule", or <see langword="null"/> for none.</summary>
+    [Parameter] public InsightsPattern? Asked { get; set; }
+
+    /// <summary>The sentence under the chart.</summary>
+    [Parameter, EditorRequired] public string Finding { get; set; } = "";
+
+    private double Zero => (0 - Scale.Low) / (Scale.High - Scale.Low);
+
+    // A tick every half face from the low end to the high end.
+    private IEnumerable<double> Ticks
+    {
+        get
+        {
+            for (var tick = Scale.Low; tick <= Scale.High + 0.001; tick += 0.5)
+            {
+                yield return tick;
+            }
+        }
+    }
+}

@@ -1,0 +1,27 @@
+.pn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.pn-h {
+    font-size: var(--font-size-body);
+}
+
+.unit {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+/* The finding, at the panel's foot. */
+.cap {
+    margin-top: auto;
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+}

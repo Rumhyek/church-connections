@@ -1,0 +1,25 @@
+.nyet {
+    display: flex;
+    align-items: center;
+    min-height: var(--space-4);
+    padding: 0 var(--space-2);
+    border: 2px dashed var(--color-line);
+    border-radius: var(--radius-row);
+    background: repeating-linear-gradient(135deg, var(--color-line) 0 2px, transparent 2px 8px);
+}
+
+.nyet-fill {
+    position: absolute;
+    inset: 0;
+    justify-content: center;
+}
+
+.nyet-text {
+    padding: 0 var(--space-1);
+    background: var(--color-surface);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+    white-space: nowrap;
+}

@@ -16,6 +16,7 @@ public partial class BreakpointTests
             Breakpoints.LogDialogMinWidth,
             Breakpoints.SettingsTwoColumnMinWidth,
             Breakpoints.TimelinesCardBesideMinWidth,
+            Breakpoints.InsightsCardBesideMinWidth,
         ];
 
         foreach (var file in RepositoryFiles.SourceFiles(".css"))

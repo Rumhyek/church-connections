@@ -1,0 +1,25 @@
+.sw {
+    display: block;
+    flex: none;
+}
+
+/* The three series: ink solid, primary dashed, muted dotted. Never color alone. */
+.s {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.s0 {
+    stroke: var(--color-ink);
+}
+
+.s1 {
+    stroke: var(--color-primary);
+    stroke-dasharray: 10 6;
+}
+
+.s2 {
+    stroke: var(--color-muted);
+    stroke-dasharray: 1 6;
+}

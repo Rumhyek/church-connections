@@ -1,0 +1,99 @@
+.tr {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) calc(var(--target-min) * 3);
+    grid-template-rows: var(--plot-h) auto;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+}
+
+.tr-faces {
+    position: relative;
+    color: var(--color-muted);
+}
+
+.face {
+    position: absolute;
+    left: 0;
+    display: block;
+    line-height: 0;
+    transform: translateY(-50%);
+}
+
+.tr-plot {
+    position: relative;
+    min-width: 0;
+}
+
+.tr-plot svg {
+    display: block;
+    overflow: visible;
+}
+
+.grid {
+    stroke: var(--color-line);
+    stroke-width: 1;
+}
+
+.s {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.s0 {
+    stroke: var(--color-ink);
+}
+
+.s1 {
+    stroke: var(--color-primary);
+    stroke-dasharray: 10 6;
+}
+
+.s2 {
+    stroke: var(--color-muted);
+    stroke-dasharray: 1 6;
+}
+
+.tr-ends {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+}
+
+/* A label at a line's right end, centred on its last value. */
+.end {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+
+.months {
+    position: relative;
+    height: var(--space-5);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.months span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.months .t-start {
+    transform: none;
+}
+
+.months .t-end {
+    transform: translateX(-100%);
+}
