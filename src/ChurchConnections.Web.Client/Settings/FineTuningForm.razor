@@ -16,11 +16,11 @@
             <div class="field">
                 <label class="field-label" for="@fieldId">@number.Label</label>
                 <div class="stepper">
-                    <button type="button" class="btn btn-secondary step" disabled="@(!CanStep(index, -1))" @onclick="() => StepAsync(index, -1)" aria-label="@($"Less: {number.Label}")">&#8722;</button>
+                    <button type="button" class="btn btn-secondary step" disabled="@(!CanStep(index, -1))" @onclick="() => StepAsync(index, -1)" aria-label="@($"Less: {number.Label}")"><span aria-hidden="true">&#8722;</span> Less</button>
                     <input id="@fieldId" @ref="inputs[index]" type="text" inputmode="numeric" autocomplete="off"
                            value="@texts[index]" @oninput="e => TypedAsync(index, e)"
                            aria-describedby="@($"{fieldId}-range")" aria-invalid="@(notNumbers[index] ? "true" : null)" />
-                    <button type="button" class="btn btn-secondary step" disabled="@(!CanStep(index, 1))" @onclick="() => StepAsync(index, 1)" aria-label="@($"More: {number.Label}")">+</button>
+                    <button type="button" class="btn btn-secondary step" disabled="@(!CanStep(index, 1))" @onclick="() => StepAsync(index, 1)" aria-label="@($"More: {number.Label}")">More <span aria-hidden="true">+</span></button>
                     <span class="unit">@number.Unit</span>
                 </div>
                 <p id="@($"{fieldId}-range")" class="small muted">From @number.RangeText.</p>
