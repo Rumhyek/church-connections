@@ -7,7 +7,8 @@ namespace ChurchConnections.Domain.Settings;
 /// <param name="Name">The name.</param>
 /// <param name="IsSensitive">Whether it is marked Sensitive. Always <see langword="false"/> for a Membership status, Kind and Team.</param>
 /// <param name="IsRetired">Whether it has been retired from its list. A retired one is still named in a Rule's sentence but is not offered.</param>
-public sealed record RuleLookup(int Id, string Name, bool IsSensitive, bool IsRetired);
+/// <param name="IsDefault">Whether it is flagged as a starting choice: a Membership status a new Rule starts with, or the default Kind. Never set for the other lists.</param>
+public sealed record RuleLookup(int Id, string Name, bool IsSensitive, bool IsRetired, bool IsDefault = false);
 
 /// <summary>
 /// The names the Rule editor and sentences need, in the church's order: what a Rule can name, and the Persons and

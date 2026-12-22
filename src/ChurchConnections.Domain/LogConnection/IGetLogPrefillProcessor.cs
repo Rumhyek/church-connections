@@ -118,7 +118,11 @@ public sealed class GetLogPrefillProcessor : IGetLogPrefillProcessor
         var kindId = source.Rule is { } rule
             ? choices.Kinds.FirstOrDefault(k => rule.AcceptedKindIds.Contains(k.Id))?.Id
             : null;
-        kindId ??= (choices.Kinds.FirstOrDefault(k => k.Name == "Visit") ?? choices.Kinds[0]).Id;
+        if (kindId is null)
+        {
+            var defaultKindId = await context.Kinds.Where(k => k.IsDefault).Select(k => (int?)k.Id).FirstOrDefaultAsync(cancellationToken);
+            kindId = (choices.Kinds.FirstOrDefault(k => k.Id == defaultKindId) ?? choices.Kinds[0]).Id;
+        }
 
         int reasonId;
         if (source.Need is { } need)

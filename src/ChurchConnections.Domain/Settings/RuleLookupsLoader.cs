@@ -19,13 +19,13 @@ internal static class RuleLookupsLoader
     {
         var statuses = await context.MembershipStatuses.AsNoTracking().IncludingDeleted()
             .OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
-            .Select(s => new RuleLookup(s.Id, s.Name, false, s.IsDeleted)).ToListAsync(cancellationToken);
+            .Select(s => new RuleLookup(s.Id, s.Name, false, s.IsDeleted, s.IsInNewRule)).ToListAsync(cancellationToken);
         var circumstances = await context.CircumstanceTypes.AsNoTracking().IncludingDeleted()
             .OrderBy(t => t.SortOrder).ThenBy(t => t.Id)
             .Select(t => new RuleLookup(t.Id, t.Name, t.IsSensitive, t.IsDeleted)).ToListAsync(cancellationToken);
         var kinds = await context.Kinds.AsNoTracking().IncludingDeleted()
             .OrderBy(k => k.SortOrder).ThenBy(k => k.Id)
-            .Select(k => new RuleLookup(k.Id, k.Name, false, k.IsDeleted)).ToListAsync(cancellationToken);
+            .Select(k => new RuleLookup(k.Id, k.Name, false, k.IsDeleted, k.IsDefault)).ToListAsync(cancellationToken);
         var reasons = await context.Reasons.AsNoTracking().IncludingDeleted()
             .OrderBy(r => r.SortOrder).ThenBy(r => r.Id)
             .Select(r => new RuleLookup(r.Id, r.Name, r.IsSensitive, r.IsDeleted)).ToListAsync(cancellationToken);

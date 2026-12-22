@@ -23,6 +23,12 @@ public class MembershipStatus : IChurchScoped, Settings.IConfiguredWord
     /// </summary>
     public bool CountsAsActive { get; set; }
 
+    /// <summary>
+    /// Whether a new Rule in the editor starts with this status ticked. Set on the seeded Member and Regular attender and
+    /// kept through a rename, so the church's own words never break it.
+    /// </summary>
+    public bool IsInNewRule { get; set; }
+
     /// <summary>The place of the status in pickers, lowest first.</summary>
     public int SortOrder { get; set; }
 

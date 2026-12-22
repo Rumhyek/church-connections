@@ -173,6 +173,25 @@ public class GetLogConnectionFormServiceTests : LogConnectionTest
     }
 
     [Fact]
+    public async Task The_default_Kind_is_still_chosen_after_a_church_renames_Visit()
+    {
+        var scene = await SceneAsync();
+        await using (var context = scene.Church.Context())
+        {
+            // Moved down the list as well, so the first Kind is not the Visit by chance.
+            var visit = await context.Kinds.SingleAsync(k => k.Name == "Visit");
+            visit.Name = "Home visit";
+            visit.SortOrder = 10;
+            await context.SaveChangesAsync();
+        }
+        var outsider = await scene.Church.AddPersonAsync("Ivor", "Fenwick", status: "Inactive");
+
+        var prefill = (await FormAsync(scene, scene.RueLogin, LogStart.ForPerson(outsider))).Prefill!;
+
+        Assert.Equal(await scene.Church.KindIdAsync("Home visit"), prefill.KindId);
+    }
+
+    [Fact]
     public async Task With_no_row_a_Caregiver_on_one_Team_has_it_chosen_and_one_on_two_Teams_is_offered_both_with_none_chosen()
     {
         var scene = await SceneAsync();

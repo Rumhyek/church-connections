@@ -1,4 +1,5 @@
 using ChurchConnections.Abstractions.Settings;
+using Microsoft.EntityFrameworkCore;
 
 namespace ChurchConnections.Tests.Settings;
 
@@ -54,6 +55,22 @@ public class GetRuleTests : RulesTest
         Assert.Equal(30, draft.IntervalDays);
         var preview = await AdminService<IPreviewRuleService>(church).PreviewAsync(draft);
         Assert.Equal("Every member or regular attender Person should receive a visit from anyone in Elders every month.", preview.Sentence.Text);
+    }
+
+    [Fact]
+    public async Task A_new_Rule_still_starts_with_the_starter_statuses_after_a_church_renames_them()
+    {
+        var church = await NewChurchAsync();
+        await using (var context = church.Context())
+        {
+            (await context.MembershipStatuses.SingleAsync(s => s.Name == "Member")).Name = "Full member";
+            (await context.MembershipStatuses.SingleAsync(s => s.Name == "Regular attender")).Name = "Attender";
+            await context.SaveChangesAsync();
+        }
+
+        var draft = await AdminService<IGetRuleService>(church).GetNewAsync();
+
+        Assert.Equal((await IdsAsync(church, "status", "Full member", "Attender")).Order(), draft.MembershipStatusIds.Order());
     }
 
     [Fact]

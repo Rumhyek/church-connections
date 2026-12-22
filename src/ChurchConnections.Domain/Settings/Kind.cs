@@ -24,6 +24,12 @@ public class Kind : IChurchScoped, IConfiguredWord
     /// <summary>Whether Mood is offered for a Connection of this Kind: faces for a visit or a call and not for a card.</summary>
     public bool OffersMood { get; set; }
 
+    /// <summary>
+    /// Whether this is the Kind the Log form starts with when no Rule asks for another, and the one a Rule that accepts only
+    /// it is worded as a visit for. Set on the seeded Visit and kept through a rename, so the church's own words never break it.
+    /// </summary>
+    public bool IsDefault { get; set; }
+
     /// <summary>The place of the Kind in pickers, lowest first.</summary>
     public int SortOrder { get; set; }
 
