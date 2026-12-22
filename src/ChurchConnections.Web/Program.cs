@@ -1,4 +1,5 @@
 using ChurchConnections.Abstractions.Settings;
+using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.Settings;
@@ -41,6 +42,9 @@ builder.Services.AddChurchConnectionsAccess();
 
 // Log a Connection: the form, the Visitee search, and saving, changing and removing a Connection.
 builder.Services.AddChurchConnectionsLogConnection();
+
+// The Care list pages: the Team chooser, the Committee Care list and Assignments.
+builder.Services.AddChurchConnectionsCareList();
 
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
 // until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.

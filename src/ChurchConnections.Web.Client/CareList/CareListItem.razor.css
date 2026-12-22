@@ -1,0 +1,252 @@
+/* The item card: a body that scrolls only if it must, and a footer of step buttons. */
+
+.item {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+.item-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+}
+
+.item-left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.who {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.who-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.name {
+    font-size: var(--font-size-h2);
+    overflow-wrap: anywhere;
+}
+
+.name a {
+    color: var(--color-ink);
+    text-decoration: none;
+}
+
+.name a:hover {
+    text-decoration: underline;
+}
+
+.position {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.tags {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.history {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+}
+
+.history-head h3 {
+    font-size: var(--font-size-body);
+}
+
+.key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+}
+
+.key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+/* Who is going? */
+
+.going {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-ground);
+    border-radius: var(--radius-row);
+    min-width: 0;
+}
+
+.going-h {
+    font-size: var(--font-size-body);
+}
+
+.going-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+.send {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: var(--space-2) var(--space-4);
+    white-space: normal;
+    text-align: left;
+}
+
+.send-why {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+.or {
+    font-weight: var(--font-weight-bold);
+}
+
+.others {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.other {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: var(--space-1) var(--space-3);
+    text-align: left;
+}
+
+.other-load {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+}
+
+.change-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.hint {
+    margin-top: var(--space-2);
+}
+
+/* Step buttons: the card's footer. Back, Skip and Logged at the left, Next at the right. */
+
+.steps {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    border-top: var(--border);
+    background: var(--color-surface);
+}
+
+.steps-gap {
+    flex: 1;
+}
+
+.next {
+    min-width: calc(var(--target-min) * 3);
+}
+
+.steps .btn:disabled {
+    background: var(--color-ground);
+    color: var(--color-muted);
+    border: var(--border);
+    cursor: not-allowed;
+}
+
+@media (max-width: 699px) {
+    .item {
+        overflow: visible;
+    }
+
+    .item-body {
+        overflow: visible;
+        padding: var(--space-4);
+    }
+
+    .name {
+        font-size: var(--font-size-h3);
+    }
+
+    .position {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .send,
+    .other {
+        width: 100%;
+    }
+
+    /* The steps are fixed above the shell's bottom bar: one target, the two largest gaps and the device's safe area. */
+    .steps {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(var(--target-min) + var(--space-6) + var(--space-5) + env(safe-area-inset-bottom));
+        z-index: 1;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        grid-auto-flow: column;
+        gap: var(--space-1);
+        padding: var(--space-2);
+    }
+
+    .steps-gap {
+        display: none;
+    }
+
+    .steps .btn {
+        min-width: 0;
+        padding: var(--space-1) var(--space-2);
+        white-space: normal;
+        text-align: center;
+    }
+
+    .steps .btn ::deep .icon {
+        display: none;
+    }
+}

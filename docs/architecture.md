@@ -104,6 +104,14 @@ How a Service learns who is calling, and what it may do. Behaviour is in [concep
 - **Signing in during development.** Run `migrate` and `load-invented-church`, start the application, and sign in as `admin@example.org` (Admin) or `viewer@example.org` (Viewer). The code is in the application log.
 - **The first Admin.** `dotnet run --project src/ChurchConnections.Web -- create-first-admin` with `Access:FirstAdminEmail` set creates the first church (named by `Access:FirstChurchName`) if there is none, and an Admin Login for that email if the church has no Login. It is a separate step beside `migrate` and never runs at application start.
 
+## The Care list pages
+
+- **One address, two screens.** `/care-list` is the Team chooser. `/care-list?team=<id>` is that Team's screen, and the Team's type decides which: `CareListPage` (in `Web/CareList`) shows `CommitteeCareListMeeting` for a Committee Team and My visits for a Standing Team. Both screens share the address so the trail's "Care list" always returns to the chooser. A card's link comes from `CareListTeamCards.AddressOf`.
+- **Services** (`Abstractions/CareList`, registered by `AddChurchConnectionsCareList`): `IGetCareListTeamsService` for the chooser, `IGetCareListService` for a Committee Team's agenda, `IMakeAssignmentService` and `IRemoveAssignmentService`. State, order, counts and Suggestions come from the rules module (`TeamCare`, `CareSuggestions`); the Services add names, the Timeline and words, and pass Reasons and Circumstances through field access.
+- **Assignments** are ended, not erased: replacing or clearing sets `IsDeleted` on the old row. A completed Connection ends one on its own, which `TeamCare` works out on read. Making or clearing one needs the Team's Coordinator or an Admin, checked in the Service.
+- **Meeting progress** (decided, skipped, position) is `AgendaWalk` and lives in the page. A page that reads the list again passes the keys it holds, so a row that a Connection made today has satisfied comes back marked "Logged today" instead of vanishing.
+- **Logged** on a row is a link to `/log` carrying `person` or `household` and `rule` or `need`; the Log form owns saving. See `CareListWords.LogAddress`.
+
 ## Privacy in the code
 
 - Field visibility and the print flag are applied where data is read, inside `Domain`, so every page, Timeline and Care sheet gets the same answer.

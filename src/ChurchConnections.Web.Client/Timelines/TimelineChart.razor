@@ -4,10 +4,13 @@
 @using System.Globalization
 @inject TimeProvider Time
 
-<div class="scroll" tabindex="0" role="region" aria-label="Timeline, scrolls sideways" style="--plot-width: @(Width)px">
+<div class="scroll" tabindex="0" role="region" aria-label="Timeline, scrolls sideways" style="--plot-width: @(Width)px@(ShowNames ? "" : "; --name-width: 0px")">
     <div class="chart">
         <div class="row axis">
-            <div class="name small muted">@NameHeading</div>
+            @if (ShowNames)
+            {
+                <div class="name small muted">@NameHeading</div>
+            }
             <svg width="@Width" height="@AxisHeight" aria-hidden="true">
                 @foreach (var month in Months())
                 {
@@ -22,16 +25,19 @@
         @foreach (var row in Rows)
         {
             <div class="row" @key="row.Id">
-                <div class="name">
-                    @if (row.NameHref is { } href)
-                    {
-                        <a href="@href">@row.DisplayName</a>
-                    }
-                    else
-                    {
-                        <span>@row.DisplayName</span>
-                    }
-                </div>
+                @if (ShowNames)
+                {
+                    <div class="name">
+                        @if (row.NameHref is { } href)
+                        {
+                            <a href="@href">@row.DisplayName</a>
+                        }
+                        else
+                        {
+                            <span>@row.DisplayName</span>
+                        }
+                    </div>
+                }
                 <svg width="@Width" height="@RowHeight" role="group" aria-label="Timeline for @row.DisplayName">
                     @foreach (var month in Months())
                     {
@@ -55,6 +61,23 @@
                     @if (TodayDate >= StartDate && TodayDate <= EndDate)
                     {
                         <line class="today" x1="@F(X(TodayDate))" x2="@F(X(TodayDate))" y1="0" y2="@RowHeight" />
+                        @if (LabelMarkers)
+                        {
+                            <g>
+                                <text class="marker-label" x="@F(X(TodayDate) + (LabelTodayOnTheLeft ? -MarkerLabelOffset : MarkerLabelOffset))" y="@MarkerLabelBaseline" text-anchor="@(LabelTodayOnTheLeft ? "end" : "start")">Today</text>
+                            </g>
+                        }
+                    }
+
+                    @if (DueDate is { } due && due >= StartDate && due <= EndDate)
+                    {
+                        <line class="due" x1="@F(X(due))" x2="@F(X(due))" y1="0" y2="@RowHeight" />
+                        @if (LabelMarkers)
+                        {
+                            <g>
+                                <text class="marker-label" x="@F(X(due) + (LabelTodayOnTheLeft ? MarkerLabelOffset : -MarkerLabelOffset))" y="@MarkerLabelBaseline" text-anchor="@(LabelTodayOnTheLeft ? "start" : "end")">Due</text>
+                            </g>
+                        }
                     }
 
                     @foreach (var mark in row.Marks.Where(m => m.Date >= StartDate && m.Date <= EndDate).OrderBy(m => m.Date))
@@ -85,8 +108,9 @@
 
 @code {
     private const int AxisHeight = 32;
-    private const int RowHeight = 90;
     private const int MarkY = 28;
+    private const int MarkerLabelBaseline = 12;
+    private const int MarkerLabelOffset = 4;
     private const int BandY = 64;
     private const int BandHeight = 22;
     private const int MonthLabelOffset = 4;
@@ -124,6 +148,26 @@
 
     /// <summary>The day the "today" line is drawn on. When <see langword="null"/>, the current date is used.</summary>
     [Parameter] public DateOnly? Today { get; set; }
+
+    /// <summary>
+    /// The day the next Connection is due, drawn as a solid line with the Due label when it falls on the chart, or
+    /// <see langword="null"/> for none. The Care list draws it for the row it shows.
+    /// </summary>
+    [Parameter] public DateOnly? DueDate { get; set; }
+
+    /// <summary>Whether the name column is drawn. A page that names the one row elsewhere turns it off.</summary>
+    [Parameter] public bool ShowNames { get; set; } = true;
+
+    /// <summary>Writes "Today" and "Due" beside their lines, so the gap can be read without a key.</summary>
+    [Parameter] public bool LabelMarkers { get; set; }
+
+    /// <summary>Draws each row shorter, leaving no room for Circumstance bands. Use it for a chart that gives none.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    private int RowHeight => Compact ? 56 : 90;
+
+    // Today's label goes on the side of its line that is nearer the Due line's far side, so the two labels never meet.
+    private bool LabelTodayOnTheLeft => DueDate is not { } due || due > TodayDate;
 
     private DateOnly TodayDate => Today ?? DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
 
