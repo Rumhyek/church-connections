@@ -91,7 +91,7 @@
     align-self: flex-start;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 699px) {
     .team-top .btn {
         width: 100%;
     }
