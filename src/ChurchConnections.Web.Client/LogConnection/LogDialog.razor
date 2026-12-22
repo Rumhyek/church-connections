@@ -17,7 +17,7 @@
             <span>Close</span>
         </button>
         <div class="body">
-            <LogForm @key="opened" Start="start" IsDialog="true" OnClose="CloseAsync" />
+            <LogForm @key="opened" Start="start" IsDialog="true" OnClose="CloseAsync" OnSaved="OnSaved" />
         </div>
     }
 </dialog>
@@ -43,7 +43,6 @@
         module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/ChurchConnections.Web.Client/LogConnection/LogDialog.razor.js");
         await module.InvokeVoidAsync("attach", dialog, self, Breakpoints.LogDialogMinWidth);
         Navigation.LocationChanged += OnLocationChanged;
-        Logged.ConnectionLogged += OnConnectionLogged;
     }
 
     /// <summary>Called by the script when a link to Log was clicked on a wide window and its navigation was cancelled.</summary>
@@ -73,20 +72,23 @@
         await module!.InvokeVoidAsync("close", dialog);
     }
 
-    // After a save the page behind shows the new Connection. A page that holds its own data subscribes to the notifier; a
-    // server-rendered one is refreshed here in place, which keeps its scroll position and what the person had selected.
+    // After a save the page behind shows the new Connection. A page that holds its own data subscribes to the notifier and
+    // reads it again at once, keeping its place; a server-rendered one that listens to nothing is refreshed here, in place.
     private Task RefreshPageBehindAsync()
     {
         if (saved)
         {
             saved = false;
-            Navigation.Refresh();
+            if (!Logged.HasSubscribers)
+            {
+                Navigation.Refresh();
+            }
         }
 
         return Task.CompletedTask;
     }
 
-    private void OnConnectionLogged() => saved = true;
+    private void OnSaved() => saved = true;
 
     // A link inside the dialog that goes somewhere, such as the Person's page, closes it.
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -112,7 +114,6 @@
     public async ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= OnLocationChanged;
-        Logged.ConnectionLogged -= OnConnectionLogged;
         if (module is not null)
         {
             try

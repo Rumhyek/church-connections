@@ -345,6 +345,9 @@
     /// <summary>Raised when the person closes the form from its confirmation. The dialog closes itself.</summary>
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>Raised after a Connection was saved or changed, so the dialog knows the page behind has to show it.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
     private LogConnectionForm? form;
     private LogStart? loadedStart;
     private string? problem;
@@ -730,6 +733,7 @@
         savedMood = withMood && (arrival is not null || departure is not null) ? MoodSentence() : null;
         saving = false;
         Logged.Notify();
+        await OnSaved.InvokeAsync();
     }
 
     private string MoodSentence()
