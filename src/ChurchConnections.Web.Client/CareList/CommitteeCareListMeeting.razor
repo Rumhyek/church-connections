@@ -5,6 +5,8 @@
 @inject IGetCareListService GetCareList
 @inject IMakeAssignmentService MakeAssignment
 @inject IRemoveAssignmentService RemoveAssignment
+@inject ConnectionLoggedNotifier Logged
+@implements IDisposable
 
 @if (loadError is not null)
 {
@@ -103,6 +105,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // A Connection saved in the Log dialog over this page shows on the list at once, without losing the walk's place.
+        Logged.ConnectionLogged += OnConnectionLogged;
         try
         {
             var first = await GetCareList.GetAsync(TeamId);
@@ -117,6 +121,17 @@ else
             loadError = "That Team's Care list could not be found.";
         }
     }
+
+    private void OnConnectionLogged() => _ = InvokeAsync(async () =>
+    {
+        if (list is not null)
+        {
+            await RefreshAsync();
+        }
+    });
+
+    /// <summary>Stops listening for saved Connections.</summary>
+    public void Dispose() => Logged.ConnectionLogged -= OnConnectionLogged;
 
     /// <summary>
     /// Reads the list again and refreshes each row's content in place. The order stays as it was when the page opened;

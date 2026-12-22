@@ -2,9 +2,11 @@ using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Web;
 using ChurchConnections.Web.Access;
+using ChurchConnections.Web.Client.LogConnection;
 using ChurchConnections.Web.Client.Shell;
 using ChurchConnections.Web.Development;
 using Microsoft.AspNetCore.Antiforgery;
@@ -22,6 +24,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PageTrailState>();
+builder.Services.AddScoped<ConnectionLoggedNotifier>();
 
 // The database. Migrations are never applied here: they are applied by the explicit "migrate" command.
 var connectionString = builder.Configuration.GetConnectionString("ChurchConnections");
@@ -37,6 +40,9 @@ builder.Services.AddChurchConnectionsDomain(connectionString);
 // Sign-in, Roles, authorization and field privacy. Durations and limits are the "Access" section of the configuration.
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.AddChurchConnectionsAccess();
+
+// Log a Connection: the form, the Visitee search, and saving, changing and removing a Connection.
+builder.Services.AddChurchConnectionsLogConnection();
 
 // The Person page's Services.
 builder.Services.AddChurchConnectionsPersonPage();

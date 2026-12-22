@@ -1,0 +1,20 @@
+.ask {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.problem {
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
