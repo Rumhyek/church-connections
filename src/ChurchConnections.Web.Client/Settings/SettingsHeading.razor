@@ -1,0 +1,44 @@
+@* The heading of a Settings section, or of a view inside one: the title, a sentence on what it is for, and room for a button
+   at the end. It takes focus when the frame asks, so the change of page is announced. Every section starts with one. *@
+<div class="sec-head">
+    <div class="sec-title">
+        <h2 tabindex="-1" @ref="heading">@Title</h2>
+        @if (!string.IsNullOrEmpty(Description))
+        {
+            <p class="muted">@Description</p>
+        }
+    </div>
+    @ChildContent
+</div>
+
+@code {
+    private ElementReference heading;
+
+    /// <summary>The frame's context, which says whether this heading should take focus.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <summary>The title.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>One sentence on what the section or view is for.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>Content at the end of the heading, usually one button such as "Add a Rule".</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Frame is not null && Frame.TakeHeadingFocusRequest())
+        {
+            try
+            {
+                await heading.FocusAsync();
+            }
+            catch (Exception)
+            {
+                // The circuit may be gone, or the page not interactive yet; focus is a courtesy and never worth an error.
+            }
+        }
+    }
+}

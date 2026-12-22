@@ -104,6 +104,15 @@ How a Service learns who is calling, and what it may do. Behaviour is in [concep
 - **Signing in during development.** Run `migrate` and `load-invented-church`, start the application, and sign in as `admin@example.org` (Admin) or `viewer@example.org` (Viewer). The code is in the application log.
 - **The first Admin.** `dotnet run --project src/ChurchConnections.Web -- create-first-admin` with `Access:FirstAdminEmail` set creates the first church (named by `Access:FirstChurchName`) if there is none, and an Admin Login for that email if the church has no Login. It is a separate step beside `migrate` and never runs at application start.
 
+## Settings
+
+The Settings page is a frame (`Web.Client/Settings/SettingsFrame.razor`) that lists the nine sections and draws the chosen one. It knows nothing of any section.
+
+- **Adding a section's page.** Write the section as a component in `Web.Client/Settings` that starts with `<SettingsHeading Title="..." />`, then replace that section's `null` in `SettingsSections.cs` with `typeof(YourSection)`. The component takes no parameters; it reads the cascaded `SettingsFrameContext` (`ReportChangeAsync` shows the confirmation and refreshes the list's summary lines; `RuleKey` is the address's `rule` value). `SettingsCallout` draws warnings and hints.
+- **Adding a section's summary line.** Write an `IGetSettingsSectionSummaryProcessor` for the section (see `GetRulesSectionSummaryProcessor`) and register it in `AddChurchConnectionsSettings`, with the section's Services. `IGetSettingsSummaryService` collects the lines; a section with none shows no line.
+- **Addresses.** `SettingsAddress` makes them: `/settings?section=rules&rule=2`. Moving between them loads the page afresh, so a confirmation that must survive is passed with `ReportChangeAsync(text, carryToNextPage: true)`.
+- **Rules.** The Rule Services (`IGetRulesService`, `IGetRuleService`, `IGetRuleChoicesService`, `IPreviewRuleService`, `ISaveRuleService`, `IRetireRuleService`, `IRestoreRuleService`) read through `ILoadRuleWorldProcessor`, which wraps the rules module's snapshot. A Rule's sentence is composed only in `RuleSentences`. Every Settings Service starts with `RequireChangeSettingsAsync`.
+
 ## The Care list pages
 
 - **One address, two screens.** `/care-list` is the Team chooser. `/care-list?team=<id>` is that Team's screen, and the Team's type decides which: `CareListPage` (in `Web/CareList`) shows `CommitteeCareListMeeting` for a Committee Team and My visits for a Standing Team. Both screens share the address so the trail's "Care list" always returns to the chooser. A card's link comes from `CareListTeamCards.AddressOf`.

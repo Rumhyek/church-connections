@@ -42,6 +42,9 @@ builder.Services.AddChurchConnectionsDomain(connectionString);
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.AddChurchConnectionsAccess();
 
+// The Settings page's Services: the frame, its section summaries and each section's own.
+builder.Services.AddChurchConnectionsSettings();
+
 // Log a Connection: the form, the Visitee search, and saving, changing and removing a Connection.
 builder.Services.AddChurchConnectionsLogConnection();
 
