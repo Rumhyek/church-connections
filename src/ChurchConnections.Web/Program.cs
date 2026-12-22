@@ -36,6 +36,9 @@ builder.Services.AddChurchConnectionsDomain(connectionString);
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.AddChurchConnectionsAccess();
 
+// The Settings page's Services: the frame, its section summaries and each section's own.
+builder.Services.AddChurchConnectionsSettings();
+
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
 // until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.
 builder.Services.AddDevelopmentEmail();
