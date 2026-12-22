@@ -1,18 +1,7 @@
 @* A state is always a shape and a word: a filled circle for Current, a half-filled circle for Due soon, an open ring for Overdue.
    The shape takes the state's dark color, so it stays visible on the tint and in black and white print. *@
 <span class="chip @CssClass">
-    @switch (State)
-    {
-        case CareState.Current:
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
-            break;
-        case CareState.DueSoon:
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
-            break;
-        default:
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
-            break;
-    }
+    <StateShape State="State" />
     <span>@(Label ?? Word(State))</span>
     @if (Count is not null)
     {

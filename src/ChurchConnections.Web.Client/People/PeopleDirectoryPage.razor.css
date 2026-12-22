@@ -156,7 +156,7 @@
     color: var(--color-on-primary);
 }
 
-.shape {
+.shape-wrap ::deep svg {
     flex: none;
 }
 

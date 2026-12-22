@@ -21,11 +21,11 @@ public sealed class GetRuleService(IAuthorizeActionProcessor authorize, ILoadRul
         await authorize.RequireChangeSettingsAsync(cancellationToken);
         var lookups = (await worlds.LoadAsync(cancellationToken)).Lookups;
 
-        // A complete sentence to rewrite and not a blank form: the first Team, Kind and Reason, and the Membership statuses of
-        // members and regular attenders, found by name since they are a church's own list.
+        // A complete sentence to rewrite and not a blank form: the first Team, Kind and Reason, and the Membership statuses
+        // flagged for a new Rule (the seeded Member and Regular attender, which stay flagged through a rename).
         static IReadOnlyList<int> First(IEnumerable<RuleLookup> items) => items.Where(i => !i.IsRetired).Take(1).Select(i => i.Id).ToList();
         var statuses = lookups.MembershipStatuses
-            .Where(s => !s.IsRetired && (s.Name == "Member" || s.Name == "Regular attender"))
+            .Where(s => !s.IsRetired && s.IsDefault)
             .Select(s => s.Id).ToList();
 
         return new RuleDraft(

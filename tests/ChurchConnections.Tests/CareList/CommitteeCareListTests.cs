@@ -32,6 +32,23 @@ public class CommitteeCareListTests : CareListTest
         scope.GetRequiredService<IGetCareListService>().GetAsync(team, keep);
 
     [Fact]
+    public async Task A_rows_Rule_reads_with_the_same_sentence_as_in_Settings()
+    {
+        var scene = await SceneAsync();
+        var rule = await AddRuleAsync(scene.Church, "Monthly visit", scene.Team, intervalDays: 30);
+        var late = await scene.Church.AddPersonAsync("Ema", "Shortlate");
+        await scene.Church.AddConnectionAsync(scene.Ben, scene.Team, Today.AddDays(-44), late);
+        var admin = CallAsAdmin(scene.Church);
+
+        var list = await ListAsync(admin, scene.Team);
+        var shown = list.Rows.Single(r => r.Key == $"rule:{rule}:person:{late}").Rule!;
+        var settings = (await admin.GetRequiredService<IGetRulesService>().GetAsync()).Teams.SelectMany(t => t.Rules).Single(r => r.Id == rule);
+
+        Assert.Equal(settings.Sentence.Text, shown.Sentence);
+        Assert.StartsWith("Every ", shown.Sentence);
+    }
+
+    [Fact]
     public async Task The_order_is_Needs_then_Overdue_by_Lateness_then_Due_soon_and_Current_rows_are_absent()
     {
         var scene = await SceneAsync();

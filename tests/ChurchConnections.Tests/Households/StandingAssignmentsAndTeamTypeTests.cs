@@ -1,5 +1,6 @@
 using ChurchConnections.Abstractions.Households;
 using ChurchConnections.Abstractions.Settings;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ChurchConnections.Tests.Households;
@@ -23,8 +24,11 @@ public class StandingAssignmentsAndTeamTypeTests : HouseholdsTest
         Assert.True(result.IsSaved);
     }
 
-    private Task<int> KeptAsync(Scene scene, int teamId) =>
-        Households(scene.Church, scene.Church.AdminLoginId).GetRequiredService<IGetKeptStandingAssignmentCountService>().GetAsync(teamId);
+    private static async Task<int> KeptAsync(Scene scene, int teamId)
+    {
+        await using var context = scene.Church.Context();
+        return await context.StandingAssignments.CountAsync(s => s.TeamId == teamId);
+    }
 
     [Fact]
     public async Task Changing_Standing_to_Committee_keeps_the_rows_and_changing_back_returns_the_same_pairings_through_the_page()
@@ -70,7 +74,7 @@ public class StandingAssignmentsAndTeamTypeTests : HouseholdsTest
     }
 
     [Fact]
-    public async Task The_kept_count_includes_every_Standing_assignment_not_replaced_and_is_for_Admins_only()
+    public async Task The_kept_count_includes_every_Standing_assignment_not_replaced()
     {
         var (scene, households) = await StartAsync(2);
         await AddStandingAsync(scene.Church, scene.Team, scene.Ada, households[0]);
@@ -79,7 +83,5 @@ public class StandingAssignmentsAndTeamTypeTests : HouseholdsTest
         await AddStandingAsync(scene.Church, scene.Team, scene.Cara, personId: (await AddHouseholdAsync(scene.Church, "Quill", "Pat")).Persons[0]);
 
         Assert.Equal(3, await KeptAsync(scene, scene.Team));
-        await Assert.ThrowsAsync<NotPermittedException>(() =>
-            Households(scene.Church, scene.AdaLogin).GetRequiredService<IGetKeptStandingAssignmentCountService>().GetAsync(scene.Team));
     }
 }

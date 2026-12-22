@@ -156,7 +156,7 @@ public sealed class GetMyVisitsService(
                 var reasonId = reasons.FirstOrDefault(x => r.AcceptedReasons.Any(a => a.ReasonId == x.Id))?.Id
                     ?? (reasons.FirstOrDefault(x => !x.IsSensitive) ?? reasons[0]).Id;
                 var names = accepted.Select(k => k.Name).ToList();
-                return new RuleWords(r.Id, names, names is ["Visit"], (accepted.FirstOrDefault() ?? kinds[0]).Id, reasonId);
+                return new RuleWords(r.Id, names, accepted is [{ IsDefault: true }], (accepted.FirstOrDefault() ?? kinds[0]).Id, reasonId);
             });
     }
 

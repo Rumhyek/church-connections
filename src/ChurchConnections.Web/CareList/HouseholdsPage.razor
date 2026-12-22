@@ -29,13 +29,13 @@ else if (notStanding)
             <h1>Households</h1>
             <p>That Team has no Households to give out. A Committee Team decides who goes at each meeting instead.</p>
         </div>
-        <p><a class="btn btn-quiet" href="@HouseholdsWords.TeamAddress(TeamId.Value)">Back to the Team</a></p>
+        <p><a class="btn btn-quiet" href="@AppAddress.TeamList(TeamId.Value)">Back to the Team</a></p>
     </div>
 }
 else if (teamName is not null)
 {
     <PageTitle>Households - @teamName - Church Connections</PageTitle>
-    <PageTrail Steps="[new TrailStep(teamName, HouseholdsWords.TeamAddress(TeamId.Value))]" />
+    <PageTrail Steps="[new TrailStep(teamName, AppAddress.TeamList(TeamId.Value))]" />
     <HouseholdsScreen @rendermode="new InteractiveServerRenderMode(prerender: false)" TeamId="TeamId.Value" />
 }
 

@@ -30,12 +30,12 @@ public sealed class CreateChurchWithDefaultsProcessor(
         var sourceSystem = new SourceSystem { Name = "ShelbyNext Membership" };
         context.SourceSystems.Add(sourceSystem);
 
-        var member = Status("Member", true, 1);
-        var attender = Status("Regular attender", true, 2);
+        var member = Status("Member", true, 1, isInNewRule: true);
+        var attender = Status("Regular attender", true, 2, isInNewRule: true);
         var child = Status("Child", true, 3);
         context.MembershipStatuses.AddRange(member, attender, child, Status("Inactive", false, 4), Status("Moved away", false, 5), Status("Deceased", false, 6));
 
-        var visit = Kind("Visit", KindPicture.House, KindColor.Indigo, true, 1);
+        var visit = Kind("Visit", KindPicture.House, KindColor.Indigo, true, 1, isDefault: true);
         var call = Kind("Call", KindPicture.Phone, KindColor.Blue, true, 2);
         var card = Kind("Card", KindPicture.Envelope, KindColor.Rust, false, 3);
         var message = Kind("Message", KindPicture.SpeechBubble, KindColor.Olive, false, 4);
@@ -103,11 +103,11 @@ public sealed class CreateChurchWithDefaultsProcessor(
         return church.Id;
     }
 
-    private static MembershipStatus Status(string name, bool countsAsActive, int sortOrder) =>
-        new() { Name = name, CountsAsActive = countsAsActive, SortOrder = sortOrder };
+    private static MembershipStatus Status(string name, bool countsAsActive, int sortOrder, bool isInNewRule = false) =>
+        new() { Name = name, CountsAsActive = countsAsActive, SortOrder = sortOrder, IsInNewRule = isInNewRule };
 
-    private static Kind Kind(string name, KindPicture picture, KindColor color, bool offersMood, int sortOrder) =>
-        new() { Name = name, Picture = picture, Color = color, OffersMood = offersMood, SortOrder = sortOrder };
+    private static Kind Kind(string name, KindPicture picture, KindColor color, bool offersMood, int sortOrder, bool isDefault = false) =>
+        new() { Name = name, Picture = picture, Color = color, OffersMood = offersMood, SortOrder = sortOrder, IsDefault = isDefault };
 
     private static Reason Reason(string name, bool isSensitive, int sortOrder) =>
         new() { Name = name, IsSensitive = isSensitive, SortOrder = sortOrder };

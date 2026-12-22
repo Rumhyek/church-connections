@@ -1,3 +1,4 @@
+using ChurchConnections.Abstractions.People;
 using ChurchConnections.Domain.LogConnection;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,8 +15,8 @@ public static class PersonNameSearch
     /// <summary>Splits what was typed into the words to look for.</summary>
     /// <param name="text">What was typed. May be <see langword="null"/>.</param>
     /// <returns>The words. Empty when nothing searchable was typed.</returns>
-    public static IReadOnlyList<string> Words(string? text) =>
-        (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    /// <remarks>The splitting is <see cref="PersonNameWords.Split"/>, shared with the pages that search a list they already hold.</remarks>
+    public static IReadOnlyList<string> Words(string? text) => PersonNameWords.Split(text);
 
     /// <summary>Narrows Persons to those whose name contains every word of the text. With no words, the Persons are returned as they are.</summary>
     /// <param name="persons">The Persons to search.</param>

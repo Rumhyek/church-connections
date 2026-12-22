@@ -2,6 +2,8 @@
    list and a card for a Standing Team leads to My visits: both at /care-list?team=, and the page that hosts them decides
    by the Team's type. No interactivity is needed, so it is drawn with the page. *@
 
+@using ChurchConnections.Web.Client.Settings
+
 <div class="page">
     <div class="page-title">
         <h1>Care lists</h1>
@@ -78,11 +80,11 @@
     /// </summary>
     /// <param name="team">The Team.</param>
     /// <returns>The address.</returns>
-    public static string AddressOf(CareListTeamCard team) => $"/care-list?team={team.TeamId}";
+    public static string AddressOf(CareListTeamCard team) => AppAddress.TeamList(team.TeamId);
 
     private static string Href(CareListTeamCard team) => AddressOf(team);
 
-    private static string Open(CareListTeamCard team) => team.Type == TeamType.Standing ? "Open My visits" : "Open Care list";
+    private static string Open(CareListTeamCard team) => $"Open {TeamWords.ListName(team.Type)}";
 
-    private static string Look(CareListTeamCard team) => team.Type == TeamType.Standing ? "Look at My visits" : "Look at Care list";
+    private static string Look(CareListTeamCard team) => $"Look at {TeamWords.ListName(team.Type)}";
 }

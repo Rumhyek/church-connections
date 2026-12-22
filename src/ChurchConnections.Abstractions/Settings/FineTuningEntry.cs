@@ -8,16 +8,10 @@ namespace ChurchConnections.Abstractions.Settings;
 /// <param name="Step">The distance between allowed values, counted from <paramref name="Lowest"/>.</param>
 /// <param name="Default">The number a church that never changed it has.</param>
 /// <param name="Current">The church's number now.</param>
-public sealed record FineTuningNumber(string Label, string Unit, int Lowest, int Highest, int Step, int Default, int Current)
-{
-    /// <summary>The range in words, for the form and its messages: "5% to 50%, in steps of 5".</summary>
-    public string RangeText => $"{(Unit == "%" ? $"{Lowest}%" : $"{Lowest}")} to {Show(Highest)}{(Step > 1 ? $", in steps of {Step}" : "")}";
-
-    /// <summary>Writes a number with its unit: "25%" or "30 days".</summary>
-    /// <param name="value">The number.</param>
-    /// <returns>The number and unit.</returns>
-    public string Show(int value) => Unit == "%" ? $"{value}%" : $"{value} {Unit}";
-}
+/// <param name="RangeText">The range in words, composed in Domain beside the validation messages that use it: "5% to 50%, in steps of 5".</param>
+/// <param name="DefaultText">The default with its unit: "25%" or "30 days".</param>
+public sealed record FineTuningNumber(
+    string Label, string Unit, int Lowest, int Highest, int Step, int Default, int Current, string RangeText, string DefaultText);
 
 /// <summary>
 /// One Fine tuning value of the church as the section shows it: its sentence with the current number in it, its default,

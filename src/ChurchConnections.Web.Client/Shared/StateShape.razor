@@ -1,0 +1,29 @@
+@* A state as its shape alone, in the current text color: a filled circle for Current, a half-filled circle for Due soon, an open
+   ring for Overdue. Always read with its word: StateChip draws the shape and the word together; a place that has the word
+   elsewhere draws the shape on its own. *@
+<svg class="@Class" width="@Size" height="@Size" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    @switch (State)
+    {
+        case CareState.Current:
+            <circle cx="10" cy="10" r="8" fill="currentColor" />
+            break;
+        case CareState.DueSoon:
+            <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" />
+            break;
+        default:
+            <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" />
+            break;
+    }
+</svg>
+
+@code {
+    /// <summary>The state to draw.</summary>
+    [Parameter, EditorRequired] public CareState State { get; set; }
+
+    /// <summary>The width and height of the drawing, in pixels, or <see langword="null"/> to leave its size to a stylesheet.</summary>
+    [Parameter] public int? Size { get; set; } = 20;
+
+    /// <summary>A CSS class for the drawing, or <see langword="null"/> for none.</summary>
+    [Parameter] public string? Class { get; set; }
+}

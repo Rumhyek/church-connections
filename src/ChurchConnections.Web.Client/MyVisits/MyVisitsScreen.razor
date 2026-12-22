@@ -25,9 +25,9 @@ else
             <div class="head-actions">
                 @if (visits.MayAssign)
                 {
-                    <a class="btn btn-quiet" href="/care-list/households?team=@TeamId"><Icon Name="people" /> Assign Households</a>
+                    <a class="btn btn-quiet" href="@AppAddress.Households(TeamId)"><Icon Name="people" /> Assign Households</a>
                 }
-                <a class="btn btn-quiet" href="/care-sheet?team=@TeamId" data-enhance-nav="false"><Icon Name="print" /> Print Care sheets</a>
+                <a class="btn btn-quiet" href="@AppAddress.CareSheet(TeamId)" data-enhance-nav="false"><Icon Name="print" /> Print Care sheets</a>
             </div>
         </header>
 

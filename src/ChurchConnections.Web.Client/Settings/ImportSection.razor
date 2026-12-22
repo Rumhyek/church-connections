@@ -224,7 +224,7 @@ else
                                     <ul class="pv-list" tabindex="0" aria-label="Changed Persons">
                                         @foreach (var person in preview.ChangedPersons)
                                         {
-                                            <li><a href="@PersonAddress(person.PersonId)">@person.Name</a> <span class="small muted">@string.Join(", ", person.ChangedFields)</span></li>
+                                            <li><a href="@AppAddress.Person(person.PersonId)">@person.Name</a> <span class="small muted">@string.Join(", ", person.ChangedFields)</span></li>
                                         }
                                     </ul>
                                 }
@@ -240,7 +240,7 @@ else
                                     <ul class="pv-list" tabindex="0" aria-label="Persons no longer in the Source system">
                                         @foreach (var person in preview.NoLongerPresent)
                                         {
-                                            <li><a href="@PersonAddress(person.PersonId)">@person.Name</a></li>
+                                            <li><a href="@AppAddress.Person(person.PersonId)">@person.Name</a></li>
                                         }
                                     </ul>
                                 }
@@ -588,9 +588,7 @@ else
         return $"{text}, and flag {who} for review. They are kept, with their full history. Nothing is deleted.";
     }
 
-    private static string PersonAddress(int personId) => $"/people/{personId}";
-
-    private static string DaysAgo(int days) => days switch { 0 => "today", 1 => "1 day ago", _ => $"{days} days ago" };
+        private static string DaysAgo(int days) => days switch { 0 => "today", 1 => "1 day ago", _ => $"{days} days ago" };
 
 
     /// <summary>Writes a target as an option value: <c>std:3</c>, <c>cust:5</c>, <c>new</c> or <c>none</c>.</summary>

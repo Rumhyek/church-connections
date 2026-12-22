@@ -5,7 +5,7 @@
 
 @if (int.TryParse(Id, out var personId))
 {
-    <PersonView PersonId="personId" @rendermode="InteractiveServer" />
+    <PersonView PersonId="personId" @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 }
 else
 {

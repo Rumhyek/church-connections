@@ -46,7 +46,7 @@
                             <span class="hh-who">
                                 @if (household.FirstPersonId is { } personId)
                                 {
-                                    <a href="@HouseholdsWords.PersonAddress(personId)">@household.Name</a>
+                                    <a href="@AppAddress.Person(personId)">@household.Name</a>
                                 }
                                 else
                                 {

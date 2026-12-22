@@ -38,14 +38,14 @@
             }
             <div class="row-buttons">
                 <button type="button" class="btn btn-primary" @onclick="LogAnother">Log another</button>
-                <a class="btn btn-quiet" href="/people/@visitee.PersonId">Open @visitee.FirstName's page</a>
+                <a class="btn btn-quiet" href="@AppAddress.Person(visitee.PersonId)">Open @visitee.FirstName's page</a>
                 @if (IsDialog)
                 {
                     <button type="button" class="btn btn-quiet" @onclick="Close">Close</button>
                 }
                 else
                 {
-                    <a class="btn btn-quiet" href="/">Back to Home</a>
+                    <a class="btn btn-quiet" href="@AppAddress.Home">Back to Home</a>
                 }
             </div>
         </section>
@@ -760,15 +760,7 @@
 
     private Task Close() => OnClose.InvokeAsync();
 
-    private static string DueText(LogDueVisitee due) => due.DaysUntilDue switch
-    {
-        null => "Asked for",
-        < -1 and var late => $"{-late} days late",
-        -1 => "1 day late",
-        0 => "due today",
-        1 => "due tomorrow",
-        var days => $"due in {days} days",
-    };
+    private static string DueText(LogDueVisitee due) => due.DaysUntilDue is { } days ? DayWords.Due(days) : "Asked for";
 
     private static string IsoDate(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }

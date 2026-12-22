@@ -67,17 +67,11 @@ internal sealed class DetailLoader
             .AsSplitQuery().OrderBy(c => c.Date).ThenBy(c => c.Id).ToListAsync(cancellationToken);
 
         var ruleIds = rows.Where(r => r.RuleId is not null).Select(r => r.RuleId!.Value).Distinct().ToList();
-        var ruleEntities = await context.Rules.IncludingDeleted().AsNoTracking()
-            .Include(r => r.AcceptedKinds).Include(r => r.Team)
-            .Where(r => ruleIds.Contains(r.Id)).AsSplitQuery().ToListAsync(cancellationToken);
-        var rules = ruleEntities.ToDictionary(
-            r => r.Id,
-            r => new CareListRule(
-                r.Id, r.Name,
-                CareListWording.RuleSentence(
-                    r.Unit,
-                    r.AcceptedKinds.Select(k => kinds.TryGetValue(k.KindId, out var kind) ? kind.Name : "Connection").ToList(),
-                    r.Continuity, r.Team!.Name, r.IntervalDays)));
+        // The sentence is the Settings one, composed from the same names and parts, so a Rule reads the same everywhere.
+        var lookups = await RuleLookupsLoader.LoadAsync(context, cancellationToken);
+        var rules = (await RuleLookupsLoader.RulesWithPartsAsync(context, cancellationToken))
+            .Where(r => ruleIds.Contains(r.Id))
+            .ToDictionary(r => r.Id, r => new CareListRule(r.Id, r.Name, RuleSentences.Compose(RuleLookupsLoader.DraftOf(r), lookups).Text));
 
         var needIds = rows.Where(r => r.NeedId is not null).Select(r => r.NeedId!.Value).Distinct().ToList();
         var needEntities = await context.Needs.AsNoTracking().Where(n => needIds.Contains(n.Id)).ToListAsync(cancellationToken);

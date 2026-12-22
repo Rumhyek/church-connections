@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.Timelines;
 using ChurchConnections.Web.Client.Person;
@@ -98,7 +99,7 @@ public static class TimelinePlanner
         {
             <= 0 => "today",
             1 => "yesterday",
-            _ => $"{PersonSentences.Span(days)} ago",
+            _ => $"{DayWords.Span(days)} ago",
         };
     }
 

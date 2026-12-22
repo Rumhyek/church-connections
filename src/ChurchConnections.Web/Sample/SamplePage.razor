@@ -7,7 +7,7 @@
 @* One sample page of every shared drawing component. It is shown only in the development environment, and it is not linked from the shell. *@
 @if (Environment.IsDevelopment())
 {
-    <ComponentSample @rendermode="InteractiveServer" />
+    <ComponentSample @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 }
 
 @code {
