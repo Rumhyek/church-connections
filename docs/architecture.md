@@ -85,7 +85,9 @@ Every table holding a church's data has a church ID. The EF Core context applies
 
 Whether a Person or Household is Current, Due soon or Overdue under a Rule is computed when it is asked for, from the Rules and the completed Connections. It is not stored.
 
-The computation is the **rules module** in `Domain`: pure functions over data already loaded, with no database or UI code. Lateness, Uncovered detection and Suggestions live there too. It carries most of the automated tests.
+The computation is the **rules module** in `Domain` (`src/ChurchConnections.Domain/RulesModule`): pure functions over data already loaded, with no database or UI code. Lateness, Uncovered detection and Suggestions live there too. It carries most of the automated tests.
+
+A Service gets its states in two steps and never writes its own query for them: `ILoadCareSnapshotProcessor.LoadAsync` loads the church's data and Fine tuning values into a `CareSnapshot`, then it calls the module with the snapshot, the Fine tuning values and the day to treat as today. The entry points are `RuleCoverage` (who a Rule covers, Uncovered, the preview of a Rule change), `RuleStates` (states, Lateness, worst state, the Due soon window, counting Connections), `CareNeeds` (open Needs), `TeamCare` (a Team's rows in order, who is going, counts), `CareSuggestions`, `CircumstanceReviews` and `InsightsGroupings`.
 
 ## Sign-in and access
 

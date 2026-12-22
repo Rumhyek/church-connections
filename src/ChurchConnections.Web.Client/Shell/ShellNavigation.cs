@@ -58,7 +58,10 @@ public static class ShellNavigation
     /// <returns>The path, always starting with a slash.</returns>
     public static string Normalize(string address)
     {
+        // Only a web address counts as absolute. On Linux and macOS a rooted path such as "/care-list" also parses as an
+        // absolute file URI, which would keep its query string.
         var path = Uri.TryCreate(address, UriKind.Absolute, out var absolute)
+                   && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)
             ? absolute.AbsolutePath
             : address.Split('?', '#')[0];
 
