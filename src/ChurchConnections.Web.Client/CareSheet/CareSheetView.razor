@@ -1,0 +1,146 @@
+@* One printed sheet: the header, the counts, the groups of entries, and the legend. It draws what it is given: the Service has
+   already filtered it for print and ordered it. On paper everything is black on white and a state is a shape and a word. *@
+@using ChurchConnections.Abstractions.CareSheet
+
+<article class="sheet @(Sheet.HasGoingColumn ? null : "no-going")">
+    <header class="sheet-head">
+        <h1 class="team">@Sheet.Title</h1>
+        @if (Sheet.Subtitle is { } subtitle)
+        {
+            <span class="period">@subtitle</span>
+        }
+        <span class="period">@Data.Period</span>
+        <span class="printed">printed @CareSheetWords.PrintedOnText(Data.PrintedOn)</span>
+    </header>
+
+    <section class="picture" aria-label="The whole picture">
+        @if (Sheet.Counts.Needs is { } needs)
+        {
+            <div class="tally"><b>@needs</b> @CareSheetWords.NeedsWord(needs)</div>
+        }
+        <div class="tally"><b>@Sheet.Counts.Overdue</b> Overdue</div>
+        <div class="tally"><b>@Sheet.Counts.DueSoon</b> Due soon</div>
+        <div class="tally"><b>@Sheet.Counts.Current</b> Current</div>
+    </section>
+
+    @if (Sheet.Groups.Count == 0)
+    {
+        <p class="all-clear">Nobody is waiting on a Need, Overdue or Due soon.</p>
+    }
+    else
+    {
+        <table class="cols">
+            <colgroup>@Columns()</colgroup>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Who</th>
+                    <th>Why</th>
+                    <th>Last visit</th>
+                    @if (Sheet.HasGoingColumn)
+                    {
+                        <th>Going</th>
+                    }
+                    <th class="done-head">Done</th>
+                </tr>
+            </thead>
+        </table>
+
+        @foreach (var group in Sheet.Groups)
+        {
+            var shape = CareSheetWords.ShapeOf(group.Kind);
+            <table class="group">
+                <colgroup>@Columns()</colgroup>
+                @* The heading is a table header, so it repeats when the group runs onto another page. *@
+                <thead>
+                    <tr>
+                        <th colspan="@(Sheet.HasGoingColumn ? 6 : 5)" class="group-head">
+                            <span class="group-title">
+                                <CareSheetStateMark Kind="shape" />
+                                <span class="group-word">@CareSheetWords.GroupWord(group.Kind, group.Entries.Count)</span>
+                                <span class="group-count">@group.Entries.Count</span>
+                                <span class="group-note">@CareSheetWords.GroupNote(group.Kind)</span>
+                            </span>
+                        </th>
+                    </tr>
+                </thead>
+                @foreach (var entry in group.Entries)
+                {
+                    @* An entry is its own table body, which a page never breaks across. *@
+                    <tbody class="entry">
+                        <tr class="facts">
+                            <td class="mark"><CareSheetStateMark Kind="shape" /></td>
+                            <td class="who">
+                                <span class="name">@entry.Name</span>@if (entry.IsHousehold)
+                                {
+                                    <span class="sub"> household</span>
+                                }
+                            </td>
+                            <td class="why">
+                                <div class="why-what">@entry.Why</div>
+                                <div class="why-when @(entry.IsLate ? "late" : null)">@entry.LatenessText</div>
+                            </td>
+                            <td class="last">
+                                @if (entry.LastVisit is { } last)
+                                {
+                                    <div class="last-who">@last.CaregiverName</div>
+                                    <div class="last-when">@CareSheetWords.Date(last.Date, Data.PrintedOn)</div>
+                                }
+                                else
+                                {
+                                    <div class="last-who">No one yet</div>
+                                }
+                            </td>
+                            @if (Sheet.HasGoingColumn)
+                            {
+                                <td class="going">
+                                    @if (entry.GoingName is { } going)
+                                    {
+                                        <div class="going-name">@going</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="write-in"></div>
+                                        @if (entry.SuggestedName is { } suggested)
+                                        {
+                                            <div class="suggest">@suggested</div>
+                                        }
+                                    }
+                                </td>
+                            }
+                            <td class="done"><span class="box"></span></td>
+                        </tr>
+                        <tr class="past">
+                            <td></td>
+                            <td colspan="@(Sheet.HasGoingColumn ? 5 : 4)">
+                                <CareSheetTimeline Marks="entry.Timeline" Start="Data.PrintedOn.AddMonths(-Data.TimelineMonths)" End="Data.PrintedOn" />
+                            </td>
+                        </tr>
+                    </tbody>
+                }
+            </table>
+        }
+    }
+
+    <footer class="sheet-foot">
+        <CareSheetLegend Kinds="Data.Kinds" />
+    </footer>
+</article>
+
+@code {
+    /// <summary>Everything printed for the Team: the period, the date printed, the Timeline length and the legend's Kinds.</summary>
+    [Parameter, EditorRequired] public PrintedCareSheets Data { get; set; } = default!;
+
+    /// <summary>The sheet to draw.</summary>
+    [Parameter, EditorRequired] public PrintedSheet Sheet { get; set; } = default!;
+
+    // Every table shares the same fixed columns, so the eye runs straight down the page.
+    private RenderFragment Columns() => @<text>
+        <col class="c-mark" /><col class="c-who" /><col class="c-why" /><col class="c-last" />
+        @if (Sheet.HasGoingColumn)
+        {
+            <col class="c-going" />
+        }
+        <col class="c-done" />
+    </text>;
+}

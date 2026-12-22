@@ -1,4 +1,59 @@
 @page "/care-sheet"
+@layout PrintLayout
 @attribute [Authorize(Policy = Policies.SeeCareLists)]
+@using ChurchConnections.Abstractions.CareSheet
+@using ChurchConnections.Web.Client.CareSheet
+@inject IGetCareSheetService GetCareSheet
 
-<PageNotBuilt Title="Care sheet" />
+@* The Care sheet: the printed agenda for a Team's meeting, or a Standing Team's set of sheets. It is its own page, drawn for
+   US Letter paper in place of the app shell. ?team=<id> says whose. The Service has already filtered and ordered everything;
+   this page only draws it. Linked from the Print buttons of the Care list and of My visits. *@
+
+@if (TeamId is null || sheets is null)
+{
+    <PageTitle>Care sheet - Church Connections</PageTitle>
+    <CareSheetDesk CanPrint="false">
+        <div class="no-team">
+            <p class="no-team-lead">@(TeamId is null ? "Which Team is this sheet for?" : "That Team could not be found.")</p>
+            <p>A Care sheet is printed for one Team. Open the Team's Care list and choose Print.</p>
+            <p><a href="/care-list">Choose a Team</a></p>
+        </div>
+    </CareSheetDesk>
+}
+else
+{
+    <PageTitle>Care sheet - @sheets.TeamName - Church Connections</PageTitle>
+    <CareSheetDesk TeamName="@sheets.TeamName" BackHref="@CareSheetWords.BackAddress(sheets.TeamId)" BackText="@CareSheetWords.BackText(sheets.TeamType)">
+        @foreach (var sheet in sheets.Sheets)
+        {
+            <CareSheetView Data="sheets" Sheet="sheet" />
+        }
+        @if (sheets.Summary is not null)
+        {
+            <CareSheetSummary Data="sheets" />
+        }
+    </CareSheetDesk>
+}
+
+@code {
+    private PrintedCareSheets? sheets;
+
+    /// <summary>The Team whose sheets are printed, from <c>?team=</c>.</summary>
+    [SupplyParameterFromQuery(Name = "team")] public int? TeamId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        sheets = null;
+        if (TeamId is { } id)
+        {
+            try
+            {
+                sheets = await GetCareSheet.GetAsync(id);
+            }
+            catch (ArgumentException)
+            {
+                // No such Team in this church: the page says so and offers the chooser.
+            }
+        }
+    }
+}

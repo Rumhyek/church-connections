@@ -1,6 +1,7 @@
 using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
+using ChurchConnections.Domain.CareSheet;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Home;
 using ChurchConnections.Domain.Households;
@@ -63,6 +64,9 @@ builder.Services.AddChurchConnectionsHome();
 
 // My visits, a Standing Team's Care list.
 builder.Services.AddChurchConnectionsMyVisits();
+
+// The Care sheet: IGetCareSheetService.
+builder.Services.AddChurchConnectionsCareSheet();
 
 // The People page's Services.
 builder.Services.AddChurchConnectionsPeople();
