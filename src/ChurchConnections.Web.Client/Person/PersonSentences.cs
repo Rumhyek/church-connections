@@ -160,12 +160,12 @@ public static class PersonSentences
     };
 
     /// <summary>
-    /// The address Directions opens: a search on OpenStreetMap, which needs no account or key. Only the Household's
-    /// address is sent. This is the one place the map service is named, because it is undecided (a privacy choice).
+    /// The address Directions opens: Google Maps directions to the Household's address, from wherever the person is. Only the
+    /// Household's address is sent. This is the one place the map service is named.
     /// </summary>
     /// <param name="address">The Household's address.</param>
     /// <returns>The address of the map.</returns>
-    public static string DirectionsAddress(string address) => $"https://www.openstreetmap.org/search?query={Uri.EscapeDataString(address)}";
+    public static string DirectionsAddress(string address) => $"https://www.google.com/maps/dir/?api=1&destination={Uri.EscapeDataString(address)}";
 
     /// <summary>The address of Log a Connection with this Person already chosen as the Visitee.</summary>
     /// <param name="personId">The Person.</param>
