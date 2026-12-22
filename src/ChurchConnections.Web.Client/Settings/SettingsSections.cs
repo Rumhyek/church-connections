@@ -39,7 +39,7 @@ public static class SettingsSections
 
         new(SettingsSection.Privacy, "privacy", "Privacy", null),
 
-        new(SettingsSection.LoginsAndRoles, "logins", "Logins and Roles", null),
+        new(SettingsSection.LoginsAndRoles, "logins", "Logins and Roles", typeof(LoginsAndRolesSection)),
 
         new(SettingsSection.Import, "import", "Import", typeof(ImportSection)),
 
