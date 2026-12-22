@@ -19,7 +19,7 @@ public class EnumLookupTests : DatabaseTest
         typeof(RemoveLoginOutcome), typeof(ChangeLoginRoleOutcome), typeof(LinkLoginToPersonOutcome),
         typeof(AddRoleOutcome), typeof(RemoveRoleOutcome), typeof(Abstractions.Person.PersonEditOutcome),
         typeof(SettingsSection), typeof(Abstractions.People.PeopleAttentionFilter), typeof(TeamTypeChangeEffect), typeof(ConfiguredList),
-        typeof(Abstractions.Timelines.TimelineSetKind), typeof(Abstractions.Import.ImportTargetKind),
+        typeof(Abstractions.Timelines.TimelineSetKind), typeof(Abstractions.Import.ImportTargetKind), typeof(Abstractions.CareSheet.PrintedGroupKind),
     ];
 
     public static TheoryData<string> StoredEnums()

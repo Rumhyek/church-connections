@@ -1,0 +1,6 @@
+/* The error notice is for the screen: it never prints. */
+@media print {
+    #blazor-error-ui {
+        display: none !important;
+    }
+}

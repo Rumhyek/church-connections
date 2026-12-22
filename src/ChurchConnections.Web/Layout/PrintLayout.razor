@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+
+@* The layout of the Care sheet: none of the app's shell. No three-verb bar, no trail and no footer; the page draws its own slim
+   toolbar and the sheet. It sets the printed page to US Letter, portrait, with half-inch margins. *@
+<HeadContent>
+    <style>
+        @@page { size: letter portrait; margin: 0.5in; }
+    </style>
+</HeadContent>
+
+@Body
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">×</span>
+</div>

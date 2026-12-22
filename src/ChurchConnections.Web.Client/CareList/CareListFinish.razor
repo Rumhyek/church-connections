@@ -6,7 +6,7 @@
         <h2 id="finish-h">All @Rows.Count talked about</h2>
         <p>@Walk.DecidedCount decided@(Walk.SkippedCount > 0 ? $", {Walk.SkippedCount} skipped for now." : ".")</p>
         <div class="finish-actions">
-            <a class="btn btn-primary" href="@SheetHref"><Icon Name="print" /> Print Care sheet</a>
+            <a class="btn btn-primary" href="@SheetHref" data-enhance-nav="false"><Icon Name="print" /> Print Care sheet</a>
             <button type="button" class="btn btn-quiet" @onclick="() => OnStartAgain.InvokeAsync()"><Icon Name="back" /> Start again from the top</button>
         </div>
     </section>

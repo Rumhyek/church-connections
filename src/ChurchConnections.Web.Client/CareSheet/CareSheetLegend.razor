@@ -1,0 +1,36 @@
+@* The footer's key to the marks: one for each Kind with the picture chosen for it, the three Outcomes by their glossary words,
+   and the line for today. Every mark is drawn in black. *@
+@using ChurchConnections.Abstractions.CareSheet
+
+<div class="legend">
+    <span class="foot-label">Marks</span>
+    @foreach (var kind in Kinds)
+    {
+        <span class="key">
+            <svg viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Picture="kind.Picture" Color="kind.Color" OneInk="true" /></svg>
+            @kind.Name
+        </span>
+    }
+    <span class="foot-label">Outcome</span>
+    @foreach (var outcome in new[] { Outcome.Completed, Outcome.Attempted, Outcome.Declined })
+    {
+        <span class="key">
+            <svg viewBox="-13 -13 26 26" aria-hidden="true"><KindMark Picture="Sample.Picture" Color="Sample.Color" Outcome="outcome" OneInk="true" /></svg>
+            @CareSheetWords.OutcomeWord(outcome)
+        </span>
+    }
+    <span class="key">
+        <svg viewBox="0 0 10 10" aria-hidden="true"><line class="now" x1="5" x2="5" y1="0.5" y2="9.5" /></svg>
+        today
+    </span>
+</div>
+
+@code {
+    private static readonly PrintedKind Fallback = new("Visit", KindPicture.House, KindColor.Indigo);
+
+    /// <summary>The Kinds to name.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PrintedKind> Kinds { get; set; } = [];
+
+    /// <summary>The Kind whose picture shows the Outcomes: the first one, or the starting Visit when the church has none.</summary>
+    private PrintedKind Sample => Kinds.Count > 0 ? Kinds[0] : Fallback;
+}
