@@ -4,6 +4,7 @@ using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Abstractions.Timelines;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Settings;
+using ChurchConnections.Domain.Timelines;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChurchConnections.Domain.PersonPage;
@@ -84,11 +85,10 @@ public sealed class GetPersonTimelineService(
                 continue;
             }
 
-            // The band runs to the end date, or for a temporary Circumstance whose review date is still ahead to that
-            // date, and otherwise to today, as the chart's TimelineBand asks.
-            var end = circumstance.EndDate
-                ?? (circumstance.ReviewDate is { } review && review > today ? review : today);
-            bands.Add(new TimelineBand(shown.Label, circumstance.StartDate, end));
+            if (CircumstanceBands.Of(shown.Label, circumstance, today) is { } band)
+            {
+                bands.Add(band);
+            }
         }
 
         return new PersonTimeline(from, today, months, marks, bands);

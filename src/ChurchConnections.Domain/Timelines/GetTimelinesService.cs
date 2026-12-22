@@ -114,9 +114,10 @@ public sealed class GetTimelinesService(
                     continue;
                 }
 
-                // An ongoing Circumstance runs to today, the last column of the table.
-                var end = circumstance.EndDate is { } ended && ended < today ? ended : today;
-                bands.Add(new TimelineBand(shown.Label, circumstance.StartDate, end));
+                if (CircumstanceBands.Of(shown.Label, circumstance, today) is { } band)
+                {
+                    bands.Add(band);
+                }
             }
 
             rows.Add(new TimelinePerson(

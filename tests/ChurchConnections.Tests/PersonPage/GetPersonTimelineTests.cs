@@ -88,6 +88,24 @@ public class GetPersonTimelineTests : PersonPageTest
     }
 
     [Fact]
+    public async Task A_Circumstance_added_and_ended_the_same_day_leaves_no_band_on_the_Person_or_in_the_Timelines_table()
+    {
+        var scene = await SceneAsync();
+        var typeId = await scene.Church.CircumstanceTypeIdAsync("In hospital");
+        var added = await AsAdmin(scene.Church).GetRequiredService<IAddCircumstanceService>().AddAsync(scene.Olga, typeId);
+        await using (var context = scene.Church.Context())
+        {
+            var circumstance = await context.Circumstances.SingleAsync(c => c.CircumstanceTypeId == typeId);
+            await AsAdmin(scene.Church).GetRequiredService<IEndCircumstanceService>().EndAsync(circumstance.Id);
+        }
+
+        var timeline = (await TimelineAsync(AsAdmin(scene.Church), scene.Olga))!;
+
+        Assert.Equal(PersonEditOutcome.Done, added);
+        Assert.DoesNotContain(timeline.Bands, b => b.Label == "In hospital");
+    }
+
+    [Fact]
     public async Task Circumstances_are_bands_ended_ones_included_and_a_Sensitive_one_is_the_neutral_label_for_a_caller_without_access()
     {
         var scene = await SceneAsync();
@@ -100,7 +118,7 @@ public class GetPersonTimelineTests : PersonPageTest
         var viewer = (await TimelineAsync(await AsViewerAsync(scene.Church), scene.Olga))!;
 
         Assert.Equal(
-            [("In hospital", Today.AddDays(-100), Today.AddDays(-80)), ("Home bound", Today.AddDays(-60), Today), ("Grieving", Today.AddDays(-30), Today.AddDays(20))],
+            [("In hospital", Today.AddDays(-100), Today.AddDays(-80)), ("Home bound", Today.AddDays(-60), Today), ("Grieving", Today.AddDays(-30), Today)],
             admin.Bands.Select(b => (b.Label, b.Start, b.End)).OrderBy(b => b.Item2));
         Assert.Contains(viewer.Bands, b => b.Label == LabelledItem.NeutralLabel);
         Assert.DoesNotContain(viewer.Bands, b => b.Label == "Grieving");
