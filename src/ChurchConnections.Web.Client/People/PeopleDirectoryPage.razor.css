@@ -80,11 +80,9 @@
 
 /* The right edge fades out so a row that goes on past the screen looks like it does; the padding on the right lets the
    last chip scroll clear of the fade. */
-@media (max-width: 899px) {
-    .chip-row {
-        -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
-        mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
-    }
+.chip-row {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - var(--space-6)), transparent);
 }
 
 /* A little more room between the attention chips, the states and More filters. */
@@ -273,8 +271,10 @@
 }
 
 /* A member: the whole row is the link, at least 48px tall. */
+/* From a tablet up the names line up in a column. */
 .member {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
@@ -346,12 +346,11 @@
     gap: var(--space-2);
 }
 
-/* ---------- Tablet and up: names line up in a column ---------- */
+/* ---------- Phone: the name and its details flow together ---------- */
 
-@media (min-width: 700px) {
+@media (max-width: 699px) {
     .member {
-        display: grid;
-        grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+        display: flex;
     }
 }
 
