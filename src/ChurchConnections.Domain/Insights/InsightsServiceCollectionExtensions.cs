@@ -22,6 +22,7 @@ public static class InsightsServiceCollectionExtensions
         services.TryAddScoped<ILoadRuleWorldProcessor, LoadRuleWorldProcessor>();
         services.AddScoped<IGetInsightsRulesService, GetInsightsRulesService>();
         services.AddScoped<IGetRuleInsightsService, GetRuleInsightsService>();
+        services.AddScoped<IRecordCoverageCountsService, RecordCoverageCountsService>();
         return services;
     }
 }
