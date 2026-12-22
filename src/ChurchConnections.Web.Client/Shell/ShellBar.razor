@@ -1,0 +1,237 @@
+@* The bar of the "Three verbs" shell: Home, the verbs Plan, Log and Look up, and Settings.
+   Plan and Look up open a panel: a band under the bar on a large screen, a sheet rising from the bottom on a phone.
+   Only one panel is open at a time. A panel closes on its Close button, on Escape, on the scrim, on following a
+   choice and on any navigation. The shell reads two facts about the person from IGetCurrentUserService (see CurrentUser) and does no
+   other data access. *@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject IGetCurrentUserService CurrentUserService
+
+@if (openPanel is not null)
+{
+    <div class="scrim" @onclick="Close"></div>
+}
+
+<header class="top" @onkeydown="OnKeyDown">
+    <div class="bar">
+        <a class="home" href="/" aria-current="@(Area == "home" ? "page" : null)">
+            <Icon Name="home" Size="28" />
+            <span class="home-words">
+                <span class="app-name">Church Connections</span>
+                <span class="home-word">Home</span>
+            </span>
+        </a>
+
+        <nav class="verbs @(user.CanLog ? null : "verbs-no-log")" aria-label="Main">
+            <button type="button" class="verb @(openPanel == ShellVerb.Plan ? "is-open" : null)"
+                    aria-expanded="@(openPanel == ShellVerb.Plan ? "true" : "false")"
+                    aria-controls="shell-plan-panel"
+                    aria-current="@(Verb == ShellVerb.Plan ? "true" : null)"
+                    @onclick="() => Toggle(ShellVerb.Plan)">
+                <Icon Name="list" Size="28" />
+                <span class="verb-text">
+                    <span class="verb-word">Plan</span>
+                    <span class="verb-caption">Who needs a visit</span>
+                </span>
+            </button>
+
+            @* Log is offered only to someone who may log, so a Viewer who is no Caregiver is not offered what would be refused. *@
+            @if (user.CanLog)
+            {
+                <a class="verb verb-log" href="/log"
+                   aria-current="@(Verb == ShellVerb.Log ? "page" : null)"
+                   @onclick="Close">
+                    <Icon Name="plus" Size="28" />
+                    <span class="verb-text">
+                        <span class="verb-word">Log</span>
+                        <span class="verb-caption">Record a visit</span>
+                    </span>
+                </a>
+            }
+
+            <button type="button" class="verb @(openPanel == ShellVerb.LookUp ? "is-open" : null)"
+                    aria-expanded="@(openPanel == ShellVerb.LookUp ? "true" : "false")"
+                    aria-controls="shell-look-up-panel"
+                    aria-current="@(Verb == ShellVerb.LookUp ? "true" : null)"
+                    @onclick="() => Toggle(ShellVerb.LookUp)">
+                <Icon Name="search" Size="28" />
+                <span class="verb-text">
+                    <span class="verb-word">Look up</span>
+                    <span class="verb-caption">Find someone</span>
+                </span>
+            </button>
+        </nav>
+
+        @if (user.CanSeeSettings)
+        {
+            <a class="settings" href="/settings" aria-current="@(Area == "settings" ? "page" : null)">
+                <Icon Name="settings" />
+                <span>Settings</span>
+            </a>
+        }
+        else
+        {
+            <span class="settings-gap"></span>
+        }
+    </div>
+
+    @if (openPanel == ShellVerb.Plan)
+    {
+        <section id="shell-plan-panel" class="panel" aria-labelledby="shell-plan-heading">
+            <div class="panel-inner">
+                <div class="panel-head">
+                    <h2 id="shell-plan-heading" class="panel-title">Plan: who needs a visit, and who is going</h2>
+                    <button type="button" class="close" @onclick="Close">
+                        <Icon Name="close" />
+                        <span>Close</span>
+                    </button>
+                </div>
+                <ul class="choices">
+                    <li>
+                        <a class="choice" href="/care-list" aria-current="@(Area == "care-list" ? "page" : null)" @onclick="Close">
+                            <Icon Name="list" Size="32" />
+                            <span class="choice-text">
+                                <span class="choice-name">Care list</span>
+                                <span class="choice-line">Who needs a Connection, and who is going.</span>
+                                @if (Area == "care-list")
+                                {
+                                    <span class="here">You are here</span>
+                                }
+                            </span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="choice" href="/timelines" aria-current="@(Area == "timelines" ? "page" : null)" @onclick="Close">
+                            <Icon Name="timeline" Size="32" />
+                            <span class="choice-text">
+                                <span class="choice-name">Timelines</span>
+                                <span class="choice-line">Many Persons over time, side by side.</span>
+                                @if (Area == "timelines")
+                                {
+                                    <span class="here">You are here</span>
+                                }
+                            </span>
+                        </a>
+                    </li>
+                    @if (user.CanSeeInsights)
+                    {
+                        <li>
+                            <a class="choice" href="/insights" aria-current="@(Area == "insights" ? "page" : null)" @onclick="Close">
+                                <Icon Name="insights" Size="32" />
+                                <span class="choice-text">
+                                    <span class="choice-name">Insights</span>
+                                    <span class="choice-line">Is the care working? Trends across the Teams.</span>
+                                    @if (Area == "insights")
+                                    {
+                                        <span class="here">You are here</span>
+                                    }
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+    }
+
+    @if (openPanel == ShellVerb.LookUp)
+    {
+        <section id="shell-look-up-panel" class="panel" aria-labelledby="shell-look-up-heading">
+            <div class="panel-inner">
+                <div class="panel-head">
+                    <h2 id="shell-look-up-heading" class="panel-title">Look up: find someone</h2>
+                    <button type="button" class="close" @onclick="Close">
+                        <Icon Name="close" />
+                        <span>Close</span>
+                    </button>
+                </div>
+                <form class="search" role="search" @onsubmit="Search">
+                    <label for="shell-search-box" class="search-label">Find a Person or Household</label>
+                    <div class="search-row">
+                        <input id="shell-search-box" type="search" placeholder="Type a name" autocomplete="off"
+                               @bind="query" @bind:event="oninput" @ref="searchBox" />
+                        <button type="submit" class="btn btn-primary">
+                            <Icon Name="search" />
+                            <span>Search</span>
+                        </button>
+                    </div>
+                </form>
+                <a class="browse" href="/people" @onclick="Close">
+                    <Icon Name="people" />
+                    <span>Browse everyone</span>
+                </a>
+            </div>
+        </section>
+    }
+</header>
+
+@code {
+    private ShellVerb? openPanel;
+    private string query = "";
+    private bool focusSearch;
+    private ElementReference searchBox;
+    private CurrentUser user = CurrentUser.None;
+
+    private ShellVerb Verb => ShellNavigation.VerbFor(Navigation.Uri);
+
+    private string? Area => ShellNavigation.AreaFor(Navigation.Uri);
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        try
+        {
+            user = await CurrentUserService.GetAsync();
+        }
+        catch (NotPermittedException)
+        {
+            // The Login was removed while this page was open: nothing is offered, and the next navigation asks for sign-in.
+            user = CurrentUser.None;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusSearch)
+        {
+            return;
+        }
+
+        focusSearch = false;
+        await searchBox.FocusAsync();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        openPanel = null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Toggle(ShellVerb verb)
+    {
+        openPanel = openPanel == verb ? null : verb;
+        focusSearch = openPanel == ShellVerb.LookUp;
+    }
+
+    private void Close() => openPanel = null;
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            openPanel = null;
+        }
+    }
+
+    private void Search()
+    {
+        var text = query.Trim();
+        openPanel = null;
+        Navigation.NavigateTo(text.Length == 0 ? "/people" : "/people?q=" + Uri.EscapeDataString(text));
+    }
+
+    /// <summary>Stops listening for navigation.</summary>
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

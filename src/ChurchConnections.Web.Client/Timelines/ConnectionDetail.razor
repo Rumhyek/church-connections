@@ -1,0 +1,112 @@
+@* The detail of one Connection: the Kind and date as its heading, then who was seen, who went and for which Team, the Reason
+   and the Outcome, the faces when Mood was recorded, the Note, and Change and Remove for a caller who may correct it.
+   One component with two uses: the side card of the Timelines page and the place under the Timeline on the Person page.
+   It reads the Connection itself through IGetConnectionService, so what it shows is already filtered for the caller. *@
+@using ChurchConnections.Web.Client.Person
+@implements IDisposable
+@inject IGetConnectionService Connections
+@inject ConnectionLoggedNotifier Logged
+@inject TimeProvider Time
+
+@if (card is not null)
+{
+    <section class="card detail" aria-labelledby="@HeadingId">
+        <div class="head">
+            <h3 id="@HeadingId">@card.KindName · @DateWords.Short(card.Date, Today)</h3>
+            <button type="button" class="btn btn-quiet" @onclick="CloseAsync">
+                <Icon Name="close" /> Close
+            </button>
+        </div>
+        <dl>
+            <div>
+                <dt>@(card.Visitees.Count == 1 ? "Visitee" : "Visitees")</dt>
+                <dd>@string.Join(", ", card.Visitees.Select(v => v.FullName))</dd>
+            </div>
+            <div><dt>Caregiver</dt><dd>@card.CaregiverName (@card.TeamName)</dd></div>
+            @if (card.Reason is { } reason)
+            {
+                <div><dt>Reason</dt><dd>@reason.Label</dd></div>
+            }
+            <div><dt>Outcome</dt><dd>@card.Outcome.ToString().ToLowerInvariant()</dd></div>
+        </dl>
+        @if (card.Arrival is not null || card.Departure is not null)
+        {
+            <div class="faces">
+                @if (card.Arrival is { } arrival)
+                {
+                    <span class="face"><MoodFace Value="arrival.Face" Size="32" /> On arrival: @arrival.Anchor</span>
+                }
+                @if (card.Departure is { } departure)
+                {
+                    <span class="face"><MoodFace Value="departure.Face" Size="32" /> On leaving: @departure.Anchor</span>
+                }
+            </div>
+            @if (card.MoodSecondhand)
+            {
+                <p class="small muted">A Coordinator entered this from a report, not the Caregiver.</p>
+            }
+        }
+        @if (card.Note is { Length: > 0 } note)
+        {
+            <p class="note">@note</p>
+        }
+        @if (card.MayCorrect)
+        {
+            <div class="actions">
+                <a class="btn btn-quiet" href="@LogLink.Href(LogStart.ForConnection(card.ConnectionId))">Change</a>
+                <RemoveConnectionButton ConnectionId="card.ConnectionId" Description="@Description" OnRemoved="CloseAsync" />
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private ConnectionCard? card;
+    private int? loadedId;
+
+    private string HeadingId => $"connection-detail-{ConnectionId}";
+
+    private DateOnly Today => ClientClock.Today(Time);
+
+    private string Description => card is null ? "this Connection" : $"the {card.KindName} on {DateWords.Short(card.Date, Today)}";
+
+    /// <summary>The Connection to show.</summary>
+    [Parameter, EditorRequired] public int ConnectionId { get; set; }
+
+    /// <summary>Raised when the reader closes the detail, or when the Connection was removed or is no longer there.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Logged.ConnectionLogged += OnConnectionLogged;
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId != ConnectionId)
+        {
+            loadedId = ConnectionId;
+            await LoadAsync();
+        }
+    }
+
+    // A change made through Log can alter what is shown here, so read it again and keep the reader's place.
+    private void OnConnectionLogged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        card = await Connections.GetAsync(ConnectionId);
+        if (card is null)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+
+    /// <inheritdoc />
+    public void Dispose() => Logged.ConnectionLogged -= OnConnectionLogged;
+}

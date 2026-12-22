@@ -1,0 +1,17 @@
+@page "/people"
+@using ChurchConnections.Web.Client.People
+
+<PageTitle>People - Church Connections</PageTitle>
+
+@* Plan, People. One list of Households, narrowed by typing or by chips. It is open to every signed-in Role, so it carries
+   no permission policy: every page already requires a Login. The address accepts a search (?q=, which the Look up field
+   sends) and one starting attention filter (?filter=uncovered, review or import, which Home sends); the component takes
+   them up again whenever the address changes. Reading ?filter=import is harmless for anyone who is not an Admin: the
+   component ignores it and the Service refuses it. *@
+<PeopleDirectoryPage @rendermode="new InteractiveServerRenderMode(prerender: false)" Q="Q" Filter="Filter" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+
+    [SupplyParameterFromQuery(Name = "filter")] public string? Filter { get; set; }
+}

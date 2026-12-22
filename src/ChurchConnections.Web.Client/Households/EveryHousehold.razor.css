@@ -1,0 +1,114 @@
+.all {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.all-h {
+    font-size: var(--font-size-body);
+}
+
+.all-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+    text-align: left;
+    cursor: pointer;
+}
+
+.all-toggle:hover {
+    border-color: var(--color-primary);
+}
+
+.chev {
+    display: inline-flex;
+    color: var(--color-primary);
+    transition: transform 0.15s;
+}
+
+.all-toggle[aria-expanded=true] .chev {
+    transform: rotate(90deg);
+}
+
+.all-count {
+    font-weight: var(--font-weight-normal);
+}
+
+.all-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.all-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3) var(--space-4);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.all-showing {
+    align-self: center;
+}
+
+.hh-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.hh {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+}
+
+.hh + .hh {
+    border-top: var(--border);
+}
+
+.hh-who {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.hh-who .small {
+    margin-left: var(--space-1);
+}
+
+.hh-move {
+    padding: var(--space-2) var(--space-4);
+}
+
+@media (max-width: 699px) {
+    .hh {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "who move"
+            "caregiver move";
+        padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    }
+
+    .hh-who { grid-area: who; }
+    .hh-caregiver { grid-area: caregiver; }
+    .hh-move { grid-area: move; }
+}

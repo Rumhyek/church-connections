@@ -1,0 +1,32 @@
+@* The heading of one step of a flow. It takes focus when it appears, so a keyboard or screen reader user lands on the new
+   step. A flow gives each step its own @key so the heading is made afresh and focuses again. *@
+@using Microsoft.JSInterop
+<h3 class="step-h @Class" tabindex="-1" @ref="heading">@Text</h3>
+
+@code {
+    private ElementReference heading;
+
+    /// <summary>The words of the heading.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    /// <summary>Extra style classes for the heading, in addition to the step heading style.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await heading.FocusAsync();
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or TaskCanceledException)
+        {
+            // Focus is a courtesy: a circuit that is closing, or a page that cannot take focus, loses nothing.
+        }
+    }
+}

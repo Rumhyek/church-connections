@@ -1,0 +1,67 @@
+@page "/sign-in"
+@layout SignInLayout
+@attribute [AllowAnonymous]
+@inject IRequestSignInCodeService SignInCodes
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in - Church Connections</PageTitle>
+
+<div class="card">
+    <div class="page-title">
+        <h1>Sign in</h1>
+        <p>Church Connections is by invitation. Type the email address you were invited with, and we will send you a 6-digit code.</p>
+    </div>
+
+    <EditForm Model="Input" method="post" OnValidSubmit="SendCodeAsync" FormName="sign-in-email" class="form">
+        <label for="sign-in-email">Your email address</label>
+        <InputText id="sign-in-email" type="email" @bind-Value="Input!.Email" autocomplete="email" inputmode="email"
+                   autocapitalize="off" spellcheck="false" required="required" />
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <p class="notice" role="alert">@message</p>
+        }
+        <button type="submit" class="btn btn-primary">Send me a code</button>
+    </EditForm>
+
+    <p class="muted small">There is no password and no way to register yourself. If you have not been invited, ask the person who looks after Church Connections at your church.</p>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnUrl")] private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm] private EmailInput? Input { get; set; }
+
+    private string? message;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+        if (HttpContext?.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo(LocalUrl.Safe(ReturnUrl));
+        }
+    }
+
+    private async Task SendCodeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Input!.Email))
+        {
+            message = "Type your email address.";
+            return;
+        }
+
+        // The answer is the same whether or not the address is known, so the next page is too.
+        await SignInCodes.RequestAsync(Input!.Email);
+        var address = Uri.EscapeDataString(Input!.Email.Trim());
+        var returnTo = string.IsNullOrEmpty(ReturnUrl) ? "" : $"&returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+        Navigation.NavigateTo($"/sign-in/code?email={address}{returnTo}");
+    }
+
+    private sealed class EmailInput
+    {
+        public string? Email { get; set; }
+    }
+}

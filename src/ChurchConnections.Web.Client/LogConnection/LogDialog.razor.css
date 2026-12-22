@@ -1,0 +1,42 @@
+/* The Log dialog: the platform's modal dialog, with the page dimmed behind it. */
+
+.log-dialog {
+    width: min(760px, calc(100vw - var(--space-6) * 2));
+    max-height: calc(100vh - var(--space-5) * 2);
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-card);
+    background: var(--color-ground);
+    color: var(--color-ink);
+    box-shadow: 0 16px 48px color-mix(in srgb, var(--color-ink) 35%, transparent);
+    overflow: hidden;
+}
+
+.log-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.log-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-ink) 50%, transparent);
+}
+
+.close {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-4);
+    z-index: 1;
+}
+
+.body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+@media print {
+    .log-dialog {
+        display: none;
+    }
+}

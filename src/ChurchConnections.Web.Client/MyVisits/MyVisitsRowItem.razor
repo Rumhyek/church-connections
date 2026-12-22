@@ -1,0 +1,139 @@
+@* One row of a My visits list: who and why, a one-line Timeline, and the actions. The page above owns every decision; this
+   component draws a row and says when "Visited today" was pressed. Large screen: one line of three parts. Narrower: the
+   Timeline drops under the facts. Phone: everything stacks and the actions are full width. *@
+@using ChurchConnections.Abstractions.MyVisits
+@using ChurchConnections.Web.Client.CareList
+
+<li class="row">
+    <div class="who">
+        <div class="who-line">
+            @if (Row.IsNeed)
+            {
+                <span class="chip chip-highlight">Need</span>
+            }
+            else if (Row.State is { } state)
+            {
+                <StateChip State="state" />
+            }
+            <a class="name" href="@Row.Subject.PersonHref">@Row.Subject.Name</a>
+        </div>
+        <p class="facts">
+            <strong class="@(Row.State is { } s ? StateChip.TextClass(s) : "")">@MyVisitsWords.When(Row, Today)</strong>
+            @if (Row.Need is { } need)
+            {
+                <span> · @CareListWords.NeedWords(need)</span>
+                @if (need.Text is not null && need.Reason is { } reason)
+                {
+                    <span class="muted"> (@reason.Label)</span>
+                }
+            }
+
+            @if (MyVisitsWords.LastVisit(Row, ListCaregiverId) is { } last)
+            {
+                <span class="muted"> · @last</span>
+            }
+
+            @if (ShowRuleName && Row.Rule is { } rule)
+            {
+                <span class="muted" title="@rule.Sentence"> · @rule.Name</span>
+            }
+        </p>
+        @if (Row.Circumstances.Count > 0)
+        {
+            <ul class="tags" aria-label="Circumstances">
+                @foreach (var circumstance in Row.Circumstances)
+                {
+                    <li class="chip chip-line">@circumstance.Item.Label@(circumstance.MemberName is { } member ? $" ({member})" : "")</li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="strip">
+        <p class="visually-hidden">@MyVisitsWords.TimelineSummary(Row, Months)</p>
+        <TimelineChart Rows="timelineRows" StartDate="TimelineStart" EndDate="TimelineEnd" Today="Today" DueDate="Row.Due"
+                       Width="TimelineWidth" ShowNames="false" ShowAxis="false" Compact="true" />
+    </div>
+
+    <div class="act">
+        @if (Row.IsLoggedToday)
+        {
+            <p class="done"><Icon Name="check" Size="20" /> <span>Logged today</span></p>
+        }
+        else if (Actions == RowActions.Own)
+        {
+            <a class="btn btn-primary" href="@LogHref">Log a @MyVisitsWords.KindWord(Row)<span class="visually-hidden"> with @Row.Subject.Name</span></a>
+            @if (Row.QuickLog is not null)
+            {
+                <button type="button" class="btn btn-quiet" disabled="@Busy" @onclick="() => OnQuickLog.InvokeAsync(Row)">@MyVisitsWords.QuickLogWord(Row)<span class="visually-hidden">: @Row.Subject.Name</span></button>
+            }
+        }
+        else if (Actions == RowActions.ForOthers)
+        {
+            <a class="btn btn-quiet" href="@LogHref">Log<span class="visually-hidden"> a @MyVisitsWords.KindWord(Row) with @Row.Subject.Name for @CaregiverName</span></a>
+        }
+    </div>
+</li>
+
+@code {
+    private const int TimelineWidth = 360;
+
+    private IReadOnlyList<TimelineRow> timelineRows = [];
+
+    /// <summary>What a row offers the signed-in user.</summary>
+    public enum RowActions
+    {
+        /// <summary>Nothing: the user may not log on this list.</summary>
+        None = 0,
+
+        /// <summary>The user's own list: Log a visit and Visited today.</summary>
+        Own = 1,
+
+        /// <summary>Another Caregiver's list, for the Team's Coordinator or an Admin: one quiet Log.</summary>
+        ForOthers = 2,
+    }
+
+    /// <summary>The row.</summary>
+    [Parameter, EditorRequired] public MyVisitsRow Row { get; set; } = default!;
+
+    /// <summary>The Caregiver whose list the row is on, or <see langword="null"/> for rows no Caregiver holds yet.</summary>
+    [Parameter] public int? ListCaregiverId { get; set; }
+
+    /// <summary>The name of the Caregiver whose list the row is on, read aloud by the quiet Log action.</summary>
+    [Parameter] public string CaregiverName { get; set; } = "";
+
+    /// <summary>What the row offers.</summary>
+    [Parameter] public RowActions Actions { get; set; }
+
+    /// <summary>Whether to name the row's Rule: when the Team has more than one.</summary>
+    [Parameter] public bool ShowRuleName { get; set; }
+
+    /// <summary>Today, which the Timeline draws.</summary>
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>The first day on every row's Timeline, the same for every row so the rows compare by eye.</summary>
+    [Parameter, EditorRequired] public DateOnly TimelineStart { get; set; }
+
+    /// <summary>The last day on every row's Timeline.</summary>
+    [Parameter, EditorRequired] public DateOnly TimelineEnd { get; set; }
+
+    /// <summary>The Timeline length in months, for the words that describe the Timeline.</summary>
+    [Parameter, EditorRequired] public int Months { get; set; }
+
+    /// <summary>Whether a quick log of this row is being saved.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Raised with the row when "Visited today" is pressed.</summary>
+    [Parameter] public EventCallback<MyVisitsRow> OnQuickLog { get; set; }
+
+    private string LogHref => LogLink.Href(Row.Target switch
+    {
+        { NeedId: { } need } => LogStart.ForNeed(need),
+        { HouseholdId: { } household, RuleId: { } rule } => LogStart.ForHouseholdRow(household, rule),
+        { RuleId: { } rule } => LogStart.ForRow(Row.Subject.PersonId, rule),
+        _ => LogStart.ForPerson(Row.Subject.PersonId),
+    });
+
+    protected override void OnParametersSet() =>
+        timelineRows = [new TimelineRow(Row.Key, Row.Subject.Name, null, Row.Connections, [])];
+}

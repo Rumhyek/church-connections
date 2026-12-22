@@ -1,0 +1,411 @@
+@using System.Globalization
+@inject IGetLoginsAndRolesService Section
+@inject IInviteLoginService InviteService
+@inject IChangeLoginRoleService ChangeRoleService
+@inject IRemoveLoginService RemoveLoginService
+@inject ILinkLoginToPersonService LinkService
+@inject IFindPersonToLinkService FindPersonService
+@inject IAddRoleService AddRoleService
+@inject IRemoveRoleService RemoveRoleService
+
+@* The Logins and Roles section: invite someone, the table of Logins, the table of Roles and the form that adds a custom
+   Role (docs/workflows.md, "8. Settings"; the prototype's Settings variant A is the reference). Everything the page may
+   not do is absent, never grayed out; the rules (the only Admin, Roles that are in use) are enforced in Domain and this
+   page only reflects what the read says. *@
+
+<section class="sec">
+    <SettingsHeading Title="Logins and Roles" Description="Who can sign in, and what each Role may see and do. A Caregiver does not need a Login." />
+
+    @if (data is null)
+    {
+        <p class="muted">Loading Logins and Roles.</p>
+    }
+    else
+    {
+        <SettingsCallout Kind="SettingsCalloutKind.Hint">
+            <p>A Team&#8217;s Coordinator is chosen under Teams, not here. A Coordinator needs a Login to use the position, and that Login may hold any Role.</p>
+        </SettingsCallout>
+
+        <form class="card" @onsubmit="InviteAsync" novalidate>
+            <h3 class="card-h">Invite someone</h3>
+            <div class="add-row">
+                <label class="field grow">
+                    <span class="field-label">Email address</span>
+                    <input type="email" autocomplete="off" placeholder="name@example.org" @bind="inviteEmail" @bind:event="oninput" />
+                </label>
+                <label class="field">
+                    <span class="field-label">Role</span>
+                    <select @bind="inviteRoleId">
+                        @foreach (var role in data.Roles)
+                        {
+                            <option value="@role.RoleId">@role.Name</option>
+                        }
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-primary">Send invitation</button>
+            </div>
+            <p class="small muted">They sign in with a 6-digit code sent to this address. There is no link to follow.</p>
+            @if (inviteError is not null)
+            {
+                <p class="error" role="alert"><Icon Name="warning" Size="20" /> <span>@inviteError</span></p>
+            }
+        </form>
+
+        <section class="card" aria-labelledby="logins-h">
+            <h3 id="logins-h" class="card-h">Logins <span class="count">@data.Logins.Count</span></h3>
+            <div class="scroll">
+                <table class="tbl">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Last signed in</th>
+                            <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in data.Logins)
+                        {
+                            var login = l;
+                            var name = LoginsAndRolesWords.NameOf(login);
+                            <tr>
+                                <th scope="row" class="row-name">
+                                    @LoginsAndRolesWords.NameColumn(login)
+                                    @if (linkingLoginId == login.LoginId)
+                                    {
+                                        <div class="link-box">
+                                            <label class="field">
+                                                <span class="field-label">Find a Person for @name</span>
+                                                <input type="search" autocomplete="off" placeholder="Type a name" value="@linkText" @oninput="FindPersonAsync" />
+                                            </label>
+                                            @if (linkChoices.Count > 0)
+                                            {
+                                                <ul class="choice-list">
+                                                    @foreach (var choice in linkChoices)
+                                                    {
+                                                        var picked = choice;
+                                                        <li>
+                                                            @if (picked.IsLinkedToAnotherLogin)
+                                                            {
+                                                                <span class="muted">@picked.Name@(picked.HouseholdName is null ? "" : $", {picked.HouseholdName}") already has a Login</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <button type="button" class="btn btn-quiet btn-row" @onclick="() => LinkAsync(login, picked.PersonId, picked.Name)">@picked.Name@(picked.HouseholdName is null ? "" : $", {picked.HouseholdName}")</button>
+                                                            }
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+                                            else if (linkText.Trim().Length > 0)
+                                            {
+                                                <p class="small muted">Nobody found.</p>
+                                            }
+                                            <div class="link-actions">
+                                                @if (login.PersonId is not null)
+                                                {
+                                                    <button type="button" class="btn btn-quiet btn-row" @onclick="() => LinkAsync(login, null, name)">Clear the link<span class="visually-hidden"> for @name</span></button>
+                                                }
+                                                <button type="button" class="btn btn-quiet btn-row" @onclick="StopLinking">Cancel</button>
+                                            </div>
+                                            @if (linkError is not null)
+                                            {
+                                                <p class="error" role="alert"><Icon Name="warning" Size="20" /> <span>@linkError</span></p>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="link-btn small" @onclick="() => StartLinking(login)">@(login.PersonId is null ? "Link to a Person" : "Change")<span class="visually-hidden"> the Person linked to @name</span></button>
+                                    }
+                                </th>
+                                <td class="email">@login.Email</td>
+                                <td>
+                                    @if (login.IsOnlyAdmin)
+                                    {
+                                        <span>@login.RoleName</span>
+                                        <span class="small muted block">The only Admin</span>
+                                    }
+                                    else
+                                    {
+                                        <select value="@login.RoleId" @onchange="e => ChangeRoleAsync(login, e)" aria-label="@($"Role for {name}")">
+                                            @foreach (var role in data.Roles)
+                                            {
+                                                <option value="@role.RoleId">@role.Name</option>
+                                            }
+                                        </select>
+                                    }
+                                    @if (roleErrorLoginId == login.LoginId && rowError is not null)
+                                    {
+                                        <p class="error" role="alert"><Icon Name="warning" Size="20" /> <span>@rowError</span></p>
+                                    }
+                                </td>
+                                <td>@LoginsAndRolesWords.LastSignedIn(login)</td>
+                                <td class="end">
+                                    @if (removingLoginId == login.LoginId)
+                                    {
+                                        <span class="inline-confirm">
+                                            <span>Remove this Login?</span>
+                                            <button type="button" class="btn btn-primary btn-row" @onclick="() => RemoveLoginAsync(login)">Yes, remove<span class="visually-hidden"> @name</span></button>
+                                            <button type="button" class="btn btn-quiet btn-row" @onclick="() => removingLoginId = null">Keep<span class="visually-hidden"> @name</span></button>
+                                        </span>
+                                    }
+                                    else if (!login.IsOnlyAdmin)
+                                    {
+                                        <button type="button" class="btn btn-quiet btn-row" @onclick="() => AskToRemoveLogin(login)">Remove<span class="visually-hidden"> @name</span></button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="small muted">Removing a Login does not remove the Person, their Connections or their place on a Team.</p>
+        </section>
+
+        <section class="card" aria-labelledby="roles-h">
+            <h3 id="roles-h" class="card-h">Roles <span class="count">@data.Roles.Count</span></h3>
+            <div class="scroll">
+                <table class="tbl">
+                    <thead>
+                        <tr>
+                            <th scope="col">Role</th>
+                            <th scope="col">May</th>
+                            <th scope="col">Logins</th>
+                            <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in data.Roles)
+                        {
+                            var role = r;
+                            <tr>
+                                <th scope="row" class="row-name">
+                                    @role.Name
+                                    @if (role.IsCustom)
+                                    {
+                                        <span class="chip chip-line">Custom</span>
+                                    }
+                                </th>
+                                <td>@role.Sentence</td>
+                                <td class="num">@role.LoginCount</td>
+                                <td class="end">
+                                    @if (role.CanRemove)
+                                    {
+                                        <button type="button" class="btn btn-quiet btn-row" @onclick="() => RemoveRoleAsync(role)">Remove<span class="visually-hidden"> @role.Name</span></button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <form class="sub-form" @onsubmit="AddRoleAsync">
+                <h4 class="sub-h">Add a custom Role</h4>
+                <label class="field name-field">
+                    <span class="field-label">Role name</span>
+                    <input type="text" autocomplete="off" placeholder="For example: Elders" @bind="newRoleName" @bind:event="oninput" />
+                </label>
+                <fieldset class="choices">
+                    <legend>It may</legend>
+                    <div class="checks">
+                        @foreach (var p in data.GrantablePermissions)
+                        {
+                            var permission = p;
+                            <label class="check">
+                                <input type="checkbox" checked="@newRolePermissions.Contains(permission)" @onchange="() => Toggle(permission)" />
+                                <span>@LoginsAndRolesWords.PermissionLabel(permission)</span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+                <div>
+                    <button type="submit" class="btn btn-primary"><Icon Name="plus" /> Add the Role</button>
+                </div>
+                @if (roleError is not null)
+                {
+                    <p class="error" role="alert"><Icon Name="warning" Size="20" /> <span>@roleError</span></p>
+                }
+            </form>
+        </section>
+    }
+</section>
+
+@code {
+    private LoginsAndRoles? data;
+    private string inviteEmail = "";
+    private int inviteRoleId;
+    private string? inviteError;
+    private int? removingLoginId;
+    private int? roleErrorLoginId;
+    private string? rowError;
+    private int? linkingLoginId;
+    private string linkText = "";
+    private IReadOnlyList<PersonToLink> linkChoices = [];
+    private string? linkError;
+    private string newRoleName = "";
+    private readonly HashSet<Permission> newRolePermissions = [Permission.SeeCareLists, Permission.SeeTimelines];
+    private string? roleError;
+
+    /// <summary>The frame's context, which shows the confirmation at the top of the section.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        // Viewer is offered first: the common case needs no extra choice, and nobody is made an Admin by a slip.
+        inviteRoleId = data!.Roles.FirstOrDefault(r => r.Name == "Viewer" && !r.IsCustom)?.RoleId ?? data.Roles[0].RoleId;
+    }
+
+    private async Task ReloadAsync() => data = await Section.GetAsync();
+
+    private async Task ReportAsync(string text)
+    {
+        if (Frame is not null)
+        {
+            await Frame.ReportChangeAsync(text);
+        }
+    }
+
+    private async Task InviteAsync()
+    {
+        inviteError = null;
+        var email = inviteEmail.Trim();
+        var result = await InviteService.InviteAsync(new InviteLoginRequest(email, inviteRoleId));
+        if (result.Outcome != InviteLoginOutcome.Invited)
+        {
+            inviteError = LoginsAndRolesWords.InviteRefusal(result.Outcome, email);
+            if (result.Outcome == InviteLoginOutcome.RoleOrPersonNotFound)
+            {
+                await ReloadAsync();
+            }
+
+            return;
+        }
+
+        var roleName = data!.Roles.First(r => r.RoleId == inviteRoleId).Name;
+        inviteEmail = "";
+        await ReloadAsync();
+        await ReportAsync($"Invitation sent to {email} as {roleName}.");
+    }
+
+    private async Task ChangeRoleAsync(LoginRow login, ChangeEventArgs e)
+    {
+        rowError = null;
+        roleErrorLoginId = null;
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var roleId))
+        {
+            return;
+        }
+
+        var outcome = await ChangeRoleService.ChangeAsync(login.LoginId, roleId);
+        if (outcome != ChangeLoginRoleOutcome.Changed)
+        {
+            roleErrorLoginId = login.LoginId;
+            rowError = outcome == ChangeLoginRoleOutcome.LastAdmin
+                ? "This is the only Admin, so the Role stays."
+                : "That Login or Role is no longer there.";
+        }
+
+        await ReloadAsync();
+        if (outcome == ChangeLoginRoleOutcome.Changed)
+        {
+            var roleName = data!.Roles.First(r => r.RoleId == roleId).Name;
+            await ReportAsync($"{LoginsAndRolesWords.NameOf(login)} is now {roleName}.");
+        }
+    }
+
+    private void AskToRemoveLogin(LoginRow login)
+    {
+        // Only one row asks at a time.
+        removingLoginId = login.LoginId;
+        rowError = null;
+    }
+
+    private async Task RemoveLoginAsync(LoginRow login)
+    {
+        var outcome = await RemoveLoginService.RemoveAsync(login.LoginId);
+        removingLoginId = null;
+        await ReloadAsync();
+        if (outcome == RemoveLoginOutcome.LastAdmin)
+        {
+            roleErrorLoginId = login.LoginId;
+            rowError = "This is the only Admin, so the Login stays.";
+            return;
+        }
+
+        await ReportAsync($"{LoginsAndRolesWords.NameOf(login)} can no longer sign in. Their Connections and their place on any Team stay.");
+    }
+
+    private void StartLinking(LoginRow login)
+    {
+        linkingLoginId = login.LoginId;
+        linkText = "";
+        linkChoices = [];
+        linkError = null;
+    }
+
+    private void StopLinking() => linkingLoginId = null;
+
+    private async Task FindPersonAsync(ChangeEventArgs e)
+    {
+        linkText = e.Value?.ToString() ?? "";
+        linkChoices = await FindPersonService.FindAsync(linkText);
+    }
+
+    private async Task LinkAsync(LoginRow login, int? personId, string personName)
+    {
+        var outcome = await LinkService.LinkAsync(login.LoginId, personId);
+        if (outcome is LinkLoginToPersonOutcome.PersonAlreadyLinked or LinkLoginToPersonOutcome.NotFound)
+        {
+            linkError = outcome == LinkLoginToPersonOutcome.PersonAlreadyLinked
+                ? $"{personName} already has a Login."
+                : "That Login or Person is no longer there.";
+            await ReloadAsync();
+            return;
+        }
+
+        linkingLoginId = null;
+        await ReloadAsync();
+        await ReportAsync(outcome == LinkLoginToPersonOutcome.Linked ? $"{login.Email} is linked to {personName}." : $"{login.Email} is no longer linked to a Person.");
+    }
+
+    private void Toggle(Permission permission)
+    {
+        if (!newRolePermissions.Remove(permission))
+        {
+            newRolePermissions.Add(permission);
+        }
+    }
+
+    private async Task AddRoleAsync()
+    {
+        roleError = null;
+        var name = newRoleName.Trim();
+        var result = await AddRoleService.AddAsync(name, newRolePermissions.ToList());
+        if (result.Outcome != AddRoleOutcome.Added)
+        {
+            roleError = LoginsAndRolesWords.AddRoleRefusal(result.Outcome, name);
+            return;
+        }
+
+        newRoleName = "";
+        newRolePermissions.Clear();
+        newRolePermissions.UnionWith([Permission.SeeCareLists, Permission.SeeTimelines]);
+        await ReloadAsync();
+        await ReportAsync($"Role \u201c{name}\u201d added. Set what it sees under Privacy.");
+    }
+
+    private async Task RemoveRoleAsync(RoleRow role)
+    {
+        var outcome = await RemoveRoleService.RemoveAsync(role.RoleId);
+        await ReloadAsync();
+        if (outcome == RemoveRoleOutcome.Removed)
+        {
+            await ReportAsync($"Role \u201c{role.Name}\u201d removed.");
+        }
+    }
+}

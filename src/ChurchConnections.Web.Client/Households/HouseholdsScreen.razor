@@ -1,0 +1,171 @@
+@* A Standing Team's Households page, for its Coordinator and Admins. It leads with the reasons a Coordinator comes: who
+   holds how many Households (the waiting count first and loudest), then four guided tasks, then every Household folded
+   away. Opening a task replaces the tasks and the list with that flow; the overview stays. Each flow saves through the
+   Services, which decide who may and check that nobody else changed a Household meanwhile. Nothing ranks or scores a
+   Caregiver, and nothing here assigns on its own. *@
+@using ChurchConnections.Abstractions.Households
+@inject IGetStandingAssignmentsService GetAssignments
+@inject IChangeStandingAssignmentsService Change
+
+@if (message is not null)
+{
+    <div class="page">
+        <p role="alert">@message</p>
+        <p><a class="btn btn-quiet" href="@AppAddress.TeamList(TeamId)">Back to the Team</a></p>
+    </div>
+}
+else if (assignments is null)
+{
+    <div class="page"><p class="muted" aria-live="polite">Loading Households.</p></div>
+}
+else
+{
+    <div class="page hc-page">
+        <header class="head">
+            <h1>Households</h1>
+            <p class="muted">@assignments.TeamName@(assignments.CoordinatorName is null ? "" : $" · given out by {assignments.CoordinatorName}, Coordinator")</p>
+            <p class="lede">Which Caregiver visits each Household is set here. The Rule sets how often.</p>
+        </header>
+
+        @if (note is not null)
+        {
+            <div class="done-note @(note.IsProblem ? "problem" : "")" role="status">
+                <span class="done-text"><Icon Name="@(note.IsProblem ? "warning" : "check")" /> <span>@note.Text</span></span>
+                <span class="done-actions">
+                    @if (note.Undo.Count > 0)
+                    {
+                        <button type="button" class="btn btn-quiet" disabled="@busy" @onclick="UndoAsync">Undo</button>
+                    }
+                    <button type="button" class="btn btn-quiet" @onclick="() => note = null"><Icon Name="close" /> Close</button>
+                </span>
+            </div>
+        }
+
+        <section class="overview" aria-labelledby="ov-h">
+            <h2 id="ov-h" class="visually-hidden">Households held</h2>
+            @if (assignments.NoCaregiverCount > 0)
+            {
+                <p class="waiting"><Icon Name="warning" /> <span>@HouseholdsWords.Households(assignments.NoCaregiverCount) @(assignments.NoCaregiverCount == 1 ? "has" : "have") no Caregiver yet</span></p>
+            }
+            <ul class="loads">
+                @foreach (var caregiver in assignments.Caregivers)
+                {
+                    <li class="load">
+                        <span class="load-name">@caregiver.Name</span>
+                        <span class="load-count"><strong>@caregiver.HouseholdCount</strong> <span class="muted">@(caregiver.HouseholdCount == 1 ? "Household" : "Households")</span></span>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        @switch (flow)
+        {
+            case Flow.Give:
+                <GiveFlow @key="flowKey" Page="assignments" OnFinished="FinishedAsync" />
+                break;
+            case Flow.StepDown:
+                <StepDownFlow @key="flowKey" Page="assignments" OnFinished="FinishedAsync" />
+                break;
+            case Flow.Join:
+                <JoinFlow @key="flowKey" Page="assignments" OnFinished="FinishedAsync" />
+                break;
+            case Flow.Move:
+                <MoveFlow @key="flowKey" Page="assignments" StartHouseholdId="moveStart" OnFinished="FinishedAsync" />
+                break;
+            default:
+                <section class="tasks" aria-labelledby="tasks-h">
+                    <h2 id="tasks-h" class="section-h">What needs doing?</h2>
+                    <div class="task-grid">
+                        @if (assignments.NoCaregiverCount > 0)
+                        {
+                            <TaskChoice IsFirst="true" Title="Give new Households a Caregiver" Line="@($"{assignments.NoCaregiverCount} waiting. One at a time, with a suggestion for each.")" OnChosen="() => Begin(Flow.Give)" />
+                        }
+                        <TaskChoice Title="A Caregiver is stepping down" Line="Pass all their Households to one Caregiver, or spread them among the others." OnChosen="() => Begin(Flow.StepDown)" />
+                        <TaskChoice Title="A new Caregiver is joining" Or="or even out the load" Line="Move some Households to one Caregiver, taken from the largest loads." OnChosen="() => Begin(Flow.Join)" />
+                        <TaskChoice Title="Move one Household" Line="When a Household asks for a different Caregiver." OnChosen="() => Begin(Flow.Move)" />
+                    </div>
+                </section>
+                <EveryHousehold Page="assignments" OnMove="MoveOneAsync" />
+                break;
+        }
+    </div>
+}
+
+@code {
+    private enum Flow { None, Give, StepDown, Join, Move }
+
+    private StandingAssignments? assignments;
+    private string? message;
+    private HouseholdsNote? note;
+    private Flow flow;
+    private int flowKey;
+    private int? moveStart;
+    private bool busy;
+
+    /// <summary>The Standing Team whose Households are shown.</summary>
+    [Parameter, EditorRequired] public int TeamId { get; set; }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            assignments = await GetAssignments.GetAsync(TeamId);
+        }
+        catch (NotAStandingTeamException)
+        {
+            message = "That Team has no Households to give out: it decides who goes at each meeting instead.";
+        }
+        catch (NotPermittedException)
+        {
+            message = "Only the Team's Coordinator and Admins give out its Households.";
+        }
+    }
+
+    // Starting a task dismisses the last note: Undo is offered only in the note that follows a flow.
+    private void Begin(Flow next)
+    {
+        note = null;
+        moveStart = null;
+        flow = next;
+        flowKey++;
+    }
+
+    private void MoveOneAsync(int householdId)
+    {
+        Begin(Flow.Move);
+        moveStart = householdId;
+    }
+
+    // A flow ended: back to the tasks, with its note, and the page read again.
+    private async Task FinishedAsync(HouseholdsNote? finished)
+    {
+        note = finished;
+        flow = Flow.None;
+        await LoadAsync();
+    }
+
+    private async Task UndoAsync()
+    {
+        if (note is not { Undo.Count: > 0 } current)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await Change.ChangeAsync(TeamId, current.Undo);
+            note = result.Outcome == StandingChangeOutcome.Applied
+                ? new HouseholdsNote($"Undone. {HouseholdsWords.Households(current.Undo.Count)} {(current.Undo.Count == 1 ? "is" : "are")} back as {(current.Undo.Count == 1 ? "it was" : "they were")}.", [])
+                : new HouseholdsNote("Someone else has changed some of these Households since, so nothing was undone. The page shows them as they are now.", [], IsProblem: true);
+        }
+        finally
+        {
+            busy = false;
+        }
+
+        await LoadAsync();
+    }
+}

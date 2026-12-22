@@ -1,0 +1,38 @@
+@* One collapsible group on Home: a native details element, so it opens and closes with no script and with the keyboard.
+   Its heading is a real heading inside the summary, carrying the name and the count the figure at the top shows. *@
+<details id="@Id" class="group" open="@Open">
+    <summary>
+        <span class="chev"><Icon Name="forward" Size="20" /></span>
+        <h3 class="g-h">
+            @Mark
+            <span class="g-name">@Name</span>
+            <span class="g-count @(HighlightCount ? "g-count-need" : "")">@Count</span>
+        </h3>
+    </summary>
+    <div class="g-body">
+        @ChildContent
+    </div>
+</details>
+
+@code {
+    /// <summary>The element's identifier, which a figure at the top jumps to.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>The group's name, such as "Overdue".</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>How many rows the group holds: the figure read at the top.</summary>
+    [Parameter, EditorRequired] public int Count { get; set; }
+
+    /// <summary>Whether the group is open when it is drawn. It is page state and is not stored.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    /// <summary>Draws the count with the highlight color, as a Need is.</summary>
+    [Parameter] public bool HighlightCount { get; set; }
+
+    /// <summary>A shape drawn before the name, such as a state's.</summary>
+    [Parameter] public RenderFragment? Mark { get; set; }
+
+    /// <summary>The group's body.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

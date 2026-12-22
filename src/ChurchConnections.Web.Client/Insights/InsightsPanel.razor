@@ -1,0 +1,23 @@
+@* One chart's panel: a heading, the chart, and the sentence that states its finding. *@
+<section class="pn" aria-labelledby="@HeadingId">
+    <h2 id="@HeadingId" class="pn-h">@Title <span class="unit">@Measure</span></h2>
+    @ChildContent
+    <p class="cap">@Finding</p>
+</section>
+
+@code {
+    /// <summary>The identifier of the heading, so the panel can name itself.</summary>
+    [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
+
+    /// <summary>The chart's name, for example "Continuity: Lift".</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>What the chart measures, in a few words, set smaller beside the title.</summary>
+    [Parameter] public string? Measure { get; set; }
+
+    /// <summary>The finding, one sentence or two, composed in Domain.</summary>
+    [Parameter, EditorRequired] public string Finding { get; set; } = "";
+
+    /// <summary>The chart.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

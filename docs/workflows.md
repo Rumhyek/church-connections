@@ -246,7 +246,7 @@ Persons whose Membership status is not active (moved away, deceased) are left ou
 
 **Sections**
 
-1. **Who.** Name, photo if available, Household members (each opens their own page), contact details from the Source system, Membership status.
+1. **Who.** Name, photo if available, Household members (each opens their own page), contact details from the Source system (phone, email, address and birth date), Membership status.
 2. **State.** Each Rule that covers this Person or their Household, with its state, last completed Connection, and assigned Caregiver. An Uncovered warning if no Rule applies.
 3. **Timeline.** This Person's Timeline (see page 6 for the marks).
 4. **Circumstances.** Current ones, with review dates for temporary ones. Add, end, extend.
@@ -438,7 +438,7 @@ This was chosen from three prototyped designs. A written report that could be re
 **Workflow: Import**
 
 1. Export the people list from the Source system as CSV.
-2. Upload it. The remembered column mapping is applied; new columns are offered as Custom fields.
+2. Upload it. The remembered column mapping is applied; new columns are offered as Custom fields. The standard fields are the Source system's person ID, first and last name, phone, email, birth date (year-month-day, or month/day/year), Household ID, name and address, and Membership status.
 3. Review the preview: new Persons, changed Persons, Persons no longer present.
 4. Confirm. Persons no longer present are flagged for review and kept.
 

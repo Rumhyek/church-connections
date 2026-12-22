@@ -1,0 +1,218 @@
+@* The continuous Timeline used on the Person page, the Care list, My visits and the Care sheet.
+   One row per Person or Household, a Kind mark per Connection on one line, a gold band per Circumstance,
+   and nothing where nothing happened. It makes no privacy decision: it draws exactly the rows it is given. *@
+@using System.Globalization
+@inject TimeProvider Time
+
+<div class="scroll" tabindex="0" role="region" aria-label="Timeline, scrolls sideways" style="--plot-width: @(Width)px@(ShowNames ? "" : "; --name-width: 0px")">
+    <div class="chart">
+        @if (ShowAxis)
+        {
+            <div class="row axis">
+                @if (ShowNames)
+                {
+                    <div class="name small muted">@NameHeading</div>
+                }
+                <svg width="@Width" height="@AxisHeight" aria-hidden="true">
+                    @foreach (var month in Months())
+                    {
+                        <g>
+                            <line class="grid" x1="@F(X(month))" x2="@F(X(month))" y1="0" y2="@AxisHeight" />
+                            <text class="month" x="@F(X(month) + MonthLabelOffset)" y="@MonthLabelBaseline">@MonthLabel(month)</text>
+                        </g>
+                    }
+                </svg>
+            </div>
+        }
+
+        @foreach (var row in Rows)
+        {
+            <div class="row" @key="row.Id">
+                @if (ShowNames)
+                {
+                    <div class="name">
+                        @if (row.NameHref is { } href)
+                        {
+                            <a href="@href">@row.DisplayName</a>
+                        }
+                        else
+                        {
+                            <span>@row.DisplayName</span>
+                        }
+                    </div>
+                }
+                <svg width="@Width" height="@RowHeight" role="group" aria-label="Timeline for @row.DisplayName">
+                    @foreach (var month in Months())
+                    {
+                        <line class="grid" x1="@F(X(month))" x2="@F(X(month))" y1="0" y2="@RowHeight" />
+                    }
+                    <line class="base" x1="0" x2="@Width" y1="@MarkY" y2="@MarkY" />
+
+                    @foreach (var band in row.Bands)
+                    {
+                        var start = band.Start < StartDate ? StartDate : band.Start;
+                        var end = band.End > EndDate ? EndDate : band.End;
+                        if (end > start)
+                        {
+                            <g>
+                                <rect class="band" x="@F(X(start))" y="@BandY" width="@F(X(end) - X(start))" height="@BandHeight" rx="4" />
+                                <text class="band-label" x="@F(X(start) + BandLabelOffset)" y="@BandLabelBaseline">@band.Label</text>
+                            </g>
+                        }
+                    }
+
+                    @if (TodayDate >= StartDate && TodayDate <= EndDate)
+                    {
+                        <line class="today" x1="@F(X(TodayDate))" x2="@F(X(TodayDate))" y1="0" y2="@RowHeight" />
+                        @if (LabelMarkers)
+                        {
+                            <g>
+                                <text class="marker-label" x="@F(X(TodayDate) + (LabelTodayOnTheLeft ? -MarkerLabelOffset : MarkerLabelOffset))" y="@MarkerLabelBaseline" text-anchor="@(LabelTodayOnTheLeft ? "end" : "start")">Today</text>
+                            </g>
+                        }
+                    }
+
+                    @if (DueDate is { } due && due >= StartDate && due <= EndDate)
+                    {
+                        <line class="due" x1="@F(X(due))" x2="@F(X(due))" y1="0" y2="@RowHeight" />
+                        @if (LabelMarkers)
+                        {
+                            <g>
+                                <text class="marker-label" x="@F(X(due) + (LabelTodayOnTheLeft ? MarkerLabelOffset : -MarkerLabelOffset))" y="@MarkerLabelBaseline" text-anchor="@(LabelTodayOnTheLeft ? "start" : "end")">Due</text>
+                            </g>
+                        }
+                    }
+
+                    @foreach (var mark in row.Marks.Where(m => m.Date >= StartDate && m.Date <= EndDate).OrderBy(m => m.Date))
+                    {
+                        var thisMark = mark;
+                        var x = X(mark.Date);
+                        <g class="mark" tabindex="0" role="button"
+                           aria-pressed="@(mark.ConnectionId == SelectedConnectionId ? "true" : "false")"
+                           aria-label="@Describe(mark)"
+                           @onclick="() => Select(thisMark)"
+                           @onkeydown="e => PressKey(e, thisMark)">
+                            <rect class="hit" x="@F(x - HitSize / 2)" y="@(MarkY - HitSize / 2)" width="@HitSize" height="@HitSize" />
+                            @if (mark.ConnectionId == SelectedConnectionId)
+                            {
+                                <circle class="selected" cx="@F(x)" cy="@MarkY" r="@SelectedRadius" />
+                            }
+                            <KindMark Picture="mark.KindPicture" Color="mark.KindColor" Outcome="mark.Outcome" X="x" Y="MarkY" OneInk="OneInk" />
+                            @if (mark.MoodRecorded)
+                            {
+                                <circle class="mood-dot" cx="@F(x + MoodDotOffsetX)" cy="@F(MarkY - MoodDotOffsetY)" r="@MoodDotRadius" />
+                            }
+                        </g>
+                    }
+                </svg>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private const int AxisHeight = 32;
+    private const int MarkY = 28;
+    private const int MarkerLabelBaseline = 12;
+    private const int MarkerLabelOffset = 4;
+    private const int BandY = 64;
+    private const int BandHeight = 22;
+    private const int MonthLabelOffset = 4;
+    private const int MonthLabelBaseline = 22;
+    private const int BandLabelOffset = 6;
+    private const int BandLabelBaseline = 80;
+    private const int SelectedRadius = 16;
+
+    /// <summary>Each mark is pressed through an invisible square this wide and tall (Baseline 3), however small the badge drawn in it.</summary>
+    private const int HitSize = 48;
+    private const int MoodDotOffsetX = 11;
+    private const int MoodDotOffsetY = 12;
+    private const int MoodDotRadius = 5;
+
+    /// <summary>The rows to draw, one per Person or Household, top to bottom.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TimelineRow> Rows { get; set; } = [];
+
+    /// <summary>The first day on the chart. The host passes it, because the chart does not read the Timeline length setting.</summary>
+    [Parameter, EditorRequired] public DateOnly StartDate { get; set; }
+
+    /// <summary>The last day on the chart.</summary>
+    [Parameter, EditorRequired] public DateOnly EndDate { get; set; }
+
+    /// <summary>The width in pixels of the part of the chart that holds the marks. A chart wider than the screen scrolls sideways inside its own frame.</summary>
+    [Parameter] public int Width { get; set; } = 1000;
+
+    /// <summary>The identifier of the selected Connection, which is drawn ringed, or <see langword="null"/> for none.</summary>
+    [Parameter] public int? SelectedConnectionId { get; set; }
+
+    /// <summary>The heading above the column of names, for example "Person" or "Household".</summary>
+    [Parameter] public string NameHeading { get; set; } = "Person";
+
+    /// <summary>Raised with a Connection's identifier when its mark is pressed or chosen with the keyboard.</summary>
+    [Parameter] public EventCallback<int> OnMarkSelected { get; set; }
+
+    /// <summary>Draws the marks in one ink, so they print in black.</summary>
+    [Parameter] public bool OneInk { get; set; }
+
+    /// <summary>The day the "today" line is drawn on. When <see langword="null"/>, the current date is used.</summary>
+    [Parameter] public DateOnly? Today { get; set; }
+
+    /// <summary>
+    /// The day the next Connection is due, drawn as a solid line with the Due label when it falls on the chart, or
+    /// <see langword="null"/> for none. The Care list draws it for the row it shows.
+    /// </summary>
+    [Parameter] public DateOnly? DueDate { get; set; }
+
+    /// <summary>Whether the name column is drawn. A page that names the one row elsewhere turns it off.</summary>
+    [Parameter] public bool ShowNames { get; set; } = true;
+
+    /// <summary>Writes "Today" and "Due" beside their lines, so the gap can be read without a key.</summary>
+    [Parameter] public bool LabelMarkers { get; set; }
+
+    /// <summary>Draws each row shorter, leaving no room for Circumstance bands. Use it for a chart that gives none.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>
+    /// Whether the month labels are drawn above the rows. A page that draws many one-row charts one under another turns
+    /// it off and gives one key for all of them, since the gridlines still mark each month.
+    /// </summary>
+    [Parameter] public bool ShowAxis { get; set; } = true;
+
+    private int RowHeight => Compact ? 56 : 90;
+
+    // Today's label goes on the side of its line that is nearer the Due line's far side, so the two labels never meet.
+    private bool LabelTodayOnTheLeft => DueDate is not { } due || due > TodayDate;
+
+    private DateOnly TodayDate => Today ?? ClientClock.Today(Time);
+
+    private double X(DateOnly day) => (day.DayNumber - StartDate.DayNumber) * (double)Width / Math.Max(1, EndDate.DayNumber - StartDate.DayNumber);
+
+    private static string F(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private IEnumerable<DateOnly> Months()
+    {
+        var month = new DateOnly(StartDate.Year, StartDate.Month, 1);
+        if (month < StartDate)
+        {
+            month = month.AddMonths(1);
+        }
+
+        for (; month <= EndDate; month = month.AddMonths(1))
+        {
+            yield return month;
+        }
+    }
+
+    // The year is named on the first label and on every January, so the axis reads without a separate year row.
+    private string MonthLabel(DateOnly month) =>
+        month.Month == 1 || month == Months().First()
+            ? month.ToString("MMM yyyy", CultureInfo.InvariantCulture)
+            : month.ToString("MMM", CultureInfo.InvariantCulture);
+
+    private static string Describe(TimelineMark mark) =>
+        $"{mark.KindName} by {mark.CaregiverName}, {DateWords.Full(mark.Date)}, {mark.Outcome.ToString().ToLowerInvariant()}";
+
+    private Task Select(TimelineMark mark) => OnMarkSelected.InvokeAsync(mark.ConnectionId);
+
+    private Task PressKey(KeyboardEventArgs e, TimelineMark mark) =>
+        e.Key is "Enter" or " " ? Select(mark) : Task.CompletedTask;
+}

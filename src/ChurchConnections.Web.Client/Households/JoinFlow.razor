@@ -1,0 +1,161 @@
+@* A new Caregiver is joining, or even out the load: who receives, how many (the even share is filled in), the proposed
+   Households grouped by the Caregiver they come from with a tick each, then check and confirm. Nothing changes until
+   Confirm, and the check counts only what is still ticked. *@
+@using ChurchConnections.Abstractions.Households
+@inject IProposeStandingAssignmentsService Propose
+@inject IChangeStandingAssignmentsService Change
+
+<FlowFrame Title="A new Caregiver is joining, or even out the load">
+    @switch (step)
+    {
+        case 1:
+            <StepHeading @key="1" Text="Who should receive Households?" />
+            <p class="small muted">Anyone in the @Page.TeamName Team, including someone who holds none yet. A new Caregiver is added to the Team first.</p>
+            <div class="picks">
+                @foreach (var caregiver in Page.Caregivers)
+                {
+                    var id = caregiver.CaregiverId;
+                    <button type="button" class="btn btn-quiet pick" @onclick="() => ChooseReceiverAsync(id)">
+                        <span>@caregiver.Name</span> <span class="pick-count">@(caregiver.HouseholdCount == 0 ? "none yet" : caregiver.HouseholdCount.ToString())</span>
+                    </button>
+                }
+            </div>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => OnFinished.InvokeAsync(null)"><Icon Name="back" /> Back to tasks</button>
+            </nav>
+            break;
+
+        case 2:
+            <StepHeading @key="2" Text="@($"How many Households should {receiver!.Name} take?")" />
+            <p>
+                @receiver.Name holds @receiver.HouseholdCount now.
+                @if (limits!.EvenShare > 0)
+                {
+                    <span>Taking <strong>@limits.EvenShare</strong> brings everyone to about the same.</span>
+                }
+                else
+                {
+                    <span>Everyone already holds about the same; type a number to move some anyway.</span>
+                }
+            </p>
+            <label class="field how-many">
+                <span>Households to move</span>
+                <input type="number" min="0" max="@limits.MostThatCanMove" inputmode="numeric" @bind="takeCount" @bind:event="oninput" />
+            </label>
+            @if (takeCount > limits.MostThatCanMove)
+            {
+                <p class="small">The others hold @limits.MostThatCanMove between them; at most @limits.MostThatCanMove can move.</p>
+            }
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => step = 1"><Icon Name="back" /> Back</button>
+                <button type="button" class="btn btn-primary push" disabled="@(takeCount <= 0 || takeCount > limits.MostThatCanMove)" @onclick="ProposeAsync">Next <Icon Name="forward" /></button>
+            </nav>
+            break;
+
+        case 3:
+            var ticked = Ticked().Count;
+            <StepHeading @key="3" Text="@($"These {HouseholdsWords.Households(proposal!.Moves.Count)} would move to {receiver!.Name}")" />
+            <p class="small muted">Taken from the largest loads first. Untick any that should stay where they are.</p>
+            @foreach (var group in proposal.Moves.GroupBy(m => m.FromCaregiverId).OrderBy(g => OrderOf(g.Key)))
+            {
+                <fieldset class="from">
+                    <legend>From @group.First().FromCaregiverName <span class="small muted">@group.Count()</span></legend>
+                    <ul class="ticks">
+                        @foreach (var move in group)
+                        {
+                            var id = move.HouseholdId;
+                            <li>
+                                <label class="tick-row">
+                                    <input type="checkbox" checked="@(!unticked.Contains(id))" @onchange="() => Toggle(id)" />
+                                    <span>@move.Name <span class="small muted">@move.FirstPersonName</span></span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                </fieldset>
+            }
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => step = 2"><Icon Name="back" /> Back</button>
+                <button type="button" class="btn btn-primary push" disabled="@(ticked == 0)" @onclick="() => step = 4">Next: check @ticked <Icon Name="forward" /></button>
+            </nav>
+            break;
+
+        default:
+            var moving = Ticked();
+            <StepHeading @key="4" Text="Check and confirm" />
+            <p>@HouseholdsWords.Households(moving.Count) move to @receiver!.Name.</p>
+            <div class="check"><LoadsTable Loads="ProposalLoads.After(Page.Caregivers, moving)" /></div>
+            <nav class="flow-nav" aria-label="Steps">
+                <button type="button" class="btn btn-quiet" @onclick="() => step = 3"><Icon Name="back" /> Back</button>
+                <button type="button" class="btn btn-primary push" disabled="@(moving.Count == 0 || busy)" @onclick="ConfirmAsync"><Icon Name="check" /> Confirm</button>
+            </nav>
+            break;
+    }
+</FlowFrame>
+
+@code {
+    private int step = 1;
+    private StandingCaregiver? receiver;
+    private StandingTakeProposal? limits;
+    private StandingProposal? proposal;
+    private int takeCount;
+    private readonly HashSet<int> unticked = [];
+    private bool busy;
+
+    /// <summary>The Team's Households page.</summary>
+    [Parameter, EditorRequired] public StandingAssignments Page { get; set; } = default!;
+
+    /// <summary>Raised when the flow ends: with a note when something changed, or without one when nothing did.</summary>
+    [Parameter] public EventCallback<HouseholdsNote?> OnFinished { get; set; }
+
+    private int OrderOf(int? caregiverId) => Page.Caregivers.ToList().FindIndex(c => c.CaregiverId == caregiverId);
+
+    private List<ProposedMove> Ticked() => proposal is null ? [] : proposal.Moves.Where(m => !unticked.Contains(m.HouseholdId)).ToList();
+
+    private void Toggle(int householdId)
+    {
+        if (!unticked.Remove(householdId))
+        {
+            unticked.Add(householdId);
+        }
+    }
+
+    // The even share, and the most that can move, come with a proposal for the even share, which also fills in the number.
+    private async Task ChooseReceiverAsync(int caregiverId)
+    {
+        receiver = Page.Caregivers.First(c => c.CaregiverId == caregiverId);
+        limits = await Propose.ProposeTakingAsync(Page.TeamId, caregiverId, null);
+        takeCount = limits.EvenShare;
+        step = 2;
+    }
+
+    private async Task ProposeAsync()
+    {
+        var take = await Propose.ProposeTakingAsync(Page.TeamId, receiver!.CaregiverId, takeCount);
+        proposal = take.Proposal;
+        unticked.Clear();
+        step = 3;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        var moving = Ticked();
+        busy = true;
+        try
+        {
+            var result = await Change.ChangeAsync(Page.TeamId, moving.Select(m => new StandingChange(m.HouseholdId, m.FromCaregiverId, m.ToCaregiverId)).ToList());
+            if (result.Outcome != StandingChangeOutcome.Applied)
+            {
+                await OnFinished.InvokeAsync(new HouseholdsNote(
+                    "Someone else changed a Household while you were working, so nothing was changed. The page shows the Households as they are now.", [], IsProblem: true));
+                return;
+            }
+
+            await OnFinished.InvokeAsync(new HouseholdsNote($"{HouseholdsWords.Households(moving.Count)} moved to {receiver!.Name}.", result.Previous));
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

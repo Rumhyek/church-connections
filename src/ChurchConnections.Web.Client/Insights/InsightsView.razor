@@ -1,0 +1,156 @@
+@using ChurchConnections.Abstractions.Insights
+@using ChurchConnections.Web.Client.Settings
+@inject IGetInsightsRulesService RulesService
+@inject IGetRuleInsightsService InsightsService
+@inject IGetCurrentUserService CurrentUserService
+
+@* Insights, "The whole picture on one screen": one Rule at a time, chosen from a list grouped by Team and shown with its
+   sentence, then a 2 by 2 grid (Continuity above Interval, Lift on the left, Arrival trend on the right) and a Coverage strip,
+   with the "How to read this" card beside them on a large screen and last on a small one. Everything it draws is what the
+   Service returned: the Service applied the minimum and composed every sentence, and it never returns a Caregiver or a
+   Person, so this component cannot name one. Its only action is the link to the Rule in Settings, shown to an Admin. No
+   control filters or breaks the numbers down by anyone. *@
+<div class="page ib">
+    <header class="ib-head">
+        <h1 class="ib-h1">Insights</h1>
+        @if (choices is { Count: > 0 })
+        {
+            <div class="ib-choose">
+                <label class="label" for="ib-rule">Rule</label>
+                <select id="ib-rule" @bind:get="chosenId" @bind:set="ChooseAsync">
+                    @foreach (var team in choices.GroupBy(c => c.TeamId))
+                    {
+                        <optgroup label="@team.First().TeamName">
+                            @foreach (var choice in team)
+                            {
+                                <option value="@choice.RuleId">@choice.ShortName</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </div>
+            <p class="ib-sentence">@choices.First(c => c.RuleId == chosenId).Sentence</p>
+        }
+    </header>
+
+    @if (failed)
+    {
+        <p role="alert">Insights could not be read. Please try again.</p>
+    }
+    else if (choices is null)
+    {
+        <p class="muted" role="status">Loading.</p>
+    }
+    else if (choices.Count == 0)
+    {
+        <section class="card" aria-labelledby="ib-none-h">
+            <h2 id="ib-none-h" class="none-h">No Rules to look at yet</h2>
+            <p>Insights compares what happened under a Rule, and this church has no Rule in use yet.</p>
+            @if (mayOpenSettings)
+            {
+                <p><a class="btn btn-quiet" href="@SettingsAddress.ForSection(SettingsSection.Rules)">Open Rules in Settings</a></p>
+            }
+        </section>
+    }
+    else if (insights is null)
+    {
+        <p class="muted" role="status">Loading.</p>
+    }
+    else
+    {
+        var all = insights.Continuity.Concat(insights.Interval).ToList();
+        var evidenceMax = Math.Max(insights.MinimumCount, all.Max(g => g.ConnectionCount));
+        <div class="ib-main">
+            <div class="ib-charts">
+                <div class="ib-grid">
+                    <InsightsLiftChart Key="ib-con" Title="Continuity" Groups="insights.Continuity" Scale="insights.LiftScale" EvidenceMax="evidenceMax"
+                                       Asked="insights.AskedPattern" Finding="@insights.ContinuityLiftFinding" />
+                    <InsightsTrendChart Key="ib-con" Title="Continuity" Groups="insights.Continuity" Months="insights.Months" Anchors="insights.AnchorPhrases"
+                                        Finding="@insights.ContinuityTrendFinding" />
+                    <InsightsLiftChart Key="ib-int" Title="Interval" Groups="insights.Interval" Scale="insights.LiftScale" EvidenceMax="evidenceMax"
+                                       Finding="@insights.IntervalLiftFinding" />
+                    <InsightsTrendChart Key="ib-int" Title="Interval" Groups="insights.Interval" Months="insights.Months" Anchors="insights.AnchorPhrases"
+                                        Finding="@insights.IntervalTrendFinding" />
+                </div>
+
+                <section class="strip" aria-labelledby="ib-cov-h">
+                    <h2 id="ib-cov-h" class="visually-hidden">Coverage</h2>
+                    <div class="strip-in">
+                        <InsightsCoveragePercent Key="ib" Coverage="insights.Coverage" Finding="@insights.CoveragePercentFinding" />
+                        <InsightsCoverageUncovered Key="ib" Coverage="insights.Coverage" Finding="@insights.CoverageUncoveredFinding" />
+                    </div>
+                </section>
+            </div>
+
+            <InsightsHowToRead Minimum="insights.MinimumCount" LateBandPercent="insights.LateBandPercent" Window="insights.ContinuityWindow"
+                               Anchors="insights.AnchorPhrases" SettingsHref="@(mayOpenSettings ? SettingsAddress.ForRule(insights.RuleId) : null)" />
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The Rule to open on, from the address (<c>?rule=</c>). With none, or a Rule that is not offered, the first Rule is shown.</summary>
+    [Parameter] public int? RuleId { get; set; }
+
+    private IReadOnlyList<InsightsRuleChoice>? choices;
+    private RuleInsights? insights;
+    private int chosenId;
+    private int? loadedFor;
+    private bool failed;
+    private bool mayOpenSettings;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            mayOpenSettings = (await CurrentUserService.GetAsync()).CanSeeSettings;
+            choices = await RulesService.GetAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failed = true;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (choices is not { Count: > 0 })
+        {
+            return;
+        }
+
+        // The address names the Rule to open on, and a change of address moves the page; choosing in the list does not.
+        if (loadedFor != RuleId || chosenId == 0)
+        {
+            loadedFor = RuleId;
+            chosenId = RuleId is { } wanted && choices.Any(c => c.RuleId == wanted) ? wanted : choices[0].RuleId;
+            await LoadAsync();
+        }
+    }
+
+    private async Task ChooseAsync(int ruleId)
+    {
+        chosenId = ruleId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var wanted = chosenId;
+        try
+        {
+            var read = await InsightsService.GetAsync(wanted);
+            if (wanted == chosenId)
+            {
+                insights = read;
+                failed = read is null;
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failed = true;
+        }
+    }
+}

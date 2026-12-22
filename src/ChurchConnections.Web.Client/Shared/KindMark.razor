@@ -1,0 +1,72 @@
+@* One Connection on a Timeline: a round badge with a picture of its Kind. A white edge keeps overlapping badges apart.
+   Completed is filled, Attempted is hollow and Declined is hollow with a slash.
+   The badge is drawn around its own center, so it sits inside another SVG (X and Y are where its center goes) or alone. *@
+@using System.Globalization
+<svg class="kind-mark @(OneInk ? "one-ink" : null)" style="@(OneInk ? null : $"--kind-color: var({KindColors.Token(Color)})")"
+     x="@Number(X - Half * Scale)" y="@Number(Y - Half * Scale)"
+     width="@Number(Size * Scale)" height="@Number(Size * Scale)"
+     viewBox="@(-Half) @(-Half) @Size @Size" aria-hidden="true" focusable="false">
+    <circle class="edge" r="@Half" />
+    @if (Outcome == Outcome.Completed)
+    {
+        <circle class="disc-filled" r="11" />
+    }
+    else
+    {
+        <circle class="disc-hollow" r="10" />
+    }
+    @switch (Picture)
+    {
+        case KindPicture.Phone:
+            <path class="@GlyphClass" d="M-4.5 -6.5 h3 l1.5 3.5 l-2 1.5 a8 8 0 0 0 3.5 3.5 l1.5 -2 l3.5 1.5 v3 a1 1 0 0 1 -1 1 A11 11 0 0 1 -5.5 -5.5 a1 1 0 0 1 1 -1 Z" />
+            break;
+        case KindPicture.Envelope:
+            <rect class="@GlyphClass" x="-6.5" y="-4.5" width="13" height="9" rx="1" />
+            <path class="flap-@GlyphTone" fill="none" d="M-6 -4 L0 1 L6 -4" />
+            break;
+        case KindPicture.SpeechBubble:
+            <path class="@GlyphClass" d="M-6 -5.5 H6 V2 H-1 L-4.5 5.5 V2 H-6 Z" />
+            break;
+        default:
+            <path class="@GlyphClass" d="M0 -6.5 L6.5 -0.5 H4.5 V5.5 H1.5 V1.5 H-1.5 V5.5 H-4.5 V-0.5 H-6.5 Z" />
+            break;
+    }
+    @if (Outcome == Outcome.Declined)
+    {
+        <line class="slash-edge" x1="-8" y1="8" x2="8" y2="-8" />
+        <line class="slash" x1="-7.5" y1="7.5" x2="7.5" y2="-7.5" />
+    }
+</svg>
+
+@code {
+    private const double Size = 25;
+    private const double Half = Size / 2;
+
+    /// <summary>The picture of the Kind, from the fixed set.</summary>
+    [Parameter, EditorRequired] public KindPicture Picture { get; set; }
+
+    /// <summary>The color of the Kind, from the fixed set. Ignored when <see cref="OneInk"/> is set.</summary>
+    [Parameter, EditorRequired] public KindColor Color { get; set; }
+
+    /// <summary>What came of the Connection: filled when completed, hollow when attempted, hollow with a slash when declined.</summary>
+    [Parameter] public Outcome Outcome { get; set; } = Outcome.Completed;
+
+    /// <summary>Where the badge's center sits across a parent SVG, in that SVG's units. Zero when the badge stands alone.</summary>
+    [Parameter] public double X { get; set; }
+
+    /// <summary>Where the badge's center sits down a parent SVG, in that SVG's units. Zero when the badge stands alone.</summary>
+    [Parameter] public double Y { get; set; }
+
+    /// <summary>The size of the badge. 1 is 25 pixels across.</summary>
+    [Parameter] public double Scale { get; set; } = 1;
+
+    /// <summary>Draws the badge in the surrounding text color instead of the Kind's color, so it prints in black.</summary>
+    [Parameter] public bool OneInk { get; set; }
+
+    // A filled badge has a white picture. A hollow one has a picture in the Kind's color.
+    private string GlyphTone => Outcome == Outcome.Completed ? "filled" : "hollow";
+
+    private string GlyphClass => "glyph-" + GlyphTone;
+
+    private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+}

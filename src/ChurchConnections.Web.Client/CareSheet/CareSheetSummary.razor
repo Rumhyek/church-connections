@@ -1,0 +1,55 @@
+@* The last page of a Standing Team's set: each Caregiver in Team order with how many Households they hold and how they
+   stand, counts only, and a line for Households with no Caregiver yet. Nothing sorts, ranks or marks a highest or lowest. *@
+@using ChurchConnections.Abstractions.CareSheet
+
+<article class="summary-sheet">
+    <header class="sheet-head">
+        <h1 class="team">@Data.TeamName</h1>
+        <span class="period">Summary</span>
+        <span class="period">@Data.Period</span>
+        <span class="printed">printed @DateWords.Full(Data.PrintedOn)</span>
+    </header>
+
+    <section class="picture" aria-label="The whole picture">
+        @if (Needs > 0)
+        {
+            <div class="tally"><b>@Needs</b> @CareSheetWords.NeedsWord(Needs)</div>
+        }
+        <div class="tally"><b>@Lines.Sum(l => l.Overdue)</b> Overdue</div>
+        <div class="tally"><b>@Lines.Sum(l => l.DueSoon)</b> Due soon</div>
+        <div class="tally"><b>@Lines.Sum(l => l.Current)</b> Current</div>
+    </section>
+
+    <table class="lines">
+        <thead>
+            <tr>
+                <th>@CareSheetWords.CaregiverWord</th>
+                <th>Households</th>
+                <th><CareSheetStateMark Kind="CareSheetWords.Shape.Overdue" /> Overdue</th>
+                <th><CareSheetStateMark Kind="CareSheetWords.Shape.DueSoon" /> Due soon</th>
+                <th><CareSheetStateMark Kind="CareSheetWords.Shape.Current" /> Current</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in Lines)
+            {
+                <tr>
+                    <td class="name">@line.Name</td>
+                    <td>@line.Households</td>
+                    <td>@line.Overdue</td>
+                    <td>@line.DueSoon</td>
+                    <td>@line.Current</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</article>
+
+@code {
+    /// <summary>Everything printed for the Team.</summary>
+    [Parameter, EditorRequired] public PrintedCareSheets Data { get; set; } = default!;
+
+    private IReadOnlyList<PrintedSummaryLine> Lines => Data.Summary ?? [];
+
+    private int Needs => Data.Sheets.Sum(s => s.Counts.Needs ?? 0);
+}

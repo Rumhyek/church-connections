@@ -1,0 +1,22 @@
+@page "/sample"
+@inject IWebHostEnvironment Environment
+@inject NavigationManager Navigation
+
+<PageTitle>Shared pictures - Church Connections</PageTitle>
+
+@* One sample page of every shared drawing component. It is shown only in the development environment, and it is not linked from the shell. *@
+@if (Environment.IsDevelopment())
+{
+    <ComponentSample @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+}
+
+@code {
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (!Environment.IsDevelopment())
+        {
+            Navigation.NotFound();
+        }
+    }
+}

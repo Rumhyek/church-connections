@@ -1,0 +1,128 @@
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.card-h {
+    font-size: var(--font-size-h3);
+}
+
+.anchors {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 36rem;
+}
+
+.anchor {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.anchor-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.anchor input {
+    width: 100%;
+}
+
+.face-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+.faces {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.faces li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 5rem;
+    font-size: var(--font-size-small);
+    text-align: center;
+}
+
+.choices {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+}
+
+.check input {
+    flex: none;
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.error ::deep .icon {
+    flex: none;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+    .anchor {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-1);
+    }
+
+    .actions .btn {
+        flex: 1 1 auto;
+    }
+}

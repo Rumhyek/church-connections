@@ -1,0 +1,33 @@
+@* The plain trail under the bar, for example "Plan > Care list > a Team's name". Every step but the last is a link.
+   A page adds steps through PageTrail. *@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject PageTrailState PageSteps
+
+<nav class="trail" aria-label="You are here">
+    <ol>
+        @foreach (var step in ShellNavigation.BuildTrail(Navigation.Uri, PageSteps.Steps))
+        {
+            <li>
+                @if (step.Href is { } href)
+                {
+                    <a href="@href">@step.Text</a>
+                }
+                else
+                {
+                    <span>@step.Text</span>
+                }
+            </li>
+        }
+    </ol>
+</nav>
+
+@code {
+    /// <inheritdoc />
+    protected override void OnInitialized() => PageSteps.Changed += OnStepsChanged;
+
+    private void OnStepsChanged() => InvokeAsync(StateHasChanged);
+
+    /// <summary>Stops listening for steps a page adds.</summary>
+    public void Dispose() => PageSteps.Changed -= OnStepsChanged;
+}

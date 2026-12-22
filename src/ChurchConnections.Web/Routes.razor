@@ -1,0 +1,18 @@
+<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="new[] { typeof(PageTrailState).Assembly }" NotFoundPage="typeof(NotFoundPage)">
+    <Found Context="routeData">
+        @* Every page needs a signed-in Login. A page may add a permission with [Authorize(Policy = Policies.X)]. *@
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <NotPermittedPage />
+                }
+                else
+                {
+                    <RedirectToSignIn />
+                }
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

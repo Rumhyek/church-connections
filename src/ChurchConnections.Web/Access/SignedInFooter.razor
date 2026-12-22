@@ -1,0 +1,34 @@
+@inject IGetCurrentUserService Users
+@inject IAntiforgery Antiforgery
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* Who is signed in on this device, and the way to sign out, at the foot of every page of the shell. *@
+@if (user is not null)
+{
+    <footer class="signed-in no-print">
+        <span>Signed in as <strong>@user.DisplayName</strong> (@user.RoleName)</span>
+        <form method="post" action="/sign-out">
+            <input type="hidden" name="@token?.FormFieldName" value="@token?.RequestToken" />
+            <button type="submit" class="btn btn-quiet">Sign out</button>
+        </form>
+    </footer>
+}
+
+@code {
+    private CurrentUser? user;
+    private AntiforgeryTokenSet? token;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            user = await Users.GetAsync();
+            token = HttpContextAccessor.HttpContext is { } context ? Antiforgery.GetAndStoreTokens(context) : null;
+        }
+        catch (NotPermittedException)
+        {
+            user = null;
+        }
+    }
+}

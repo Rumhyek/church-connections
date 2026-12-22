@@ -1,0 +1,250 @@
+@* A Committee Team's Care list: the meeting works through an agenda one Person or Household at a time. It is interactive
+   because the Team decides who goes as it talks. It reads the list once when opened and keeps that order for the whole
+   session; each action saves at once through a Service and then refreshes the rows' content without re-sorting.
+   Which rows are decided or skipped, and the position, are page state held by the AgendaWalk and never stored. *@
+@inject IGetCareListService GetCareList
+@inject IMakeAssignmentService MakeAssignment
+@inject IRemoveAssignmentService RemoveAssignment
+@inject ConnectionLoggedNotifier Logged
+@implements IDisposable
+
+@if (loadError is not null)
+{
+    <div class="page"><p role="alert">@loadError</p></div>
+}
+else if (list is null || walk is null)
+{
+    <div class="page"><p class="muted" aria-live="polite">Loading the Care list.</p></div>
+}
+else
+{
+    <div class="page meeting">
+        <header class="head">
+            <h1>Care list</h1>
+            <p class="muted">@list.TeamName · @list.Period</p>
+
+            <div class="summary" aria-label="Summary">
+                <span class="chip chip-highlight">Needs @list.NeedCount</span>
+                <StateChip State="CareState.Overdue" Count="@list.OverdueCount" />
+                <StateChip State="CareState.DueSoon" Count="@list.DueSoonCount" />
+                <a class="btn btn-quiet" href="@SheetHref" data-enhance-nav="false"><Icon Name="print" /> Print Care sheet</a>
+            </div>
+        </header>
+
+        @if (actionError is not null)
+        {
+            <p class="problem" role="alert">@actionError</p>
+        }
+
+        <div class="stage">
+            <div class="main">
+                @if (walk.Count > 0)
+                {
+                    <button type="button" class="btn btn-quiet queue-toggle" aria-expanded="@(agendaOpen ? "true" : "false")" @onclick="() => agendaOpen = true">
+                        <Icon Name="list" /> @walk.DecidedCount of @walk.Count decided
+                    </button>
+                }
+
+                @if (walk.Count == 0)
+                {
+                    <section class="empty">
+                        <h2>Nobody on this Care list needs a Connection right now.</h2>
+                    </section>
+                }
+                else if (CurrentRow is { } row)
+                {
+                    <CareListItem Row="row" Caregivers="list.Caregivers" Walk="walk" Today="list.Today" Months="list.TimelineMonths"
+                                  MayAssign="list.MayAssign" MayLog="list.MayLog" Changing="changing" Busy="busy" CanGoOn="CanGoOn(row)"
+                                  OnChosen="ChooseAsync" OnCleared="ClearAsync"
+                                  OnChangeStarted="() => changing = true" OnChangeCancelled="() => changing = false"
+                                  OnBack="Back" OnSkip="Skip" OnNext="Next" />
+                }
+                else
+                {
+                    <CareListFinish Rows="OrderedRows" Caregivers="list.Caregivers" Walk="walk" SheetHref="@SheetHref"
+                                    OnStartAgain="StartAgain" OnGoBackToSkipped="GoBackToSkipped" />
+                }
+            </div>
+
+            @if (walk.Count > 0)
+            {
+                <CareListAgenda Rows="OrderedRows" GroupOf="groupOf" Caregivers="list.Caregivers" Walk="walk" Open="agendaOpen"
+                                OnJump="Jump" OnNextUndecided="GoToNextUndecided" OnSeeSummary="SeeSummary" OnClose="() => agendaOpen = false" />
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private CommitteeCareList? list;
+    private AgendaWalk? walk;
+    private string? loadError;
+    private string? actionError;
+    private List<string> order = [];
+    private Dictionary<string, CommitteeCareRow> byKey = [];
+    private Dictionary<string, int> groupOf = [];
+    private bool changing;
+    private bool agendaOpen;
+    private bool busy;
+
+    /// <summary>The Committee Team whose Care list is shown.</summary>
+    [Parameter, EditorRequired] public int TeamId { get; set; }
+
+    private string SheetHref => AppAddress.CareSheet(TeamId);
+
+    private IReadOnlyList<CommitteeCareRow> OrderedRows => order.Select(key => byKey[key]).ToList();
+
+    private CommitteeCareRow? CurrentRow => walk?.CurrentKey is { } key ? byKey[key] : null;
+
+    /// <summary>
+    /// Whether Next may be pressed: someone is going, the row was logged today, or it is skipped. A user who may not make
+    /// Assignments steps through freely, since nothing is recorded for them.
+    /// </summary>
+    private bool CanGoOn(CommitteeCareRow row) =>
+        !list!.MayAssign || row.GoingCaregiverId is not null || row.IsLoggedToday || walk!.IsSkipped(row.Key);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A Connection saved in the Log dialog over this page shows on the list at once, without losing the walk's place.
+        Logged.ConnectionLogged += OnConnectionLogged;
+        try
+        {
+            var first = await GetCareList.GetAsync(TeamId);
+            list = first;
+            order = first.Rows.Select(r => r.Key).ToList();
+            byKey = first.Rows.ToDictionary(r => r.Key);
+            groupOf = first.Rows.ToDictionary(r => r.Key, r => r.IsNeed ? 0 : r.State == CareState.Overdue ? 1 : 2);
+            walk = new AgendaWalk(order);
+        }
+        catch (ArgumentException)
+        {
+            loadError = "That Team's Care list could not be found.";
+        }
+    }
+
+    private void OnConnectionLogged() => _ = InvokeAsync(async () =>
+    {
+        if (list is not null)
+        {
+            await RefreshAsync();
+        }
+    });
+
+    /// <summary>Stops listening for saved Connections.</summary>
+    public void Dispose() => Logged.ConnectionLogged -= OnConnectionLogged;
+
+    /// <summary>
+    /// Reads the list again and refreshes each row's content in place. The order stays as it was when the page opened;
+    /// rows that have left the due list because a Connection was logged today are asked for by key and kept.
+    /// </summary>
+    /// <returns>A task that completes once the rows are replaced.</returns>
+    public async Task RefreshAsync()
+    {
+        var latest = await GetCareList.GetAsync(TeamId, order);
+        list = latest;
+        foreach (var row in latest.Rows)
+        {
+            if (byKey.ContainsKey(row.Key))
+            {
+                byKey[row.Key] = row;
+            }
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task ChooseAsync(int caregiverId) => await ActAsync(row => MakeAssignment.MakeAsync(TeamId, row.Target, caregiverId), decide: true);
+
+    private async Task ClearAsync() => await ActAsync(row => RemoveAssignment.RemoveAsync(TeamId, row.Target), decide: false);
+
+    private async Task ActAsync(Func<CommitteeCareRow, Task> save, bool decide)
+    {
+        if (CurrentRow is not { } row || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        actionError = null;
+        try
+        {
+            await save(row);
+            if (decide)
+            {
+                walk!.Decide(row.Key);
+            }
+            else
+            {
+                walk!.Undecide(row.Key);
+            }
+
+            changing = false;
+        }
+        catch (NotPermittedException)
+        {
+            actionError = "Only this Team's Coordinator or an Admin may make Assignments.";
+        }
+        catch (ArgumentException)
+        {
+            actionError = "That row has changed. The list has been read again.";
+        }
+        finally
+        {
+            busy = false;
+        }
+
+        await RefreshAsync();
+    }
+
+    private void Back()
+    {
+        changing = false;
+        walk!.Back();
+    }
+
+    private void Skip()
+    {
+        if (CurrentRow is { } row)
+        {
+            changing = false;
+            walk!.Skip(row.Key);
+        }
+    }
+
+    private void Next()
+    {
+        if (CurrentRow is { } row && CanGoOn(row))
+        {
+            changing = false;
+            walk!.Next(row.Key);
+        }
+    }
+
+    private void Jump(int index)
+    {
+        changing = false;
+        agendaOpen = false;
+        walk!.Jump(index);
+    }
+
+    private void GoToNextUndecided()
+    {
+        changing = false;
+        agendaOpen = false;
+        walk!.GoToNextUndecided();
+    }
+
+    private void SeeSummary()
+    {
+        agendaOpen = false;
+        walk!.ShowFinish();
+    }
+
+    private void StartAgain() => walk!.StartAgain();
+
+    private void GoBackToSkipped()
+    {
+        changing = false;
+        walk!.GoBackToSkipped();
+    }
+}

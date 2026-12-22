@@ -1,0 +1,139 @@
+/* Households: the overview of counts, then the tasks as large choices; a flow and the folded list have their own components. */
+
+.hc-page {
+    gap: var(--space-5);
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+}
+
+.head h1 {
+    font-size: var(--font-size-h2);
+}
+
+.lede {
+    flex-basis: 100%;
+}
+
+.section-h {
+    font-size: var(--font-size-h3);
+}
+
+/* The note after a change, with Undo. */
+.done-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-card);
+}
+
+.done-note.problem {
+    border-color: var(--state-overdue);
+}
+
+.done-text {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.done-text ::deep .icon {
+    flex: none;
+    color: var(--color-primary);
+}
+
+.problem .done-text ::deep .icon {
+    color: var(--state-overdue);
+}
+
+.done-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* The overview: the waiting Households first, then every Caregiver's count in Team order. Counts only, never a ranking. */
+.overview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.waiting {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    align-self: flex-start;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-highlight);
+    color: var(--color-on-highlight);
+    border-radius: var(--radius-card);
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.waiting ::deep .icon {
+    flex: none;
+}
+
+.loads {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+    gap: var(--space-2);
+}
+
+.load {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    min-width: 0;
+}
+
+.load-name {
+    font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+.load-count {
+    font-variant-numeric: tabular-nums;
+}
+
+.tasks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.task-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+@media (max-width: 699px) {
+    .task-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .waiting {
+        align-self: stretch;
+        font-size: var(--font-size-body);
+    }
+}

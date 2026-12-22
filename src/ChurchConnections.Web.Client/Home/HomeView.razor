@@ -1,0 +1,384 @@
+@using ChurchConnections.Abstractions.Home
+@using Microsoft.JSInterop
+@* Home, "Groups, no tabs": one summary card of figures and no names, then a column of groups that open and close. The number
+   read at the top is the heading found below. Each figure jumps to its group and opens it; Current and the Import age go
+   onward instead. Nothing is decided here: the Service returns the parts this user has (a part they should not have is
+   absent) and this draws them. Open and closed is page state and is not stored. After a Connection is saved in the Log
+   dialog the page reads again, so it is never behind the Care list. *@
+@implements IAsyncDisposable
+@inject IGetHomeService HomeService
+@inject ConnectionLoggedNotifier Logged
+@inject IJSRuntime JS
+
+@if (loadFailed)
+{
+    <div class="page"><p role="alert">Home could not be read. Please try again.</p></div>
+}
+else if (home is null)
+{
+    <div class="page"><p class="muted" role="status">Loading.</p></div>
+}
+else
+{
+    var see = home.ToSee;
+    var decide = home.ToDecide;
+    <div class="page hf">
+        <header class="page-title hf-title">
+            <h1>@(home.Greeting.FirstName is { } first ? $"Hello, {first}" : "Hello")</h1>
+            <p>@HomeWords.Subtitle(home.Greeting)</p>
+        </header>
+
+        @if (see is null && decide is null)
+        {
+            <section class="card" aria-labelledby="hf-none-h">
+                <h2 id="hf-none-h" class="none-h">Nothing is assigned to you</h2>
+                <p>You are not a Caregiver on any Team, so there is nothing on your list. You can still look at the Care lists and find anyone in the directory.</p>
+                <p class="none-links">
+                    <a class="btn btn-quiet" href="@AppAddress.CareList">Open the Care lists</a>
+                    <a class="btn btn-quiet" href="@AppAddress.People">Look up a Person</a>
+                </p>
+            </section>
+        }
+        else
+        {
+            @* ---------- Summary: every number in one card, no names ---------- *@
+            <section class="card sum" aria-labelledby="hf-sum-h">
+                <h2 id="hf-sum-h" class="visually-hidden">At a glance</h2>
+
+                @foreach (var (label, labelId, figures) in FigureRows(see, decide))
+                {
+                    <div class="sum-row">
+                        <p class="sum-label" id="@labelId">@label</p>
+                        <ul class="figs" aria-labelledby="@labelId">
+                            @foreach (var fig in figures)
+                            {
+                                <li>
+                                    <a class="fig @(fig.Count == 0 ? "fig-zero" : "")" href="@FigureAddress(fig)"
+                                       @onclick="() => Reveal(fig)" @onclick:preventDefault="@JumpsToGroup(fig)">
+                                        <span class="fig-num">@(fig.Number ?? fig.Count.ToString())</span>
+                                        <span class="fig-word">
+                                            @if (fig.IsNeed)
+                                            {
+                                                <span class="chip chip-highlight">Need</span>
+                                            }
+                                            else if (fig.State is { } state)
+                                            {
+                                                <StateChip State="state" />
+                                            }
+                                            else
+                                            {
+                                                <span class="fig-label">@fig.Label</span>
+                                            }
+                                            @if (fig.Sub is not null)
+                                            {
+                                                <span class="fig-sub small muted">
+                                                    @if (fig.Warn)
+                                                    {
+                                                        <Icon Name="warning" Size="16" />
+                                                    }
+                                                    <span>@fig.Sub</span>
+                                                </span>
+                                            }
+                                        </span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </section>
+
+            @* ---------- Detail: the groups the figures point at ---------- *@
+            <div class="detail @(see is not null && decide is not null ? "detail-two" : "detail-one")">
+                @if (see is not null)
+                {
+                    <section class="col" aria-labelledby="hf-see-h">
+                        <h2 id="hf-see-h" class="col-h">To see</h2>
+
+                        @if (see.NeedCount + see.OverdueCount + see.DueSoonCount == 0)
+                        {
+                            <p class="settled"><Icon Name="check" Size="20" /> <span>Nobody on your lists is due. Everyone is Current.</span></p>
+                        }
+
+                        @if (see.NeedCount > 0)
+                        {
+                            <HomeGroup @key="KeyOf(NeedsId)" Id="@NeedsId" Name="Needs" Count="see.NeedCount" Open="IsOpen(NeedsId, true)" HighlightCount="true">
+                                <HomeRowList Rows="see.Needs.Rows" />
+                                <HomeMore Group="see.Needs" />
+                            </HomeGroup>
+                        }
+
+                        @if (see.OverdueCount > 0)
+                        {
+                            <HomeGroup @key="KeyOf(OverdueId)" Id="@OverdueId" Name="Overdue" Count="see.OverdueCount" Open="IsOpen(OverdueId, true)">
+                                <Mark><svg class="text-overdue" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg></Mark>
+                                <ChildContent>
+                                    <HomeRowList Rows="see.Overdue.Rows" />
+                                    <HomeMore Group="see.Overdue" />
+                                </ChildContent>
+                            </HomeGroup>
+                        }
+
+                        @if (see.DueSoonCount > 0)
+                        {
+                            <HomeGroup @key="KeyOf(DueSoonId)" Id="@DueSoonId" Name="Due soon" Count="see.DueSoonCount" Open="IsOpen(DueSoonId, false)">
+                                <Mark><svg class="text-due-soon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg></Mark>
+                                <ChildContent>
+                                    <HomeRowList Rows="see.DueSoon.Rows" />
+                                    <HomeMore Group="see.DueSoon" />
+                                </ChildContent>
+                            </HomeGroup>
+                        }
+
+                        <ul class="onward onward-end" aria-label="Your full lists">
+                            @foreach (var team in see.Teams)
+                            {
+                                <li>
+                                    <a class="onward-link" href="@AppAddress.TeamList(team.TeamId)">
+                                        <span>Open @HomeWords.PlaceName(team)</span>
+                                        <Icon Name="forward" Size="20" />
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+
+                @if (decide is not null)
+                {
+                    <section class="col" aria-labelledby="hf-decide-h">
+                        <h2 id="hf-decide-h" class="col-h">As Coordinator</h2>
+
+                        @foreach (var waiting in decide.Teams.Where(t => t.Count > 0))
+                        {
+                            var id = WaitingId(waiting.Team);
+                            var standing = waiting.Team.Type == TeamType.Standing;
+                            <HomeGroup @key="KeyOf(id)" Id="@id" Name="@($"{(standing ? "No Caregiver yet" : "No one going")}: {waiting.Team.Name}")" Count="waiting.Count"
+                                       Open="IsOpen(id, true)">
+                                <p>@HomeWords.WaitingSentence(waiting)</p>
+                                <HomeRowList Rows="waiting.Rows" Plain="true" />
+                                @if (waiting.Count > waiting.Rows.Count)
+                                {
+                                    <p class="small muted">And @(waiting.Count - waiting.Rows.Count) more.</p>
+                                }
+                                <p>
+                                    @if (standing)
+                                    {
+                                        <a class="btn btn-quiet" href="@HomeWords.WaitingAddress(waiting.Team)">Assign Households</a>
+                                    }
+                                    else
+                                    {
+                                        <a class="btn btn-quiet" href="@AppAddress.TeamList(waiting.Team.TeamId)">Open the Care list</a>
+                                    }
+                                </p>
+                            </HomeGroup>
+                        }
+
+                        @if (decide.Review.Count > 0)
+                        {
+                            <HomeGroup @key="KeyOf(ReviewId)" Id="@ReviewId" Name="Circumstances up for review" Count="decide.Review.Count" Open="IsOpen(ReviewId, false)">
+                                <ul class="names">
+                                    @foreach (var review in decide.Review)
+                                    {
+                                        <li>
+                                            <a href="@AppAddress.Person(review.PersonId)">@review.PersonName</a>
+                                            <span class="small muted">@HomeWords.ReviewLine(review)</span>
+                                        </li>
+                                    }
+                                </ul>
+                                <a class="onward-link" href="@HomeWords.PeopleUpForReview"><span>Review them on People</span> <Icon Name="forward" Size="20" /></a>
+                            </HomeGroup>
+                        }
+
+                        @if (decide.Import is { Flagged.Count: > 0 } import)
+                        {
+                            <HomeGroup @key="KeyOf(ImportId)" Id="@ImportId" Name="Flagged by the last Import" Count="import.Flagged.Count" Open="IsOpen(ImportId, false)">
+                                <ul class="names">
+                                    @foreach (var flagged in import.Flagged)
+                                    {
+                                        <li>
+                                            <a href="@AppAddress.Person(flagged.PersonId)">@flagged.PersonName</a>
+                                            <span class="small muted">@flagged.Description</span>
+                                        </li>
+                                    }
+                                </ul>
+                                <a class="onward-link" href="@HomeWords.PeopleFlaggedByImport"><span>Check them on People</span> <Icon Name="forward" Size="20" /></a>
+                            </HomeGroup>
+                        }
+
+                        @if (decide.Uncovered.Count > 0)
+                        {
+                            <HomeGroup @key="KeyOf(UncoveredId)" Id="@UncoveredId" Name="Uncovered" Count="decide.Uncovered.Count" Open="IsOpen(UncoveredId, false)">
+                                <ul class="names">
+                                    @foreach (var person in decide.Uncovered)
+                                    {
+                                        <li>
+                                            <a href="@AppAddress.Person(person.PersonId)">@person.PersonName</a>
+                                            <span class="small muted">@person.MembershipStatus; no Rule covers them</span>
+                                        </li>
+                                    }
+                                </ul>
+                                <a class="onward-link" href="@HomeWords.PeopleUncovered"><span>See them on People</span> <Icon Name="forward" Size="20" /></a>
+                            </HomeGroup>
+                        }
+
+                        @foreach (var settled in decide.Teams.Where(t => t.Count == 0))
+                        {
+                            <p class="settled small">
+                                <Icon Name="check" Size="20" />
+                                <span>@HomeWords.SettledSentence(settled.Team)</span>
+                            </p>
+                        }
+
+                        @if (NothingWaitsOnTheCoordinator(decide))
+                        {
+                            <p class="settled"><Icon Name="check" Size="20" /> <span>Nothing is waiting on you.</span></p>
+                        }
+                    </section>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private const string NeedsId = "home-needs";
+    private const string OverdueId = "home-overdue";
+    private const string DueSoonId = "home-due-soon";
+    private const string ReviewId = "home-review";
+    private const string ImportId = "home-import";
+    private const string UncoveredId = "home-uncovered";
+
+    /// <summary>One figure in the summary: a number and its word, the group it jumps to when it has rows, and where it goes otherwise.</summary>
+    private sealed record Figure(
+        int Count, string Label, string Href, string? GroupId = null, string? Sub = null, CareState? State = null,
+        bool IsNeed = false, bool Warn = false, string? Number = null);
+
+    private HomeOverview? home;
+    private bool loadFailed;
+    private string? pendingScroll;
+    private IJSObjectReference? module;
+
+    // Open state of each group by the last figure or default that set it, and a version bumped to re-create a group so a
+    // figure can open it even after the reader closed it by hand (Blazor does not see a native details toggle).
+    private readonly Dictionary<string, bool> openState = [];
+    private readonly Dictionary<string, int> keyVersion = [];
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Logged.ConnectionLogged += OnConnectionLogged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            home = await HomeService.GetAsync();
+            loadFailed = false;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException and not NotPermittedException)
+        {
+            loadFailed = true;
+        }
+    }
+
+    private void OnConnectionLogged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pendingScroll is { } id)
+        {
+            pendingScroll = null;
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/ChurchConnections.Web.Client/Home/HomeView.razor.js");
+            await module.InvokeVoidAsync("scrollToGroup", id);
+        }
+    }
+
+    // The summary's rows: "To see" for a Caregiver, "To decide" for a Coordinator or an Admin.
+    private static IEnumerable<(string Label, string LabelId, List<Figure> Figures)> FigureRows(HomeToSee? see, HomeToDecide? decide)
+    {
+        if (see is not null)
+        {
+            var list = AppAddress.TeamList(see.CurrentLeadsToTeamId);
+            yield return ("To see", "hf-sum-see",
+            [
+                new Figure(see.NeedCount, "Need", list, NeedsId, IsNeed: true),
+                new Figure(see.OverdueCount, "Overdue", list, OverdueId, State: CareState.Overdue),
+                new Figure(see.DueSoonCount, "Due soon", list, DueSoonId, State: CareState.DueSoon),
+                new Figure(see.CurrentCount, "Current", list, State: CareState.Current),
+            ]);
+        }
+
+        if (decide is not null)
+        {
+            var figures = decide.Teams
+                .Select(t => new Figure(
+                    t.Count, t.Team.Type == TeamType.Standing ? "No Caregiver yet" : "No one going", HomeWords.WaitingAddress(t.Team),
+                    WaitingId(t.Team), Sub: t.Team.Name))
+                .ToList();
+            figures.Add(new Figure(decide.Review.Count, "Circumstances up for review", HomeWords.PeopleUpForReview, ReviewId));
+            figures.Add(new Figure(decide.Uncovered.Count, "Uncovered", HomeWords.PeopleUncovered, UncoveredId));
+            if (decide.Import is { } import)
+            {
+                figures.Add(new Figure(import.Flagged.Count, "Flagged by the last Import", HomeWords.PeopleFlaggedByImport, ImportId));
+                figures.Add(new Figure(
+                    import.DaysSinceLastImport ?? 0, "Days since the last Import", HomeWords.SettingsImport,
+                    Sub: HomeWords.ImportSub(import), Warn: import.IsPastReminder, Number: import.DaysSinceLastImport?.ToString() ?? "-"));
+            }
+
+            yield return ("To decide", "hf-sum-decide", figures);
+        }
+    }
+
+    // A figure with a count and a group jumps to the group; otherwise (a zero, Current, the Import age) it goes onward.
+    private static bool JumpsToGroup(Figure figure) => figure.Count > 0 && figure.GroupId is not null;
+
+    private static string FigureAddress(Figure figure) => JumpsToGroup(figure) ? $"#{figure.GroupId}" : figure.Href;
+
+    // Opens the group the figure points at, re-creating it so it opens even after the reader closed it by hand.
+    private void Reveal(Figure figure)
+    {
+        if (!JumpsToGroup(figure))
+        {
+            return;
+        }
+
+        var id = figure.GroupId!;
+        openState[id] = true;
+        keyVersion[id] = (keyVersion.TryGetValue(id, out var version) ? version : 0) + 1;
+        pendingScroll = id;
+    }
+
+    private bool IsOpen(string id, bool byDefault) => openState.TryGetValue(id, out var open) ? open : byDefault;
+
+    private string KeyOf(string id) => $"{id}-{(keyVersion.TryGetValue(id, out var version) ? version : 0)}";
+
+    private static string WaitingId(HomeTeam team) => $"home-waiting-{team.TeamId}";
+
+    private static bool NothingWaitsOnTheCoordinator(HomeToDecide decide) =>
+        decide.Teams.All(t => t.Count == 0) && decide.Review.Count == 0 && decide.Uncovered.Count == 0 && (decide.Import?.Flagged.Count ?? 0) == 0;
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        Logged.ConnectionLogged -= OnConnectionLogged;
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is already gone, so there is nothing to release.
+            }
+        }
+    }
+}

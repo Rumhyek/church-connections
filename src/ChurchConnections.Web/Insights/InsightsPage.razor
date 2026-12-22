@@ -1,0 +1,15 @@
+@page "/insights"
+@attribute [Authorize(Policy = Policies.SeeInsights)]
+@using ChurchConnections.Web.Client.Insights
+
+<PageTitle>Insights - Church Connections</PageTitle>
+
+@* Plan, Insights. For the Admin and for any custom Role given See Insights; the policy above and the Services behind it both
+   refuse anyone else, so the limit does not depend on a hidden link. It shows one Rule at a time. The address may name the
+   Rule to open on (?rule=<id>), so another page can link to one; with none, or one that is not offered, the first Rule opens.
+   The component is interactive so that choosing another Rule redraws the charts without leaving the page. *@
+<InsightsView @rendermode="new InteractiveServerRenderMode(prerender: false)" RuleId="Rule" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "rule")] public int? Rule { get; set; }
+}

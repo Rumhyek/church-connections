@@ -1,0 +1,33 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.form label {
+    font-weight: var(--font-weight-bold);
+}
+
+.form ::deep input {
+    width: 100%;
+    font-size: var(--font-size-body);
+}
+
+.notice {
+    color: var(--state-overdue);
+    background: var(--state-overdue-tint);
+    padding: var(--space-3);
+    border-radius: var(--radius-row);
+    font-weight: var(--font-weight-bold);
+}
+
+.form ::deep input.code {
+    font-size: var(--font-size-h2);
+    letter-spacing: 0.4em;
+    text-align: center;
+}
+
+.notice-good {
+    color: var(--state-current);
+    background: var(--state-current-tint);
+}

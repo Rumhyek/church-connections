@@ -1,0 +1,49 @@
+@* The Care sheet's page chrome: on screen a slim toolbar (a link back, the words "Care sheet" and the Team's name, and Print)
+   over the sheet drawn as a sheet of US Letter paper on a desk; in print only the sheet remains. There is no three-verb bar
+   and no trail: this page is made for paper, not the screen with a print style. *@
+<div class="desk">
+    <header class="toolbar">
+        <a class="back" href="@BackHref" data-enhance-nav="false">
+            <Icon Name="back" />
+            <span>@BackText</span>
+        </a>
+        <span class="sheet-name">
+            <span class="sheet-kind">Care sheet</span>
+            @if (TeamName is not null)
+            {
+                <span class="sheet-team">@TeamName</span>
+            }
+        </span>
+        @if (CanPrint)
+        {
+            @* The browser's own print dialog: there is no server-side PDF. *@
+            <button type="button" class="btn btn-primary print" onclick="window.print()">
+                <Icon Name="print" />
+                <span>Print</span>
+            </button>
+        }
+    </header>
+
+    <main class="stage">
+        <div class="paper">
+            @ChildContent
+        </div>
+    </main>
+</div>
+
+@code {
+    /// <summary>Where the Back link leads.</summary>
+    [Parameter] public string BackHref { get; set; } = AppAddress.CareList;
+
+    /// <summary>The words of the Back link.</summary>
+    [Parameter] public string BackText { get; set; } = "Back to Care list";
+
+    /// <summary>The Team's name, or <see langword="null"/> before a Team is chosen.</summary>
+    [Parameter] public string? TeamName { get; set; }
+
+    /// <summary>Whether there is a sheet to print. Without one the Print button is not offered.</summary>
+    [Parameter] public bool CanPrint { get; set; } = true;
+
+    /// <summary>The sheets, or the message that stands in for them.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

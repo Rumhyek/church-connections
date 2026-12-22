@@ -1,0 +1,10 @@
+@page "/"
+@using ChurchConnections.Web.Client.Home
+
+@* Home: what is waiting on the signed-in user. Every signed-in user has one, whatever their Role, so the page needs
+   no permission beyond signing in (the whole application requires that). The part of it a user should not have is
+   absent from what the Service returns. It reads again after a Connection is saved in the Log dialog, so it is
+   interactive; it is not prerendered, so a page that has not yet read its data does not subscribe to anything. *@
+
+<PageTitle>Home - Church Connections</PageTitle>
+<HomeView @rendermode="new InteractiveServerRenderMode(prerender: false)" />

@@ -1,0 +1,202 @@
+@* The first voice of the Person page: who this is, three large actions, and "Before you go", a short list of plain
+   statements, each with its picture, only those that apply, most important first. A Caregiver at the door reads this and
+   operates nothing. Wording is composed here from the facts in the record (PersonSentences), never returned finished. *@
+@using ChurchConnections.Abstractions.Person
+@using ChurchConnections.Abstractions.Settings
+
+<header class="head">
+    <h1 class="name">@Page.FullName</h1>
+    <p class="meta">@PersonSentences.MetaLine(Page)</p>
+</header>
+
+<ul class="acts" aria-label="Actions">
+    @if (Page.Permissions.CanLog)
+    {
+        <li>
+            <a class="act act-primary" href="@PersonSentences.LogAddress(Page.Id)">
+                <Icon Name="plus" Size="28" />
+                <span class="act-word">Log a Connection<span class="visually-hidden"> with @Page.FirstName</span></span>
+            </a>
+        </li>
+    }
+    <li>
+        @if (Page.Phone is { } phone)
+        {
+            <a class="act" href="tel:@phone">
+                <Icon Name="phone" Size="28" />
+                <span class="act-word">Call<span class="visually-hidden"> @Page.FirstName</span></span>
+                <span class="act-sub">@phone</span>
+            </a>
+        }
+        else
+        {
+            <span class="act act-none">
+                <Icon Name="phone" Size="28" />
+                <span class="act-word">No phone on file</span>
+            </span>
+        }
+    </li>
+    <li>
+        @if (Page.Address is { } address)
+        {
+            <a class="act" href="@PersonSentences.DirectionsAddress(address)" rel="noopener noreferrer">
+                <Icon Name="map" Size="28" />
+                <span class="act-word">Directions<span class="visually-hidden"> to @address</span></span>
+            </a>
+        }
+        else
+        {
+            <span class="act act-none">
+                <Icon Name="map" Size="28" />
+                <span class="act-word">No address on file</span>
+            </span>
+        }
+    </li>
+</ul>
+
+<section class="card brief" aria-labelledby="brief-h">
+    <h2 id="brief-h" class="brief-h">Before you go</h2>
+
+    <ul class="statements">
+        @* One sentence per Rule, most urgent first; with no Rule, the Uncovered warning. *@
+        @if (Page.Rules.Count == 0 && Page.IsUncovered)
+        {
+            <li class="st">
+                <span class="pic text-overdue" aria-hidden="true"><Icon Name="warning" Size="26" /></span>
+                <div class="st-text">
+                    <p><strong>Uncovered.</strong> No Rule covers @Page.FirstName.</p>
+                </div>
+            </li>
+        }
+
+        @foreach (var rule in Page.Rules)
+        {
+            <li class="st">
+                <span class="pic @StateChip.TextClass(rule.State)" aria-hidden="true">
+                    <StateShape State="rule.State" Size="28" />
+                </span>
+                <div class="st-text">
+                    <p>
+                        <strong class="@StateChip.TextClass(rule.State)">@StateChip.Word(rule.State):</strong>
+                        @PersonSentences.RuleNoun(rule, Page.HouseholdName) @PersonSentences.DueClause(rule, Page.Today).
+                        @PersonSentences.RuleGoing(rule)
+                    </p>
+                    <p class="small muted">
+                        @rule.TeamName@(rule.LastCompletedOn is { } completedOn && rule.LastCompletedBy is { } by ? $" · last completed {DateWords.Short(completedOn, Page.Today)} by {by.Name}" : " · no completed Connection yet")
+                    </p>
+                </div>
+            </li>
+        }
+
+        @* Open Needs: one statement each. *@
+        @foreach (var need in Page.OpenNeeds)
+        {
+            <li class="st">
+                <span class="pic" aria-hidden="true"><span class="need-dot"></span></span>
+                <div class="st-text">
+                    <p><span class="chip chip-highlight">Need</span> @PersonSentences.NeedWords(need)</p>
+                    <p class="small muted">
+                        @if (need.Reason is { } reason && need.Text is not null)
+                        {
+                            <span>@reason.Label · </span>
+                        }
+                        @need.TeamName · @PersonSentences.Raised(need, Page.Today) · @PersonSentences.Going(need.Going, need.GoingIsCaller, need.Suggested)
+                    </p>
+                </div>
+            </li>
+        }
+
+        @* Last seen, with the one-line strip of the Timeline's marks. *@
+        <li class="st">
+            <span class="pic" aria-hidden="true">
+                @if (Page.LastSeen is { } seen)
+                {
+                    <svg width="28" height="28" viewBox="-13 -13 26 26"><KindMark Picture="seen.KindPicture" Color="seen.KindColor" /></svg>
+                }
+                else
+                {
+                    <Icon Name="timeline" Size="26" />
+                }
+            </span>
+            <div class="st-text">
+                @if (Page.LastSeen is { } last)
+                {
+                    <p>
+                        <strong>Last seen:</strong>
+                        @last.KindName on @DateWords.Short(last.Date, Page.Today) by @last.Caregiver.Name (@last.TeamName)
+                        <span class="small muted">@PersonSentences.Ago(last.Date, Page.Today)</span>
+                    </p>
+                }
+                else
+                {
+                    <p><strong>Last seen:</strong> no completed Connection on record.</p>
+                }
+
+                @if (Timeline is not null)
+                {
+                    <PersonStrip Timeline="Timeline" />
+                }
+            </div>
+        </li>
+
+        @* Good to know: current Circumstances and the Preference. Left out when there are neither. *@
+        @if (Page.Circumstances.Count > 0 || PersonSentences.PreferenceSentence(Page.Preference) is not null)
+        {
+            <li class="st">
+                <span class="pic" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg>
+                </span>
+                <div class="st-text">
+                    <p><strong>Good to know</strong></p>
+                    @if (Page.Circumstances.Count > 0)
+                    {
+                        <ul class="tags" aria-label="Circumstances">
+                            @foreach (var circumstance in Page.Circumstances)
+                            {
+                                <li class="chip chip-line tag">
+                                    <span class="tag-name">@circumstance.Name</span>
+                                    @if (PersonSentences.Review(circumstance, Page.Today) is { } review)
+                                    {
+                                        <span class="tag-review @(circumstance.UpForReview ? "text-overdue" : "")">@review</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (PersonSentences.PreferenceSentence(Page.Preference) is { } preference)
+                    {
+                        <p>@preference</p>
+                    }
+                </div>
+            </li>
+        }
+
+        @* Who is at home: the rest of the Household, each opening their own page. Left out for a Household of one. *@
+        @if (Page.HouseholdMembers.Count > 0)
+        {
+            <li class="st">
+                <span class="pic" aria-hidden="true"><Icon Name="people" Size="26" /></span>
+                <div class="st-text">
+                    <p><strong>Who is at home</strong></p>
+                    <ul class="members">
+                        @foreach (var member in Page.HouseholdMembers)
+                        {
+                            <li>
+                                <a class="member" href="@AppAddress.Person(member.Id)">@member.Name</a>
+                                <span class="small muted">@member.MembershipStatus</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    /// <summary>Everything the page shows, already filtered for the person reading.</summary>
+    [Parameter, EditorRequired] public PersonDetail Page { get; set; } = default!;
+
+    /// <summary>The Person's marks and bands for the strip, or <see langword="null"/> while they load.</summary>
+    [Parameter] public PersonTimeline? Timeline { get; set; }
+}

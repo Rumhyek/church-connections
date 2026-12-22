@@ -1,0 +1,52 @@
+.callout {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+}
+
+.callout-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.callout-body ::deep p,
+.callout-body ::deep ul {
+    margin: 0;
+}
+
+.callout-body ::deep ul {
+    padding-left: var(--space-5);
+}
+
+.callout ::deep .icon {
+    flex: none;
+    margin-top: var(--space-1);
+}
+
+.warning {
+    background: var(--state-overdue-tint);
+    border-left: var(--space-2) solid var(--state-overdue);
+}
+
+.warning ::deep .icon {
+    color: var(--state-overdue);
+}
+
+.good {
+    background: var(--state-current-tint);
+    border-left: var(--space-2) solid var(--state-current);
+}
+
+.good ::deep .icon {
+    color: var(--state-current);
+}
+
+.hint {
+    background: var(--color-surface);
+    border: var(--border);
+}

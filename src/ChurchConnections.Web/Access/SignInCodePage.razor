@@ -1,0 +1,110 @@
+@page "/sign-in/code"
+@layout SignInLayout
+@attribute [AllowAnonymous]
+@using ChurchConnections.Abstractions.Settings
+@using Microsoft.AspNetCore.Authentication
+@inject IVerifySignInCodeService Verifier
+@inject IRequestSignInCodeService SignInCodes
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+@inject IOptions<AccessOptions> Access
+
+<PageTitle>Enter your code - Church Connections</PageTitle>
+
+<div class="card">
+    <div class="page-title">
+        <h1>Enter your code</h1>
+        <p>If <strong>@Email</strong> has been invited, we have sent it a 6-digit code. It lasts @Minutes minutes and works once.</p>
+    </div>
+
+    <EditForm Model="CodeInput" method="post" OnValidSubmit="VerifyAsync" FormName="sign-in-code" class="form">
+        <label for="sign-in-code">6-digit code</label>
+        <InputText id="sign-in-code" class="code" @bind-Value="CodeInput!.Code" inputmode="numeric" autocomplete="one-time-code"
+                   pattern="[0-9]*" maxlength="6" autocapitalize="off" spellcheck="false" required="required" />
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <p class="@(sent ? "notice notice-good" : "notice")" role="alert">@message</p>
+        }
+        <button type="submit" class="btn btn-primary">Sign in</button>
+    </EditForm>
+
+    <EditForm Model="ResendInput" method="post" OnValidSubmit="ResendAsync" FormName="sign-in-resend" class="form">
+        <button type="submit" class="btn btn-quiet">Send another code</button>
+        <p class="muted small">You can ask for another code after @Wait. Use the newest one.</p>
+    </EditForm>
+
+    <a href="@ChangeEmailAddress">Use a different email address</a>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "email")] private string? Email { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnUrl")] private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm(FormName = "sign-in-code")] private CodeForm? CodeInput { get; set; }
+
+    [SupplyParameterFromForm(FormName = "sign-in-resend")] private ResendForm? ResendInput { get; set; }
+
+    private string? message;
+    private bool sent;
+
+    private int Minutes => (int)Access.Value.CodeLifetime.TotalMinutes;
+
+    private string Wait => Access.Value.ResendWait.TotalMinutes >= 1
+        ? $"{(int)Access.Value.ResendWait.TotalMinutes} minute{((int)Access.Value.ResendWait.TotalMinutes == 1 ? "" : "s")}"
+        : $"{(int)Access.Value.ResendWait.TotalSeconds} seconds";
+
+    private string ChangeEmailAddress => string.IsNullOrEmpty(ReturnUrl) ? "/sign-in" : $"/sign-in?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        CodeInput ??= new();
+        ResendInput ??= new();
+        if (string.IsNullOrWhiteSpace(Email))
+        {
+            Navigation.NavigateTo(ChangeEmailAddress);
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        var result = await Verifier.VerifyAsync(Email ?? "", CodeInput!.Code ?? "");
+        switch (result.Outcome)
+        {
+            case SignInCodeOutcome.Succeeded:
+                var now = Time.GetUtcNow();
+                await HttpContext!.SignInAsync(
+                    SessionClaims.Scheme, SessionClaims.CreatePrincipal(result), SessionClaims.CreateProperties(Access.Value.SessionLifetime, now));
+                Navigation.NavigateTo(LocalUrl.Safe(ReturnUrl), forceLoad: true);
+                return;
+            case SignInCodeOutcome.WrongCode:
+                message = "That code did not work. Check it and try again, or ask for a new one below.";
+                break;
+            default:
+                message = "Too many wrong codes. Wait a few minutes, then ask for a new code.";
+                break;
+        }
+
+        sent = false;
+        CodeInput!.Code = null;
+    }
+
+    private async Task ResendAsync()
+    {
+        await SignInCodes.RequestAsync(Email ?? "");
+        message = "If that address has been invited, another code is on its way.";
+        sent = true;
+    }
+
+    private sealed class CodeForm
+    {
+        public string? Code { get; set; }
+    }
+
+    private sealed class ResendForm
+    {
+    }
+}

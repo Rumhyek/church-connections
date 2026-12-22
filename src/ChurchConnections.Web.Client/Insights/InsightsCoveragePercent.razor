@@ -1,0 +1,76 @@
+@using ChurchConnections.Abstractions.Insights
+@* Coverage, percent Current: one line over the months a count was saved, on the whole scale from 0 to 100. A month nobody
+   counted, or in which the Rule covered no one, is a gap: the line breaks, and nothing is filled in or joined across. The
+   latest saved value is called out at the right end with its month. *@
+@{
+    var values = Coverage.Select(c => c.PercentCurrent is { } p ? (double?)p : null).ToList();
+    var runs = InsightsWords.Runs(values);
+    var latest = Coverage.LastOrDefault(c => c.PercentCurrent is not null);
+}
+<InsightsPanel HeadingId="@($"{Key}-cov-h")" Title="Coverage: Current" Measure="percent of covered Persons" Finding="@Finding">
+    <div class="cv" style="--plot-h: @(PlotHeight)px">
+        <div class="cv-axis" aria-hidden="true">
+            <span style="top: 0">100%</span>
+            <span style="top: @(PlotHeight / 2)px">50%</span>
+            <span style="top: @(PlotHeight)px">0%</span>
+        </div>
+        <div class="cv-plot">
+            <svg viewBox="0 0 100 @PlotHeight" preserveAspectRatio="none" width="100%" height="@PlotHeight" role="img" aria-label="@Label">
+                @foreach (var percent in new[] { 0, 50, 100 })
+                {
+                    <line class="grid" x1="0" x2="100" y1="@InsightsWords.Number(Y(percent))" y2="@InsightsWords.Number(Y(percent))" vector-effect="non-scaling-stroke" />
+                }
+                @foreach (var run in runs)
+                {
+                    var points = run.Select(p => $"{InsightsWords.Number(X(p.Index))},{InsightsWords.Number(Y(p.Value))}").ToList();
+                    if (points.Count == 1)
+                    {
+                        points.Add(points[0]);
+                    }
+
+                    <polyline class="cov-line" points="@string.Join(" ", points)" vector-effect="non-scaling-stroke" />
+                }
+            </svg>
+            @if (runs.Count == 0)
+            {
+                <InsightsNotEnough Text="Fills in month by month" Fill="true" />
+            }
+        </div>
+        <div class="cv-end" aria-hidden="true">
+            @if (latest is not null)
+            {
+                <span class="end" style="top: @(InsightsWords.Number(Math.Clamp(Y(latest.PercentCurrent!.Value), 10, PlotHeight - 10)))px"><strong>@(latest.PercentCurrent)%</strong>&nbsp;Current in @latest.Start.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+            }
+        </div>
+        <span></span>
+        <div class="months" aria-hidden="true">
+            @foreach (var index in InsightsWords.LabelledMonths(Coverage.Select(c => new InsightsMonth(c.Start, c.Start.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture))).ToList()))
+            {
+                <span class="@(index == 0 ? "t-start" : index == Coverage.Count - 1 ? "t-end" : "t-mid")" style="left: @InsightsWords.Percent(Coverage.Count == 1 ? 0 : index / (double)(Coverage.Count - 1))">@Coverage[index].Start.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+            }
+        </div>
+        <span></span>
+    </div>
+</InsightsPanel>
+
+@code {
+    private const int PlotHeight = 104;
+
+    /// <summary>Identifies the chart on the page, for the heading's identifier.</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+
+    /// <summary>One entry for each month the chart spans.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CoverageMonth> Coverage { get; set; } = [];
+
+    /// <summary>The sentence under the chart.</summary>
+    [Parameter, EditorRequired] public string Finding { get; set; } = "";
+
+    private static double Y(double percent) => PlotHeight - (percent / 100.0 * PlotHeight);
+
+    private double X(int month) => Coverage.Count <= 1 ? 50 : month * 100.0 / (Coverage.Count - 1);
+
+    private string MonthRange => Coverage.Count == 0 ? "no month" : $"{DateWords.MonthYear(Coverage[0].Start)} to {DateWords.MonthYear(Coverage[^1].Start)}";
+
+    private string Label =>
+        $"Percent of covered Persons Current each month, on a scale of 0 to 100%, {MonthRange}. {Finding}";
+}

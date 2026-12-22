@@ -1,0 +1,112 @@
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(240px, 4fr) auto;
+    grid-template-areas: "who strip act";
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-3) var(--space-4);
+}
+
+.row + .row {
+    border-top: var(--border);
+}
+
+.who {
+    grid-area: who;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.who-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+.name {
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+    color: var(--color-ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.name:hover {
+    text-decoration: underline;
+}
+
+.facts {
+    font-size: var(--font-size-body);
+}
+
+.tags {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+}
+
+.strip {
+    grid-area: strip;
+    min-width: 0;
+}
+
+/* The row is one line of a list, so the chart draws no frame of its own. */
+.strip ::deep .scroll {
+    border: none;
+    background: transparent;
+    border-radius: 0;
+}
+
+.act {
+    grid-area: act;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.done {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target-min);
+    font-weight: var(--font-weight-bold);
+    color: var(--state-current);
+}
+
+/* Narrower: the Timeline drops under who and why. */
+@media (max-width: 999px) {
+    .row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "who act"
+            "strip strip";
+    }
+}
+
+/* Phone: one column, the actions as wide as the row. */
+@media (max-width: 699px) {
+    .row {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "who"
+            "strip"
+            "act";
+        padding: var(--space-3);
+    }
+
+    .act {
+        justify-content: stretch;
+    }
+
+    .act .btn {
+        flex: 1 1 auto;
+    }
+}

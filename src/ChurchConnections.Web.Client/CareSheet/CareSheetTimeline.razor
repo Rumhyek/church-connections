@@ -1,0 +1,45 @@
+@* One entry's Timeline on paper: a line across the full width, a tick for each month, a heavier line for today at the right,
+   and a black mark for each Connection, so a long silence is empty space. It draws exactly the marks it is given and makes
+   no privacy decision. *@
+@using ChurchConnections.Abstractions.CareSheet
+
+<div class="line" role="img" aria-label="@Description">
+    <div class="base"></div>
+    @foreach (var month in Months)
+    {
+        <div class="tick" style="left: @CareSheetWords.Percent(CareSheetWords.Position(month, Start, End))"></div>
+    }
+    <div class="now" style="left: @CareSheetWords.Percent(CareSheetWords.Position(End, Start, End))"></div>
+    @foreach (var mark in Marks)
+    {
+        <span class="mark" style="left: @CareSheetWords.Percent(CareSheetWords.Position(mark.Date, Start, End))">
+            <KindMark Picture="mark.Picture" Color="mark.Color" Outcome="mark.Outcome" Scale="0.72" OneInk="true" />
+        </span>
+    }
+</div>
+
+@code {
+    /// <summary>The Connections to draw.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PrintedMark> Marks { get; set; } = [];
+
+    /// <summary>The first day the Timeline covers.</summary>
+    [Parameter, EditorRequired] public DateOnly Start { get; set; }
+
+    /// <summary>The last day it covers: the day printed.</summary>
+    [Parameter, EditorRequired] public DateOnly End { get; set; }
+
+    private IEnumerable<DateOnly> Months
+    {
+        get
+        {
+            for (var month = new DateOnly(Start.Year, Start.Month, 1).AddMonths(1); month <= End; month = month.AddMonths(1))
+            {
+                yield return month;
+            }
+        }
+    }
+
+    private string Description => Marks.Count == 0
+        ? "No Connections in this period"
+        : string.Join(", ", Marks.Select(m => $"{m.KindName} {CareSheetWords.OutcomeWord(m.Outcome).ToLowerInvariant()} {DateWords.Short(m.Date, End)}"));
+}

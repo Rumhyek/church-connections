@@ -1,0 +1,258 @@
+/* The look of every guided flow. The flows' own markup sits inside this component, so each rule reaches it with ::deep. */
+
+.flow {
+    max-width: 55rem;
+    gap: var(--space-3);
+}
+
+.flow-h {
+    font-size: var(--font-size-body);
+    color: var(--color-muted);
+}
+
+.flow ::deep .step-h {
+    font-size: var(--font-size-h3);
+}
+
+.flow ::deep .step-h:focus {
+    outline: none;
+}
+
+.flow ::deep .hh-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.flow ::deep .hh-card p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.flow ::deep .ask {
+    font-weight: var(--font-weight-bold);
+    margin-top: var(--space-2);
+}
+
+/* The suggested Caregiver: one big button. */
+.flow ::deep .big {
+    flex-direction: column;
+    align-items: flex-start;
+    align-self: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--font-size-h3);
+    white-space: normal;
+    text-align: left;
+}
+
+.flow ::deep .big-why {
+    font-size: var(--font-size-small);
+}
+
+.flow ::deep .or {
+    margin-top: var(--space-1);
+}
+
+/* The other Caregivers: smaller buttons with their counts. */
+.flow ::deep .picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.flow ::deep .pick {
+    padding: var(--space-2) var(--space-4);
+}
+
+.flow ::deep .pick-count {
+    font-weight: var(--font-weight-normal);
+    font-variant-numeric: tabular-nums;
+}
+
+.flow ::deep .pick:disabled {
+    cursor: default;
+    color: var(--color-muted);
+}
+
+.flow ::deep .ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(17.5rem, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.flow ::deep .flow-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+.flow ::deep .push {
+    margin-left: auto;
+}
+
+.flow ::deep .btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.flow ::deep .plan,
+.flow ::deep .ticks,
+.flow ::deep .results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.flow ::deep .plan {
+    max-height: 22rem;
+    overflow-y: auto;
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.flow ::deep .plan li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) var(--space-4);
+}
+
+.flow ::deep .plan li + li {
+    border-top: var(--border);
+}
+
+.flow ::deep .plan-to {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.flow ::deep .check {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.flow ::deep .which summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.flow ::deep .which-h {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-body);
+}
+
+.flow ::deep .which-list {
+    color: var(--color-muted);
+}
+
+.flow ::deep .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.flow ::deep .how-many input {
+    width: 8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.flow ::deep .find input {
+    width: 100%;
+    max-width: 28rem;
+}
+
+.flow ::deep .from {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+}
+
+.flow ::deep .from legend {
+    padding: 0;
+    font-weight: var(--font-weight-bold);
+}
+
+.flow ::deep .tick-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+}
+
+.flow ::deep .tick-row input {
+    flex: none;
+}
+
+.flow ::deep .results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.flow ::deep .result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+}
+
+.flow ::deep .result:hover {
+    border-color: var(--color-primary);
+}
+
+.flow ::deep .result-who {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-primary);
+}
+
+.flow ::deep .result-who .small {
+    font-weight: var(--font-weight-normal);
+}
+
+@media (max-width: 699px) {
+    .flow ::deep .ways {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .flow ::deep .big {
+        align-self: stretch;
+    }
+
+    .flow ::deep .picks .pick {
+        flex: 1 1 auto;
+    }
+
+    .flow ::deep .push {
+        margin-left: 0;
+    }
+
+    .flow ::deep .flow-nav .btn {
+        flex: 1 1 auto;
+    }
+}

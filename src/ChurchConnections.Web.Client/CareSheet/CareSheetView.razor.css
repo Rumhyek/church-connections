@@ -1,0 +1,306 @@
+/* The Care sheet is sized for paper (pt and in), on screen as well, so the preview is the page. This is the one place the
+   theme's pixel sizes do not apply. --ink and --hair are the theme on screen and plain black in print. */
+.sheet {
+    --ink: var(--color-ink);
+    --hair: var(--color-line);
+    color: var(--ink);
+    font-size: 10pt;
+    line-height: 1.2;
+}
+
+@media screen {
+    .sheet {
+        min-height: 10in;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .sheet-foot {
+        margin-top: auto;
+    }
+}
+
+/* In print, text, rules, shapes and marks are black on white and no fill survives. State colors are never used. */
+@media print {
+    .sheet {
+        --ink: black;
+        --hair: black;
+    }
+}
+
+/* One-line header. */
+.sheet-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 12pt;
+    padding-bottom: 4pt;
+    border-bottom: 1.5pt solid var(--ink);
+}
+
+.team {
+    font-size: 17pt;
+    line-height: 1.1;
+}
+
+.period {
+    font-size: 11pt;
+    font-weight: var(--font-weight-bold);
+}
+
+.printed {
+    margin-left: auto;
+    font-size: 9.5pt;
+}
+
+/* The whole picture: the counts as large numbers. */
+.picture {
+    display: flex;
+    gap: 0 0.3in;
+    padding: 5pt 0 6pt;
+    border-bottom: 0.75pt solid var(--ink);
+    break-inside: avoid;
+}
+
+.tally {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 10.5pt;
+    line-height: 1.1;
+}
+
+.tally b {
+    margin-right: 2pt;
+    font-size: 16pt;
+}
+
+/* The body. Every table shares the same fixed columns. */
+.cols,
+.group {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.c-mark { width: 0.2in; }
+.c-who { width: 2in; }
+.c-why { width: 2.1in; }
+.c-last { width: 1.2in; }
+.c-going { width: 1.5in; }
+.c-done { width: 0.36in; }
+
+/* Without the Going column, Who and Why take the room. */
+.no-going .c-who { width: 2.6in; }
+.no-going .c-why { width: 2.6in; }
+
+.cols {
+    margin-top: 6pt;
+}
+
+.cols th {
+    padding: 0 3pt 1pt;
+    font-size: 9pt;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.1;
+    text-align: left;
+    vertical-align: bottom;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.cols .done-head {
+    padding: 0;
+    text-align: center;
+}
+
+/* Clear air between Needs, Overdue and Due soon. */
+.group {
+    margin-top: 12pt;
+}
+
+.cols + .group {
+    margin-top: 2pt;
+}
+
+.group thead {
+    display: table-header-group;
+}
+
+.group-head {
+    padding: 6pt 3pt 2pt 0;
+    border-bottom: 1pt solid var(--ink);
+    text-align: left;
+    vertical-align: bottom;
+}
+
+.group-title {
+    display: flex;
+    align-items: center;
+    gap: 5pt;
+}
+
+.group-word {
+    font-size: 12pt;
+    font-weight: var(--font-weight-bold);
+}
+
+.group-count {
+    min-width: 16pt;
+    padding: 0 4pt;
+    border: 1pt solid var(--ink);
+    border-radius: 8pt;
+    font-size: 10pt;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.25;
+    text-align: center;
+}
+
+.group-note {
+    font-size: 9pt;
+    font-weight: var(--font-weight-normal);
+    font-style: italic;
+}
+
+/* An entry never breaks across pages. */
+.entry {
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.group td {
+    padding: 2pt 3pt;
+    vertical-align: middle;
+    overflow: hidden;
+}
+
+.facts td {
+    padding-top: 7pt;
+    padding-bottom: 1pt;
+}
+
+.past td {
+    padding: 0 3pt 2pt;
+    border-bottom: 0.5pt solid var(--hair);
+}
+
+.group td.mark {
+    padding-left: 0;
+    padding-right: 0;
+    text-align: left;
+}
+
+/* Text in Who, Why and Last visit is kept to one line and cut with an ellipsis, so row height is predictable. */
+.who,
+.why-what,
+.why-when,
+.last-who,
+.last-when,
+.going-name,
+.suggest {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.name {
+    font-size: 12pt;
+    font-weight: var(--font-weight-bold);
+    line-height: 1.1;
+}
+
+.sub {
+    font-size: 9.5pt;
+}
+
+.why-what,
+.why-when,
+.last-who,
+.last-when {
+    font-size: 10pt;
+}
+
+/* How late a Need or an Overdue entry is stands out by weight, not by color. */
+.why-when.late {
+    font-weight: var(--font-weight-bold);
+}
+
+.going-name {
+    font-size: 11pt;
+    font-weight: var(--font-weight-bold);
+}
+
+/* The write-in line: the point of the sheet. */
+.write-in {
+    height: 14pt;
+    margin-right: 6pt;
+    border-bottom: 1pt solid var(--ink);
+}
+
+.suggest {
+    margin-top: 1pt;
+    font-size: 9pt;
+    font-style: italic;
+    line-height: 1.1;
+}
+
+.group td.done {
+    padding: 2pt 0;
+    text-align: center;
+}
+
+.box {
+    display: inline-block;
+    width: 0.17in;
+    height: 0.17in;
+    border: 1.2pt solid var(--ink);
+    border-radius: 2pt;
+    vertical-align: middle;
+}
+
+.all-clear {
+    margin-top: 6pt;
+    font-size: 10.5pt;
+    break-inside: avoid;
+}
+
+/* A Caregiver's own sheet runs longer than a committee's: slightly tighter rows so about a dozen fit one page. */
+.no-going .facts td {
+    padding-top: 2pt;
+    padding-bottom: 0;
+}
+
+.no-going .past td {
+    padding-bottom: 1pt;
+}
+
+.no-going .group {
+    margin-top: 6pt;
+}
+
+.no-going .sheet-foot {
+    margin-top: 5pt;
+}
+
+/* Footer: the legend. */
+.sheet-foot {
+    margin-top: 10pt;
+    padding-top: 5pt;
+    border-top: 1.5pt solid var(--ink);
+    font-size: 9.5pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+/* One sheet to a page when a Team prints several. */
+.sheet + .sheet {
+    break-before: page;
+    page-break-before: always;
+}
+
+@media screen {
+    .sheet + .sheet {
+        margin-top: 0.5in;
+        padding-top: 0.4in;
+        border-top: 2px dashed var(--color-line);
+    }
+}

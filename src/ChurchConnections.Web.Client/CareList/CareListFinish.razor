@@ -1,0 +1,84 @@
+@* The finish: who is going to whom grouped by Caregiver in Team order, rows still with no one going, and the skipped rows to
+   go back to. Shown when every row is decided or skipped. *@
+
+<div class="finish-view">
+    <section class="finish" aria-labelledby="finish-h">
+        <h2 id="finish-h">All @Rows.Count talked about</h2>
+        <p>@Walk.DecidedCount decided@(Walk.SkippedCount > 0 ? $", {Walk.SkippedCount} skipped for now." : ".")</p>
+        <div class="finish-actions">
+            <a class="btn btn-primary" href="@SheetHref" data-enhance-nav="false"><Icon Name="print" /> Print Care sheet</a>
+            <button type="button" class="btn btn-quiet" @onclick="() => OnStartAgain.InvokeAsync()"><Icon Name="back" /> Start again from the top</button>
+        </div>
+    </section>
+
+    <section class="sheet" aria-labelledby="sheet-h">
+        <h2 id="sheet-h">Who is going to whom</h2>
+
+        @foreach (var caregiver in Caregivers)
+        {
+            var rows = Rows.Where(r => !Walk.IsSkipped(r.Key) && (r.LoggedTodayCaregiverId ?? r.GoingCaregiverId) == caregiver.PersonId).ToList();
+            @if (rows.Count > 0)
+            {
+                <div class="sheet-group">
+                    <h3>@caregiver.Name <span class="small muted">@rows.Count</span></h3>
+                    <ul class="sheet-rows">
+                        @foreach (var row in rows)
+                        {
+                            <li><FinishRow Row="row" /></li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+
+        @{
+            var unassigned = Rows.Where(r => !Walk.IsSkipped(r.Key) && r.GoingCaregiverId is null && !r.IsLoggedToday).ToList();
+        }
+        @if (unassigned.Count > 0)
+        {
+            <div class="sheet-group">
+                <h3>No one going yet</h3>
+                <ul class="sheet-rows">
+                    @foreach (var row in unassigned)
+                    {
+                        <li><FinishRow Row="row" /></li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @if (Walk.SkippedCount > 0)
+        {
+            <div class="sheet-group">
+                <h3>Skipped for now</h3>
+                <ul class="sheet-rows">
+                    @foreach (var row in Rows.Where(r => Walk.IsSkipped(r.Key)))
+                    {
+                        <li><FinishRow Row="row" /></li>
+                    }
+                </ul>
+                <button type="button" class="btn btn-secondary" @onclick="() => OnGoBackToSkipped.InvokeAsync()">Go back to these</button>
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>Every row of the agenda in walk order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CommitteeCareRow> Rows { get; set; } = [];
+
+    /// <summary>The Team's Caregivers in Team order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CareListCaregiver> Caregivers { get; set; } = [];
+
+    /// <summary>Where the meeting has got to.</summary>
+    [Parameter, EditorRequired] public AgendaWalk Walk { get; set; } = default!;
+
+    /// <summary>Where Print Care sheet leads.</summary>
+    [Parameter, EditorRequired] public string SheetHref { get; set; } = "";
+
+    /// <summary>Raised by Start again from the top.</summary>
+    [Parameter] public EventCallback OnStartAgain { get; set; }
+
+    /// <summary>Raised by Go back to these.</summary>
+    [Parameter] public EventCallback OnGoBackToSkipped { get; set; }
+}

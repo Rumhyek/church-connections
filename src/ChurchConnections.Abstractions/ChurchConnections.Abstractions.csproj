@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Service interfaces, the records they exchange, and enums. No logic, and no references. -->
+
+</Project>

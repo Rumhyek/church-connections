@@ -1,0 +1,48 @@
+@using ChurchConnections.Abstractions.Home
+@* A list of Home rows in one panel with lines between. An own row (the user's) names the Team and why it is the user's and
+   ends in a Log action that names whom it logs for. A plain row (a "No one going" row) shows the state and the reason
+   and has no Log action, since the user is deciding who goes and is not going. *@
+<ol class="people">
+    @foreach (var row in Rows)
+    {
+        <li class="person @(Plain ? "person-plain" : "")">
+            <div class="who">
+                @if (Plain)
+                {
+                    <a class="name" href="@AppAddress.Person(row.PersonId)">@row.Name</a>
+                    <p class="why">
+                        @if (row.IsNeed)
+                        {
+                            <span class="chip chip-highlight">Need</span>
+                        }
+                        else if (row.State is { } state)
+                        {
+                            <StateChip State="state" />
+                        }
+                        <span>@HomeWords.Why(row)</span>
+                    </p>
+                }
+                else
+                {
+                    <p class="who-line">
+                        <a class="name" href="@AppAddress.Person(row.PersonId)">@row.Name</a>
+                        <span class="team small muted">@HomeWords.TeamLabel(row)</span>
+                    </p>
+                    <p class="why">@HomeWords.Why(row)</p>
+                }
+            </div>
+            @if (!Plain)
+            {
+                <a class="btn btn-quiet log" href="@HomeWords.LogAddress(row)">Log<span class="visually-hidden"> a Connection with @row.Name</span></a>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    /// <summary>The rows to draw, in order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HomeRow> Rows { get; set; } = [];
+
+    /// <summary>Draws plain rows: the state and the reason, and no Log action.</summary>
+    [Parameter] public bool Plain { get; set; }
+}

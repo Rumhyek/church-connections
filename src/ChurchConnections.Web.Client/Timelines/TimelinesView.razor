@@ -1,0 +1,183 @@
+@* The Timelines page: a wall planner. Above it the controls (Who, Order, Span, the quiet chip and the line that states the
+   result); in it one row per Person and one column per month; beside it a card that holds the key until a mark is
+   selected and then that Connection, so the rows never move. Ordering and the quiet chip are worked out here over the rows
+   already loaded (TimelinePlanner), so changing them costs no trip to the Service; changing the set or the span asks again.
+   The page reads again, keeping its set, order, span and place, when told a Connection was logged, changed or removed. *@
+@implements IDisposable
+@inject IGetTimelineSetsService SetsService
+@inject IGetTimelinesService TablesService
+@inject ConnectionLoggedNotifier Logged
+
+<PageTitle>Timelines - Church Connections</PageTitle>
+
+<div class="page tb">
+    <header class="tb-head">
+        <h1 class="tb-h1">Timelines</h1>
+        <p class="muted">One square for each month. A blank stretch along a row is a quiet time.</p>
+    </header>
+
+    @if (sets is null)
+    {
+        <p class="muted" role="status">Loading.</p>
+    }
+    else
+    {
+        <TimelineControls Sets="sets" Current="set" Order="order" Span="span" QuietOnly="quietOnly" QuietCount="quietCount"
+                          ResultText="@ResultText"
+                          OnSetChosen="ChooseSetAsync" OnOrderChosen="ChooseOrder" OnSpanChosen="ChooseSpanAsync" OnQuietToggled="ToggleQuiet" />
+
+        <div class="tb-main" aria-busy="@(loading ? "true" : "false")">
+            <section class="tb-table-sec" aria-labelledby="rows-h">
+                <h2 id="rows-h" class="rows-h">@(table?.SetLabel ?? "")</h2>
+
+                @if (table is null)
+                {
+                    @if (!loading)
+                    {
+                        <div class="empty">
+                            <p>That set is not available.</p>
+                            <button type="button" class="btn btn-quiet" @onclick="() => ChooseSetAsync(sets.StartingSet)">Show the starting set</button>
+                        </div>
+                    }
+                }
+                else if (shown.Count == 0)
+                {
+                    <div class="empty">
+                        @if (quietOnly)
+                        {
+                            <p>Everyone in this set has had a Connection in the last @TimelinePlanner.QuietMonths months.</p>
+                            <button type="button" class="btn btn-quiet" @onclick="ToggleQuiet">Show everyone in the set</button>
+                        }
+                        else
+                        {
+                            <p>No Persons in this set.</p>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <TimelinePlannerTable Rows="shown" Months="table.Months" Today="table.Today" SetLabel="@table.SetLabel" HeadingId="rows-h"
+                                          SelectedConnectionId="selectedConnectionId" Expanded="expanded"
+                                          OnMarkSelected="SelectMark" OnMonthToggled="ToggleMonth" />
+                }
+            </section>
+
+            <aside class="side @(selectedConnectionId is not null ? "side-detail" : "")" aria-label="Key and selected Connection">
+                @if (selectedConnectionId is { } selected)
+                {
+                    <ConnectionDetail ConnectionId="selected" OnClose="CloseDetail" />
+                }
+                else
+                {
+                    <TimelineKey Kinds="sets.Kinds" MoodMayBeSeen="sets.MoodMayBeSeen" />
+                }
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    private TimelineSetList? sets;
+    private TimelineTable? table;
+    private TimelineSet set = TimelineSet.Everyone;
+    private int span = 12;
+    private TimelineOrder order = TimelineOrder.QuietestFirst;
+    private bool quietOnly;
+    private bool loading;
+    private int? selectedConnectionId;
+    private readonly HashSet<(int PersonId, int Column)> expanded = [];
+
+    // What the controls and the table show, worked out from the loaded rows whenever the table, the order or the chip changes.
+    private IReadOnlyList<TimelinePerson> shown = [];
+    private int quietCount;
+    private int withNothingCount;
+    private int readCounter;
+
+    private string ResultText => TimelinePlanner.ResultLine(table?.Rows.Count ?? 0, shown.Count, withNothingCount, span, quietOnly);
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Logged.ConnectionLogged += OnConnectionLogged;
+        sets = await SetsService.GetAsync();
+        set = sets.StartingSet;
+        span = sets.StartingSpanMonths;
+        await ReadTableAsync();
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Logged.ConnectionLogged -= OnConnectionLogged;
+
+    // The reader's set, order, span and place stay; only the rows are read again.
+    private void OnConnectionLogged() => _ = InvokeAsync(async () =>
+    {
+        await ReadTableAsync();
+        StateHasChanged();
+    });
+
+    private async Task ReadTableAsync()
+    {
+        var mine = ++readCounter;
+        loading = true;
+        var read = await TablesService.GetAsync(set, span);
+
+        // An answer to an older question, when the reader has asked again since, is thrown away.
+        if (mine != readCounter)
+        {
+            return;
+        }
+
+        table = read;
+        loading = false;
+        Recompute();
+    }
+
+    private void Recompute()
+    {
+        var rows = table?.Rows ?? [];
+        var months = table?.Months ?? [];
+        var quiet = months.Count == 0 ? [] : rows.Where(r => TimelinePlanner.IsQuiet(r, months)).ToList();
+        quietCount = quiet.Count;
+        withNothingCount = TimelinePlanner.CountWithNothing(rows);
+        shown = TimelinePlanner.Order(quietOnly ? quiet : rows, order);
+    }
+
+    private async Task ChooseSetAsync(TimelineSet chosen)
+    {
+        set = chosen;
+        selectedConnectionId = null;
+        expanded.Clear();
+        await ReadTableAsync();
+    }
+
+    private async Task ChooseSpanAsync(int months)
+    {
+        span = months;
+        expanded.Clear();
+        await ReadTableAsync();
+    }
+
+    private void ChooseOrder(TimelineOrder chosen)
+    {
+        order = chosen;
+        Recompute();
+    }
+
+    private void ToggleQuiet()
+    {
+        quietOnly = !quietOnly;
+        Recompute();
+    }
+
+    private void SelectMark(int connectionId) => selectedConnectionId = connectionId;
+
+    private void CloseDetail() => selectedConnectionId = null;
+
+    private void ToggleMonth((int PersonId, int Column) key)
+    {
+        if (!expanded.Remove(key))
+        {
+            expanded.Add(key);
+        }
+    }
+}

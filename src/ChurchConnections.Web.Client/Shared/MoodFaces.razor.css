@@ -1,0 +1,52 @@
+.mood {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.label {
+    font-weight: var(--font-weight-bold);
+}
+
+.anchor {
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.faces {
+    display: flex;
+    gap: var(--space-3);
+}
+
+.face {
+    --face-size: var(--target-min);
+    flex: none;
+    width: var(--face-size);
+    height: var(--face-size);
+    padding: 0;
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.large .face {
+    --face-size: calc(var(--target-min) + var(--space-2));
+}
+
+/* The chosen face is filled gold and ringed in indigo. The word beside the row says what it means. */
+.face[aria-pressed="true"] {
+    background: var(--color-highlight);
+    border: 3px solid var(--color-primary);
+}

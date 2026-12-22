@@ -1,0 +1,80 @@
+@using ChurchConnections.Abstractions.Insights
+@* The "How to read this" card: what each word on the page means, the church's own minimum and bands (read from the Service, never
+   typed here), and the limits ADR 0005 puts on Insights. Its one action is the link to the Rule in Settings, shown to an
+   Admin only because Settings is the Admin's alone. *@
+<aside class="side" aria-labelledby="ins-side-h">
+    <h2 id="ins-side-h" class="side-h">How to read this</h2>
+    <dl class="defs">
+        <div>
+            <dt>Lift</dt>
+            <dd>Departure minus Arrival, in faces: the apparent effect of one Connection. Bars start at zero, and a bar to the left of zero (with a minus sign) means people left lower than they arrived.</dd>
+        </div>
+        <div>
+            <dt>Arrival trend</dt>
+            <dd>How the Person seems to be doing over time: the Mood on Arrival, month by month, on the whole scale.</dd>
+            <dd>
+                <ul class="scale">
+                    @for (var face = 1; face <= 5; face++)
+                    {
+                        <li><MoodFace Value="face" Size="24" /><span class="visually-hidden">@face @InsightsWords.Anchor(face, Anchors)</span></li>
+                    }
+                </ul>
+                <span class="scale-ends small muted" aria-hidden="true"><span>@InsightsWords.Anchor(1, Anchors)</span><span>@InsightsWords.Anchor(5, Anchors)</span></span>
+            </dd>
+        </div>
+        <div>
+            <dt>Continuity</dt>
+            <dd>Who actually went, judged over each Person's last @Window completed Connections under the Rule: the Same Caregiver every time, a Small set (someone repeating), or Rotating (someone different each time). It is what happened, not what the Rule asks for.</dd>
+        </div>
+        <div>
+            <dt>Interval</dt>
+            <dd>How often Connections actually happened. On time: not late at all. A little late: up to @LittleLate late. Very late: more than that.</dd>
+        </div>
+        <div>
+            <dt>At least @Minimum Connections</dt>
+            <dd>
+                <span class="nyet-key" aria-hidden="true"><InsightsNotEnough /></span>
+                A comparison needs @Minimum Connections with Mood. Fewer shows its count and "Not enough yet", never a bar or a line.
+            </dd>
+        </div>
+        <div>
+            <dt>Shared scales</dt>
+            <dd>Both Lift charts use one scale and both Arrival trend charts another, so Continuity and Interval compare directly.</dd>
+        </div>
+        <div>
+            <dt>Coverage</dt>
+            <dd>Counted once a month from the day the app went live. A month nobody counted is a gap. The Uncovered chart is for the whole church.</dd>
+        </div>
+    </dl>
+    <p class="limits">One congregation produces small numbers, and the faces are subjective. Insights shows patterns worth discussing, not proof. A Person's stated Preference always outranks an inferred pattern.</p>
+    <p class="small muted">Insights never changes a Rule. You read, then decide.</p>
+    @if (SettingsHref is not null)
+    {
+        <a class="btn btn-quiet" href="@SettingsHref"><Icon Name="settings" Size="20" /><span>@InsightsWords.OpenInSettings</span></a>
+    }
+</aside>
+
+@code {
+    /// <summary>The church's minimum count of Connections with Mood behind a comparison.</summary>
+    [Parameter, EditorRequired] public int Minimum { get; set; }
+
+    /// <summary>The church's share of an Interval that is "a little late", as a whole percent.</summary>
+    [Parameter, EditorRequired] public int LateBandPercent { get; set; }
+
+    /// <summary>The number of last Connections Continuity is judged over.</summary>
+    [Parameter, EditorRequired] public int Window { get; set; }
+
+    /// <summary>The church's five Anchor phrases, face 1 first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Anchors { get; set; } = [];
+
+    /// <summary>The address of the Rule in Settings, or <see langword="null"/> for someone who may not open Settings, who then sees no link.</summary>
+    [Parameter] public string? SettingsHref { get; set; }
+
+    private string LittleLate => LateBandPercent switch
+    {
+        50 => "half an Interval",
+        100 => "a whole Interval",
+        200 => "two Intervals",
+        _ => $"{LateBandPercent}% of an Interval",
+    };
+}

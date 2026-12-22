@@ -1,0 +1,55 @@
+@* The key to the Timelines table: one line for each Kind the church has, then hollow for attempted, slash for declined,
+   the Mood dot (only for a reader who may see Mood), the Circumstance band and the empty-month dot, and a closing line
+   saying the table can be pressed. Nothing here assumes there are four Kinds. *@
+
+<h2 id="key-h" class="side-h">Key</h2>
+<ul class="key" aria-labelledby="key-h">
+    @foreach (var kind in Kinds)
+    {
+        <li>
+            <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false">
+                <KindMark Picture="kind.Picture" Color="kind.Color" />
+            </svg>
+            <span>@kind.Name</span>
+        </li>
+    }
+    @if (Kinds.Count > 0)
+    {
+        <li>
+            <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false">
+                <KindMark Picture="Kinds[0].Picture" Color="Kinds[0].Color" Outcome="Outcome.Attempted" />
+            </svg>
+            <span>Hollow: attempted</span>
+        </li>
+        <li>
+            <svg width="26" height="26" viewBox="-13 -13 26 26" aria-hidden="true" focusable="false">
+                <KindMark Picture="Kinds[0].Picture" Color="Kinds[0].Color" Outcome="Outcome.Declined" />
+            </svg>
+            <span>Slash: declined</span>
+        </li>
+    }
+    @if (MoodMayBeSeen)
+    {
+        <li>
+            <svg width="26" height="26" aria-hidden="true" focusable="false"><circle class="mood" cx="13" cy="13" r="5" /></svg>
+            <span>Mood recorded</span>
+        </li>
+    }
+    <li>
+        <svg width="26" height="26" aria-hidden="true" focusable="false"><rect class="key-band" x="0" y="10" width="26" height="6" rx="3" /></svg>
+        <span>Circumstance</span>
+    </li>
+    <li>
+        <svg width="26" height="26" aria-hidden="true" focusable="false"><circle class="key-none" cx="13" cy="13" r="2" /></svg>
+        <span>No Connection that month</span>
+    </li>
+</ul>
+<p class="hint small muted">Select a mark to see that Connection. Select a name to open the Person.</p>
+
+@code {
+    /// <summary>The church's Kinds, in the church's order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TimelineKindKey> Kinds { get; set; } = [];
+
+    /// <summary>Whether the reader may see Mood, so the key lists the Mood dot.</summary>
+    [Parameter] public bool MoodMayBeSeen { get; set; }
+}

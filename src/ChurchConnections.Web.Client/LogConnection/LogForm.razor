@@ -1,0 +1,766 @@
+@* Log a Connection, "Pictures you tap": one screen, no steps, no dropdowns. Every choice is a row of large buttons with the
+   current answer already pressed, so the page reads top to bottom as a filled-in record: Who, Kind, When, Outcome, Mood,
+   one quiet line for the rest, and a Save that names what it saves. The same component is the Log page and the Log dialog;
+   see LogDialog and LogLink. Everything it knows comes from IGetLogConnectionFormService, and Domain decides the defaults,
+   who may be chosen as Caregiver and which Team the Connection is made for. *@
+@inject IGetLogConnectionFormService FormService
+@inject IFindVisiteeService FindService
+@inject ILogConnectionService LogService
+@inject IChangeConnectionService ChangeService
+@inject ConnectionLoggedNotifier Logged
+
+<div class="lc @(IsDialog ? "in-dialog" : null)">
+    @if (IsDialog)
+    {
+        <h2 class="lc-h1" id="lc-heading">@Heading</h2>
+    }
+    else
+    {
+        <h1 class="lc-h1" id="lc-heading">@Heading</h1>
+    }
+
+    @if (form is null)
+    {
+        <p class="muted" role="status">@(problem ?? "Loading.")</p>
+    }
+    else if (saved is not null && visitee is not null)
+    {
+        <section class="card saved" role="status" aria-labelledby="lc-saved-h">
+            <h2 id="lc-saved-h" class="saved-h"><Icon Name="check" Size="28" /> Saved</h2>
+            <p>@savedSentence</p>
+            @if (savedMood is not null)
+            {
+                <p class="small muted">@savedMood</p>
+            }
+            @foreach (var line in SavedLines)
+            {
+                <p class="small muted">@line</p>
+            }
+            <div class="row-buttons">
+                <button type="button" class="btn btn-primary" @onclick="LogAnother">Log another</button>
+                <a class="btn btn-quiet" href="@AppAddress.Person(visitee.PersonId)">Open @visitee.FirstName's page</a>
+                @if (IsDialog)
+                {
+                    <button type="button" class="btn btn-quiet" @onclick="Close">Close</button>
+                }
+                else
+                {
+                    <a class="btn btn-quiet" href="@AppAddress.Home">Back to Home</a>
+                }
+            </div>
+        </section>
+    }
+    else
+    {
+        @* ---------- Who ---------- *@
+        <section class="who" aria-labelledby="lc-who-h">
+            <h2 id="lc-who-h" class="visually-hidden">Visitee</h2>
+            @if (visitee is null || changing)
+            {
+                <div class="find">
+                    <label for="lc-find" class="label">Who did you connect with?</label>
+                    <div class="find-row">
+                        <input id="lc-find" type="search" placeholder="Type a name" autocomplete="off" @ref="searchBox"
+                               value="@search" @oninput="OnSearchInput" />
+                        @if (visitee is not null)
+                        {
+                            <button type="button" class="btn btn-quiet change" @onclick="CancelChange">Cancel</button>
+                        }
+                    </div>
+                    @if (search.Trim().Length == 0)
+                    {
+                        @if (form.YourDue.Count > 0)
+                        {
+                            <p class="label" id="lc-due-l">Yours, due now</p>
+                            <ul class="picks" aria-labelledby="lc-due-l">
+                                @foreach (var row in form.YourDue)
+                                {
+                                    var due = row;
+                                    <li>
+                                        <button type="button" class="pick" @onclick="() => ChooseDue(due)">
+                                            <span class="avatar" aria-hidden="true">@LogFormText.Initials(due.FullName)</span>
+                                            <span class="pick-text">
+                                                <strong>@due.FullName</strong>
+                                                <span class="pick-meta">
+                                                    @if (due.State is { } state)
+                                                    {
+                                                        <StateChip State="state" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="chip chip-highlight">Need</span>
+                                                    }
+                                                    <span class="small muted">@DueText(due) · @due.TeamName</span>
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    }
+                    else if (found.Count == 0)
+                    {
+                        <p class="small muted" role="status">No one by that name.</p>
+                    }
+                    else
+                    {
+                        <ul class="picks" aria-label="People found">
+                            @foreach (var match in found)
+                            {
+                                var person = match;
+                                <li>
+                                    <button type="button" class="pick" @onclick="() => ChooseVisitee(person.PersonId)">
+                                        <span class="avatar" aria-hidden="true">@LogFormText.Initials(person.FullName)</span>
+                                        <span class="pick-text">
+                                            <strong>@person.FullName</strong>
+                                            <span class="small muted">The @person.HouseholdName household</span>
+                                        </span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="who-head">
+                    <span class="avatar" aria-hidden="true">@LogFormText.Initials(visitee.FullName)</span>
+                    <p class="who-text">
+                        <strong class="who-name">@visitee.FullName</strong>
+                        <span class="small muted">The @visitee.HouseholdName household</span>
+                    </p>
+                    <button type="button" class="btn btn-quiet change" aria-label="Change the Visitee" @onclick="StartChange">Change</button>
+                </div>
+                @if (others.Count > 0)
+                {
+                    <div class="with" role="group" aria-labelledby="lc-with-l">
+                        <span class="with-label small muted" id="lc-with-l">With</span>
+                        @foreach (var member in others)
+                        {
+                            var other = member;
+                            var isIn = included.Contains(other.PersonId);
+                            <button type="button" class="chip-btn" aria-pressed="@(isIn ? "true" : "false")" @onclick="() => ToggleIncluded(other.PersonId)">
+                                <Icon Name="@(isIn ? "check" : "plus")" Size="18" />
+                                <span>@other.FirstName</span>
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        </section>
+
+        @* ---------- The rest of the form: dimmed and inert until a Visitee is chosen ---------- *@
+        <div class="body" inert="@(visitee is null)">
+            <section class="block" aria-labelledby="lc-kind-h">
+                <h2 id="lc-kind-h" class="label">Kind</h2>
+                <div class="tiles" style="--tiles: @Math.Max(1, Math.Min(Choices.Kinds.Count, 4))" role="group" aria-labelledby="lc-kind-h">
+                    @foreach (var k in Choices.Kinds)
+                    {
+                        var option = k;
+                        <button type="button" class="tile kind" style="--kind: var(@KindColors.Token(option.Color))" aria-pressed="@(kindId == option.Id ? "true" : "false")" @onclick="() => kindId = option.Id">
+                            <KindMark Picture="option.Picture" Color="option.Color" />
+                            <span>@option.Name</span>
+                            @if (kindId == option.Id)
+                            {
+                                <span class="tick" aria-hidden="true"><Icon Name="check" Size="14" /></span>
+                            }
+                        </button>
+                    }
+                </div>
+            </section>
+
+            <section class="block" aria-labelledby="lc-when-h">
+                <h2 id="lc-when-h" class="label">When</h2>
+                <div class="chips" role="group" aria-labelledby="lc-when-h">
+                    @foreach (var w in WhenChoices)
+                    {
+                        var value = w;
+                        <button type="button" class="chip-btn" aria-pressed="@(whenChoice == value ? "true" : "false")" @onclick="() => ChooseWhen(value)">
+                            @if (whenChoice == value)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>@value</span>
+                        </button>
+                    }
+                    @if (whenChoice == AnotherDay)
+                    {
+                        <label class="visually-hidden" for="lc-date">Date</label>
+                        <input id="lc-date" class="date" type="date" max="@IsoDate(form.Today)" value="@IsoDate(date)" @onchange="OnDateChanged" />
+                    }
+                </div>
+            </section>
+
+            <section class="block" aria-labelledby="lc-outcome-h">
+                <h2 id="lc-outcome-h" class="label">Outcome</h2>
+                <div class="tiles" style="--tiles: 3" role="group" aria-labelledby="lc-outcome-h">
+                    @foreach (var o in Outcomes)
+                    {
+                        var value = o;
+                        <button type="button" class="tile" aria-pressed="@(outcome == value ? "true" : "false")" @onclick="() => outcome = value">
+                            <KindMark Picture="Kind.Picture" Color="Kind.Color" Outcome="value" />
+                            <span>@value</span>
+                            @if (outcome == value)
+                            {
+                                <span class="tick" aria-hidden="true"><Icon Name="check" Size="14" /></span>
+                            }
+                        </button>
+                    }
+                </div>
+            </section>
+
+            @if (MoodApplies)
+            {
+                <section class="block" aria-labelledby="lc-mood-h">
+                    <h2 id="lc-mood-h" class="label">Mood <span class="opt">(optional)</span></h2>
+                    @if (OnBehalf)
+                    {
+                        <p class="small muted secondhand">Recorded as secondhand: you are logging for @CaregiverName.</p>
+                    }
+                    <div class="moods">
+                        <MoodFaces Label="On arrival" Anchors="Choices.MoodAnchors" Large="true" @bind-Value="arrival" />
+                        <MoodFaces Label="On leaving" Anchors="Choices.MoodAnchors" Large="true" @bind-Value="departure" />
+                    </div>
+                </section>
+            }
+
+            <section class="block rest" aria-labelledby="lc-rest-h">
+                <h2 id="lc-rest-h" class="visually-hidden">Caregiver, Reason and note</h2>
+                <div class="rest-line">
+                    <p class="rest-text">By <strong>@CaregiverWord</strong> · for <strong>@ReasonLabel</strong>@(NoteWritten ? " · with a note" : "")</p>
+                    <button type="button" class="btn btn-quiet change" aria-expanded="@(showRest ? "true" : "false")" aria-controls="lc-rest-panel" @onclick="() => showRest = !showRest">@(showRest ? "Done" : "Change")</button>
+                </div>
+                @if (showRest)
+                {
+                    <div id="lc-rest-panel" class="rest-panel">
+                        @if (CaregiverChoiceShown)
+                        {
+                            <div class="sub">
+                                <h3 id="lc-cg-h" class="label">Caregiver</h3>
+                                @foreach (var group in Choices.Caregivers)
+                                {
+                                    var groupId = $"lc-team-{group.TeamId}";
+                                    <p class="team-name small muted" id="@groupId">@group.TeamName</p>
+                                    <div class="chips" role="group" aria-labelledby="@groupId">
+                                        @foreach (var c in group.Caregivers)
+                                        {
+                                            var choice = c;
+                                            <button type="button" class="chip-btn" aria-pressed="@(caregiverId == choice.PersonId ? "true" : "false")" @onclick="() => ChooseCaregiver(choice)">
+                                                @if (caregiverId == choice.PersonId)
+                                                {
+                                                    <Icon Name="check" Size="18" />
+                                                }
+                                                <span>@choice.Name@(choice.IsCurrentUser ? " (you)" : "")</span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                                @if (OnBehalf)
+                                {
+                                    <p class="small muted secondhand">You are logging on behalf of @CaregiverName. Any Mood is recorded as secondhand.</p>
+                                }
+                            </div>
+                        }
+
+                        @if (TeamChoiceShown)
+                        {
+                            <div class="sub">
+                                <h3 id="lc-team-h" class="label">Team <span class="opt">the Connection was made for</span></h3>
+                                <div class="chips" role="group" aria-labelledby="lc-team-h">
+                                    @foreach (var t in teamChoices)
+                                    {
+                                        var team = t;
+                                        <button type="button" class="chip-btn" aria-pressed="@(teamId == team.TeamId ? "true" : "false")" @onclick="() => teamId = team.TeamId">
+                                            @if (teamId == team.TeamId)
+                                            {
+                                                <Icon Name="check" Size="18" />
+                                            }
+                                            <span>@team.Name</span>
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+
+                        <div class="sub">
+                            <h3 id="lc-reason-h" class="label">Reason</h3>
+                            <div class="chips" role="group" aria-labelledby="lc-reason-h">
+                                @foreach (var r in Choices.Reasons)
+                                {
+                                    var reason = r;
+                                    <button type="button" class="chip-btn" aria-pressed="@(reasonId == reason.Id ? "true" : "false")" @onclick="() => reasonId = reason.Id">
+                                        @if (reasonId == reason.Id)
+                                        {
+                                            <Icon Name="check" Size="18" />
+                                        }
+                                        <span>@reason.Label</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        @if (Choices.NotesEnabled)
+                        {
+                            <div class="sub note">
+                                <label for="lc-note" class="label">Note <span class="opt">optional</span></label>
+                                <textarea id="lc-note" rows="2" @bind="note" @bind:event="oninput" placeholder="Anything the Team should know"></textarea>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+
+        @if (problem is not null)
+        {
+            <p class="problem" role="alert">@problem</p>
+        }
+
+        @* ---------- Save: above the phone's bottom bar ---------- *@
+        <div class="save-bar">
+            <button type="button" class="btn btn-primary save" disabled="@(!CanSave)" @onclick="SaveAsync">
+                @if (CanSave)
+                {
+                    <Icon Name="check" Size="24" />
+                }
+                <span>@SaveLabel</span>
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private const string AnotherDay = "Another day";
+    private static readonly string[] WhenChoices = ["Today", "Yesterday", AnotherDay];
+    private static readonly Outcome[] Outcomes = [Outcome.Completed, Outcome.Attempted, Outcome.Declined];
+
+    /// <summary>Where the form starts from: nothing, a Person, a row, a Need or a Connection to correct. Read from the address by the page and the dialog; see <see cref="LogLink"/>.</summary>
+    [Parameter] public LogStart Start { get; set; } = LogStart.Empty;
+
+    /// <summary>Whether the form is in the Log dialog, which gives it a Close button after saving and a second-level heading.</summary>
+    [Parameter] public bool IsDialog { get; set; }
+
+    /// <summary>Raised when the person closes the form from its confirmation. The dialog closes itself.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Raised after a Connection was saved or changed, so the dialog knows the page behind has to show it.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private LogConnectionForm? form;
+    private LogStart? loadedStart;
+    private string? problem;
+    private bool saving;
+    private bool focusSearch;
+    private ElementReference searchBox;
+
+    private LogVisitee? visitee;
+    private List<LogVisitee> others = [];
+    private HashSet<int> included = [];
+    private string search = "";
+    private IReadOnlyList<LogVisitee> found = [];
+    private bool changing;
+    private int? caregiverId;
+    private int kindId;
+    private int reasonId;
+    private Outcome outcome = Outcome.Completed;
+    private DateOnly date;
+    private string whenChoice = "Today";
+    private int? arrival;
+    private int? departure;
+    private string note = "";
+    private int? teamId;
+    private bool teamIsFixed;
+    private IReadOnlyList<LogTeamChoice> teamChoices = [];
+    private int? ruleId;
+    private int? needId;
+    private int? connectionId;
+    private bool showRest;
+
+    private SavedConnection? saved;
+    private string savedSentence = "";
+    private string? savedMood;
+
+    private LogChoices Choices => form!.Choices;
+
+    private bool IsCorrection => connectionId is not null;
+
+    private string Heading => IsCorrection ? "Change a Connection" : "Log a Connection";
+
+    private LogKindChoice Kind => Choices.Kinds.FirstOrDefault(k => k.Id == kindId) ?? Choices.Kinds[0];
+
+    private bool MoodApplies => Kind.OffersMood && outcome == Outcome.Completed;
+
+    private bool OnBehalf => caregiverId is not null && caregiverId != Choices.CurrentPersonId;
+
+    private IEnumerable<LogCaregiverChoice> AllowedCaregivers => Choices.Caregivers.SelectMany(g => g.Caregivers).DistinctBy(c => c.PersonId);
+
+    private string CaregiverName => AllowedCaregivers.FirstOrDefault(c => c.PersonId == caregiverId)?.Name ?? "";
+
+    private string CaregiverWord => caregiverId is null ? "no one yet" : OnBehalf ? CaregiverName : "you";
+
+    private string ReasonLabel => Choices.Reasons.FirstOrDefault(r => r.Id == reasonId)?.Label ?? "";
+
+    private bool NoteWritten => Choices.NotesEnabled && note.Trim().Length > 0;
+
+    // The Caregiver is chosen only when there is a choice: a caller who may log only for themselves is never asked.
+    private bool CaregiverChoiceShown => AllowedCaregivers.Count() > 1;
+
+    // The Team is asked for only when the Connection satisfies neither a Rule nor a Need and the Caregiver is on more than one Team.
+    private bool TeamChoiceShown => !teamIsFixed && teamChoices.Count > 1;
+
+    private bool CanSave => visitee is not null && !changing && !saving && caregiverId is not null && teamId is not null;
+
+    private string SaveLabel
+    {
+        get
+        {
+            if (visitee is null || changing)
+            {
+                return "Choose a Visitee to save";
+            }
+
+            if (IsCorrection)
+            {
+                return "Save changes";
+            }
+
+            if (caregiverId is null)
+            {
+                return "Choose a Caregiver to save";
+            }
+
+            if (teamId is null)
+            {
+                return "Choose a Team to save";
+            }
+
+            return LogFormText.SaveLabel(outcome, Kind.Name, LogFormText.Who(visitee, others, included));
+        }
+    }
+
+    private IEnumerable<string> SavedLines
+    {
+        get
+        {
+            if (saved is null)
+            {
+                yield break;
+            }
+
+            if (saved.TeamsNowShowingDone.Count > 0)
+            {
+                var teams = string.Join(" and ", saved.TeamsNowShowingDone.Select(t => t.TeamName));
+                yield return saved.TeamsNowShowingDone.Count == 1 ? $"The {teams} list now shows it done." : $"The {teams} lists now show it done.";
+            }
+
+            if (saved.ClosedNeedId is not null)
+            {
+                yield return "The Need is closed.";
+            }
+
+            if (saved.ReopenedNeedId is not null)
+            {
+                yield return "The Need is open again.";
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedStart != Start)
+        {
+            loadedStart = Start;
+            await LoadAsync(Start);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusSearch)
+        {
+            focusSearch = false;
+            try
+            {
+                await searchBox.FocusAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // The search is not on the page any more.
+            }
+        }
+    }
+
+    private async Task LoadAsync(LogStart start)
+    {
+        problem = null;
+        saved = null;
+        try
+        {
+            form = await FormService.GetAsync(start);
+        }
+        catch (NotPermittedException)
+        {
+            form = null;
+            problem = "You may not log Connections.";
+            return;
+        }
+        catch (InvalidConnectionException exception)
+        {
+            form = null;
+            problem = exception.Message;
+            return;
+        }
+
+        Reset();
+        if (form.Prefill is { } prefill)
+        {
+            ApplyPrefill(prefill);
+        }
+        else
+        {
+            focusSearch = true;
+        }
+    }
+
+    private void Reset()
+    {
+        visitee = null;
+        others = [];
+        included = [];
+        search = "";
+        found = [];
+        changing = false;
+        caregiverId = null;
+        kindId = (Choices.Kinds.FirstOrDefault(k => k.Name == "Visit") ?? Choices.Kinds[0]).Id;
+        reasonId = Choices.Reasons.Count > 0 ? Choices.Reasons[0].Id : 0;
+        outcome = Outcome.Completed;
+        date = form!.Today;
+        whenChoice = "Today";
+        arrival = departure = null;
+        note = "";
+        teamId = null;
+        teamIsFixed = false;
+        teamChoices = [];
+        ruleId = needId = connectionId = null;
+        showRest = false;
+    }
+
+    private void ApplyPrefill(LogPrefill prefill)
+    {
+        ApplyVisitee(prefill);
+        caregiverId = prefill.CaregiverId;
+        kindId = prefill.KindId;
+        reasonId = prefill.ReasonId;
+        outcome = prefill.Outcome;
+        date = prefill.Date;
+        whenChoice = date == form!.Today ? "Today" : date == form.Today.AddDays(-1) ? "Yesterday" : AnotherDay;
+        arrival = prefill.ArrivalFace;
+        departure = prefill.DepartureFace;
+        note = prefill.Note ?? "";
+        teamId = prefill.TeamId;
+        teamIsFixed = prefill.TeamIsFixed;
+        teamChoices = prefill.TeamChoices;
+        ruleId = prefill.RuleId;
+        needId = prefill.NeedId;
+        connectionId = prefill.ConnectionId;
+
+        // The question is seen: the panel opens by itself when a Team has to be chosen.
+        showRest = TeamChoiceShown && teamId is null;
+    }
+
+    private void ApplyVisitee(LogPrefill prefill)
+    {
+        visitee = prefill.Visitee;
+        others = prefill.OtherMembers.ToList();
+        included = prefill.IncludedPersonIds.ToHashSet();
+        changing = false;
+        search = "";
+        found = [];
+    }
+
+    private async Task ChooseVisitee(int personId) => await ChooseAsync(LogStart.ForPerson(personId));
+
+    private async Task ChooseDue(LogDueVisitee due) =>
+        await ChooseAsync(due.NeedId is { } need ? LogStart.ForNeed(need) : LogStart.ForRow(due.PersonId, due.RuleId!.Value));
+
+    // Choosing a Visitee asks Domain for the pre-fill that goes with them, so the Caregiver, Kind, Reason and Team follow the row.
+    private async Task ChooseAsync(LogStart start)
+    {
+        problem = null;
+        try
+        {
+            var chosen = await FormService.GetAsync(start);
+            if (chosen.Prefill is not { } prefill)
+            {
+                return;
+            }
+
+            if (IsCorrection)
+            {
+                // A correction keeps its own answers and only changes who it was with.
+                ApplyVisitee(prefill);
+                return;
+            }
+
+            form = chosen;
+            ApplyPrefill(prefill);
+        }
+        catch (InvalidConnectionException exception)
+        {
+            problem = exception.Message;
+        }
+        catch (NotPermittedException)
+        {
+            problem = "You may not do this.";
+        }
+    }
+
+    private void StartChange()
+    {
+        changing = true;
+        search = "";
+        found = [];
+        focusSearch = true;
+    }
+
+    private void CancelChange()
+    {
+        changing = false;
+        search = "";
+        found = [];
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs args)
+    {
+        search = args.Value?.ToString() ?? "";
+        var text = search.Trim();
+        if (text.Length == 0)
+        {
+            found = [];
+            return;
+        }
+
+        var results = await FindService.FindAsync(text);
+        // Typing went on while the search ran: only the answer to the latest text is shown.
+        if (text == search.Trim())
+        {
+            found = results;
+        }
+    }
+
+    private void ToggleIncluded(int personId)
+    {
+        if (!included.Remove(personId))
+        {
+            included.Add(personId);
+        }
+    }
+
+    private void ChooseWhen(string choice)
+    {
+        whenChoice = choice;
+        var today = form!.Today;
+        date = choice switch
+        {
+            "Today" => today,
+            "Yesterday" => today.AddDays(-1),
+            // Another day starts two days back when the date was today or yesterday, so it is not one of the two buttons already offered.
+            _ => date >= today.AddDays(-1) ? today.AddDays(-2) : date,
+        };
+    }
+
+    private void OnDateChanged(ChangeEventArgs args)
+    {
+        if (DateOnly.TryParseExact(args.Value?.ToString(), "yyyy-MM-dd", out var chosen) && chosen <= form!.Today)
+        {
+            date = chosen;
+        }
+    }
+
+    private void ChooseCaregiver(LogCaregiverChoice choice)
+    {
+        caregiverId = choice.PersonId;
+        if (teamIsFixed)
+        {
+            return;
+        }
+
+        // Changing the Caregiver offers that Caregiver's Teams afresh.
+        teamChoices = choice.Teams;
+        teamId = teamChoices.Count == 1 ? teamChoices[0].TeamId : teamChoices.Any(t => t.TeamId == teamId) ? teamId : null;
+        showRest = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanSave || visitee is null || caregiverId is not { } caregiver || teamId is not { } team)
+        {
+            return;
+        }
+
+        saving = true;
+        problem = null;
+        var visiteeIds = new[] { visitee.PersonId }.Concat(others.Where(o => included.Contains(o.PersonId)).Select(o => o.PersonId)).ToList();
+        var withMood = MoodApplies;
+        var noteToSend = Choices.NotesEnabled && note.Trim().Length > 0 ? note.Trim() : null;
+        try
+        {
+            saved = connectionId is { } existing
+                ? await ChangeService.ChangeAsync(new ChangeConnectionRequest(
+                    existing, visiteeIds, caregiver, date, kindId, reasonId, outcome, withMood ? arrival : null, withMood ? departure : null, noteToSend, team))
+                : await LogService.LogAsync(new LogConnectionRequest(
+                    visiteeIds, caregiver, date, kindId, reasonId, outcome, withMood ? arrival : null, withMood ? departure : null, noteToSend,
+                    ruleId, needId, team));
+        }
+        catch (InvalidConnectionException exception)
+        {
+            problem = exception.Message;
+            saving = false;
+            return;
+        }
+        catch (NotPermittedException)
+        {
+            problem = "You may not save this Connection.";
+            saving = false;
+            return;
+        }
+
+        savedSentence = $"{LogFormText.KindPhrase(outcome, Kind.Name)} with {LogFormText.Who(visitee, others, included)} by {CaregiverWord}, {DateWords.Full(date)}.";
+        savedMood = withMood && (arrival is not null || departure is not null) ? MoodSentence() : null;
+        saving = false;
+        Logged.Notify();
+        await OnSaved.InvokeAsync();
+    }
+
+    private string MoodSentence()
+    {
+        var parts = new List<string>();
+        if (arrival is { } a)
+        {
+            parts.Add($"{Choices.MoodAnchors[a - 1]} on arrival");
+        }
+
+        if (departure is { } d)
+        {
+            parts.Add($"{Choices.MoodAnchors[d - 1]} on leaving");
+        }
+
+        return $"Mood: {string.Join(", ", parts)}{(OnBehalf ? " (secondhand)" : "")}.";
+    }
+
+    private async Task LogAnother()
+    {
+        loadedStart = LogStart.Empty;
+        await LoadAsync(LogStart.Empty);
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private static string DueText(LogDueVisitee due) => due.DaysUntilDue is { } days ? DayWords.Due(days) : "Asked for";
+
+    private static string IsoDate(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}

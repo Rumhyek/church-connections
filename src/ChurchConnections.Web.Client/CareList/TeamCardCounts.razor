@@ -1,0 +1,12 @@
+@* The four counts on a Team's card, with the same shapes and words as everywhere else. *@
+<div class="counts">
+    <span class="chip chip-highlight">Needs @Team.NeedCount</span>
+    <StateChip State="CareState.Overdue" Count="@Team.OverdueCount" />
+    <StateChip State="CareState.DueSoon" Count="@Team.DueSoonCount" />
+    <StateChip State="CareState.Current" Count="@Team.CurrentCount" />
+</div>
+
+@code {
+    /// <summary>The card whose counts are drawn.</summary>
+    [Parameter, EditorRequired] public CareListTeamCard Team { get; set; } = default!;
+}

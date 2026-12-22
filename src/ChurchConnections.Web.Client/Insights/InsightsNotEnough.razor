@@ -1,0 +1,16 @@
+@* The hatched placeholder that stands in place of a bar or a line a group has too few Connections to earn. Hatching and
+   words, never color alone. *@
+<span class="@(Fill ? "nyet nyet-fill" : "nyet")">
+    @if (!string.IsNullOrEmpty(Text))
+    {
+        <span class="nyet-text">@Text</span>
+    }
+</span>
+
+@code {
+    /// <summary>The words on the placeholder. Leave empty for the bare hatching shown in the card's key.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Whether the placeholder fills its parent's box, as on a chart's plot, instead of sitting inline.</summary>
+    [Parameter] public bool Fill { get; set; }
+}
