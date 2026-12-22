@@ -92,7 +92,7 @@ public static class HomeWords
     /// <param name="row">The row.</param>
     /// <returns>For example "Elders" or "We Care Committee · your Assignment".</returns>
     public static string TeamLabel(HomeRow row) =>
-        row.Team.Type == TeamType.Committee && !row.IsStandingAssignment ? $"{row.Team.Name} · your Assignment" : row.Team.Name;
+        row.Team.Type == TeamType.Committee && row.IsAssignment ? $"{row.Team.Name} · your Assignment" : row.Team.Name;
 
     /// <summary>Why a row is there, in plain words.</summary>
     /// <param name="row">The row.</param>

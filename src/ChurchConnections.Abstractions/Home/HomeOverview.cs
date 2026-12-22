@@ -35,6 +35,7 @@ public sealed record HomeGreeting(string? FirstName, DateOnly Today, IReadOnlyLi
 /// <param name="PersonId">The Person whose page the name opens and whom Log is pre-filled with: the Person, or the first Person of a Household.</param>
 /// <param name="Team">The Team the row is on.</param>
 /// <param name="IsStandingAssignment">Whether the row is the user's by Standing assignment and not by Assignment. Meaningful on the user's own rows.</param>
+/// <param name="IsAssignment">Whether the row is somebody's by an Assignment, and so "your Assignment" is true of it on the user's own rows. A row that is the user's only because they logged its Connection, or one nobody is going on, is neither.</param>
 /// <param name="IsNeed">Whether the row is an open Need and not a Rule's row.</param>
 /// <param name="State">The state under the Rule, or <see langword="null"/> for a Need.</param>
 /// <param name="RuleId">The Rule, or <see langword="null"/> for a Need.</param>
@@ -51,6 +52,7 @@ public sealed record HomeRow(
     int PersonId,
     HomeTeam Team,
     bool IsStandingAssignment,
+    bool IsAssignment,
     bool IsNeed,
     CareState? State,
     int? RuleId,

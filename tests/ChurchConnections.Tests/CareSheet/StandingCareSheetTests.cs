@@ -122,6 +122,22 @@ public class StandingCareSheetTests : CareSheetTest
     }
 
     [Fact]
+    public async Task A_Need_nobody_holds_prints_on_a_No_Caregiver_yet_sheet_after_the_Caregivers_and_not_in_the_Household_summary()
+    {
+        var scene = await StandingSceneAsync();
+        var (_, members) = await AddHouseholdAsync(scene.Church, "Unheld", "Gus");
+        var need = await AddNeedAsync(scene.Church, members[0], scene.Team, "Needs a ride");
+
+        var sheets = await GetAsAdminAsync(scene.Church, scene.Team);
+
+        Assert.Equal(["Ada Wrenfield", "Ben Yarrowby", "Cara Zellmoor", "No Caregiver yet"], sheets.Sheets.Select(s => s.Title).ToArray());
+        var nobody = sheets.Sheets[^1];
+        Assert.Equal([$"need:{need}"], KeysOf(nobody, PrintedGroupKind.Needs));
+        Assert.Equal(1, nobody.Counts.Needs);
+        Assert.DoesNotContain(sheets.Summary!, l => l.IsNoCaregiver);
+    }
+
+    [Fact]
     public async Task A_Standing_Team_with_one_Caregiver_prints_one_sheet_for_the_Team_and_no_summary()
     {
         var church = await NewChurchAsync();

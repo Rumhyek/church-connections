@@ -80,9 +80,20 @@ public sealed class GetCareSheetService(
                 lines.Add(Line(name, list.Rows, noCaregiver: false));
             }
 
-            if (standing.NoCaregiver is { } nobody && nobody.Rows.Any(r => r.Rank != CareRank.Need))
+            if (standing.NoCaregiver is { } nobody)
             {
-                lines.Add(Line(NoCaregiverName, nobody.Rows, noCaregiver: true));
+                // Households nobody holds are a summary line to settle at the table, not a visit to print. A Need is a visit
+                // someone has asked for, so one that nobody holds has a sheet of its own and cannot be lost on paper.
+                if (nobody.Rows.Any(r => r.Rank != CareRank.Need))
+                {
+                    lines.Add(Line(NoCaregiverName, nobody.Rows, noCaregiver: true));
+                }
+
+                var needs = nobody.Rows.Where(r => r.Rank == CareRank.Need).ToList();
+                if (needs.Count > 0)
+                {
+                    sheets.Add(new PrintedSheet(NoCaregiverName, teamName, Counts(needs, alwaysShowNeeds: false), false, Groups(needs, row => EntryOf(row, false))));
+                }
             }
 
             summary = lines;
