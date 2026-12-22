@@ -1,0 +1,62 @@
+@inject IGetTimelineLengthService GetService
+@inject ISaveTimelineLengthService SaveService
+
+@* The Timeline length section: one choice that applies on choosing, with no Save, as in the prototype's Settings variant A.
+   Every Timeline in the app reads the same value. *@
+
+<section class="sec">
+    <SettingsHeading Title="Timeline length" Description="How far back every Timeline looks: on the Care list, My visits, a Person's page, the Care sheet and Timelines." />
+
+    @if (months is null)
+    {
+        <p class="muted">Loading the Timeline length.</p>
+    }
+    else
+    {
+        <div class="card">
+            <fieldset class="choices">
+                <legend class="field-label">Show the last</legend>
+                <div class="options">
+                    @foreach (var choice in TimelineLengthChoices.Months)
+                    {
+                        var value = choice;
+                        <label class="option">
+                            <input type="radio" name="timeline-months" value="@value" checked="@(months == value)" @onchange="() => ChooseAsync(value)" />
+                            <span>@(value == TimelineLengthChoices.Usual ? $"{value} months (usual)" : $"{value} months")</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+            <p class="small muted">Changes at once for everyone. Longer shows more history but makes each mark smaller.</p>
+            @foreach (var problem in problems)
+            {
+                <p class="error"><Icon Name="warning" Size="20" /> <span>@problem</span></p>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private int? months;
+    private IReadOnlyList<string> problems = [];
+
+    /// <summary>The frame's context, for confirming the change.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => months = await GetService.GetAsync();
+
+    private async Task ChooseAsync(int value)
+    {
+        var result = await SaveService.SaveAsync(value);
+        problems = result.Problems;
+        if (result.IsSaved)
+        {
+            months = value;
+            if (Frame is not null)
+            {
+                await Frame.ReportChangeAsync($"Timelines now show the last {value} months.");
+            }
+        }
+    }
+}

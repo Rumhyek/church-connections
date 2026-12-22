@@ -1,0 +1,118 @@
+@inject IGetMoodSettingsService GetService
+@inject ISaveMoodSettingsService SaveService
+
+@* The Mood section: the Anchor wording of the five faces with a preview of what a Caregiver sees, and which Kinds offer Mood.
+   One Save for the section; leaving it discards unsaved changes (docs/workflows.md, "8. Settings"; the prototype's Settings
+   variant A is the reference). There are always five faces: only the words change. *@
+
+<section class="sec">
+    <SettingsHeading Title="Mood" Description="Mood is always optional: the Caregiver's impression of how the Visitee seemed, on five faces. Each face has a short anchor so different Caregivers mean roughly the same thing by it." />
+
+    @if (anchors is null || kinds is null)
+    {
+        <p class="muted">Loading Mood.</p>
+    }
+    else
+    {
+        <section class="card" aria-labelledby="mood-anchors-h">
+            <h3 id="mood-anchors-h" class="card-h">Anchor wording</h3>
+            <ol class="anchors">
+                @for (var i = 0; i < anchors.Length; i++)
+                {
+                    var index = i;
+                    <li class="anchor">
+                        <label class="anchor-label" for="@($"mood-anchor-{index}")">
+                            <MoodFace Value="@(index + 1)" Size="40" />
+                            <span>Face @(index + 1)</span>
+                        </label>
+                        <input id="@($"mood-anchor-{index}")" type="text" autocomplete="off" @bind="anchors[index]" @bind:event="oninput" />
+                    </li>
+                }
+            </ol>
+            <div class="face-preview">
+                <p class="small muted">What a Caregiver sees when logging:</p>
+                <ul class="faces" aria-hidden="true">
+                    @for (var i = 0; i < anchors.Length; i++)
+                    {
+                        <li><MoodFace Value="@(i + 1)" Size="40" /><span>@anchors[i]</span></li>
+                    }
+                </ul>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="mood-kinds-h">
+            <h3 id="mood-kinds-h" class="card-h">Kinds that offer Mood</h3>
+            <fieldset class="choices">
+                <legend class="small muted">Tick the Kinds where the Caregiver is asked for an Arrival and a Departure face.</legend>
+                <div class="checks">
+                    @foreach (var kind in kinds)
+                    {
+                        var id = kind.Id;
+                        <label class="check">
+                            <input type="checkbox" checked="@offering.Contains(id)" @onchange="e => Toggle(id, e)" />
+                            <KindMark Picture="kind.Picture" Color="kind.Color" />
+                            <span>@kind.Name</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+            @if (offering.Count == 0)
+            {
+                <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                    <p><strong>No Kind offers Mood.</strong> No Caregiver will be asked, and Insights will have nothing new to show.</p>
+                </SettingsCallout>
+            }
+        </section>
+
+        @foreach (var problem in problems)
+        {
+            <p class="error"><Icon Name="warning" Size="20" /> <span>@problem</span></p>
+        }
+
+        <div class="actions">
+            <button type="button" class="btn btn-primary" @onclick="SaveAsync"><Icon Name="check" /> Save</button>
+        </div>
+    }
+</section>
+
+@code {
+    private string[]? anchors;
+    private IReadOnlyList<MoodKindChoice>? kinds;
+    private readonly HashSet<int> offering = [];
+    private IReadOnlyList<string> problems = [];
+
+    /// <summary>The frame's context, for confirming a save.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await GetService.GetAsync();
+        anchors = settings.Anchors.ToArray();
+        kinds = settings.Kinds;
+        offering.Clear();
+        offering.UnionWith(settings.Kinds.Where(k => k.OffersMood).Select(k => k.Id));
+    }
+
+    private void Toggle(int kindId, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            offering.Add(kindId);
+        }
+        else
+        {
+            offering.Remove(kindId);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var result = await SaveService.SaveAsync(new MoodSettingsDraft(anchors!, offering.ToList()));
+        problems = result.Problems;
+        if (result.IsSaved && Frame is not null)
+        {
+            await Frame.ReportChangeAsync("Mood settings saved.");
+        }
+    }
+}

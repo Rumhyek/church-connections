@@ -350,4 +350,23 @@ public class ConfirmImportTests : ImportTest
         Assert.Equal(email, await after.Logins.Where(l => l.Id == church.AdminLoginId).Select(l => l.Email).SingleAsync());
         Assert.Equal("555-0777", (await PersonAsync(church, "P100")).Phone);
     }
+
+    [Fact]
+    public async Task A_Membership_status_an_Import_text_maps_to_cannot_be_removed_in_Lists()
+    {
+        var church = await NewChurchAsync();
+        var admin = AdminSession(church);
+        var lists = admin.Scope.GetRequiredService<Abstractions.Settings.IGetListsService>();
+        Assert.True((await lists.GetAsync()).MembershipStatuses.Single(x => x.Name == "Moved away").CanRemove);
+
+        // Nobody holds the status: only the remembered mapping from the text "Moved away" refers to it.
+        await admin.ConfirmAsync(Csv(Header, "P1,Ada,Quillfeather,,,H1,Quillfeather,1 Lantern Row,Moved away"));
+        await using (var context = church.Context())
+        {
+            context.Persons.RemoveRange(await context.Persons.ToListAsync());
+            await context.SaveChangesAsync();
+        }
+
+        Assert.False((await lists.GetAsync()).MembershipStatuses.Single(x => x.Name == "Moved away").CanRemove);
+    }
 }

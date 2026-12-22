@@ -4,7 +4,7 @@ using ChurchConnections.Domain.Data;
 namespace ChurchConnections.Domain.Settings;
 
 /// <summary>How a Connection was made: visit, call, card and so on. A configurable list.</summary>
-public class Kind : IChurchScoped, ISoftDeletable
+public class Kind : IChurchScoped, IConfiguredWord
 {
     /// <summary>The Kind's identifier.</summary>
     public int Id { get; set; }

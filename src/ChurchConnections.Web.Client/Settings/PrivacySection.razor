@@ -1,0 +1,163 @@
+@inject IGetPrivacySettingsService GetService
+@inject ISavePrivacySettingsService SaveService
+
+@* The Privacy section: the notes switch and a table with a row per field, a column per Role, one more column for a Team's
+   Coordinator, and a Prints column (docs/workflows.md, "8. Settings"; the prototype's Settings variant A is the reference,
+   with the docs' rows and the Team Coordinator column in place of the prototype's). One Save for the whole section. The
+   Team Coordinator column is not a Role: it applies only to Persons on the Coordinator's own Teams. This section only
+   records the settings; Domain enforces them wherever data is read. *@
+
+<section class="sec">
+    <SettingsHeading Title="Privacy" Description="Who sees each kind of detail, and what goes on a printed Care sheet." />
+
+    @if (roles is null || fields is null)
+    {
+        <p class="muted">Loading Privacy.</p>
+    }
+    else
+    {
+        <section class="card" aria-labelledby="privacy-notes-h">
+            <h3 id="privacy-notes-h" class="card-h">Notes on Connections</h3>
+            <label class="check">
+                <input type="checkbox" @bind="notesOn" />
+                <span>Allow a short note on each Connection</span>
+            </label>
+            <p class="small muted">@(notesOn
+                ? "Notes are on. Caregivers and Coordinators can add a note when logging."
+                : "Notes are off. Nobody can add a note, and existing notes stay hidden until notes are turned on.")</p>
+        </section>
+
+        <section class="card" aria-labelledby="privacy-fields-h">
+            <h3 id="privacy-fields-h" class="card-h">Who sees each field</h3>
+            <p class="small muted">Tick a Role to let it see the field. The Admin always sees everything.</p>
+            <div class="scroll">
+                <table class="tbl matrix">
+                    <thead>
+                        <tr>
+                            <th scope="col">Field</th>
+                            @foreach (var role in roles)
+                            {
+                                <th scope="col" class="c">@role.Name</th>
+                            }
+                            <th scope="col" class="c coordinator">
+                                Team Coordinator
+                                <span class="column-note">Not a Role. Applies only to Persons on the Coordinator's own Teams.</span>
+                            </th>
+                            <th scope="col" class="c prints">Prints</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in fields)
+                        {
+                            var field = item;
+                            var off = field.BuiltIn == BuiltInField.Note && !notesOn;
+                            <tr class="@(off ? "is-off" : null)">
+                                <th scope="row" class="row-name">
+                                    @field.Name
+                                    @if (off)
+                                    {
+                                        <span class="small muted"> (Notes are off)</span>
+                                    }
+                                </th>
+                                @foreach (var role in roles)
+                                {
+                                    var roleId = role.Id;
+                                    <td class="c">
+                                        <label class="cell-check">
+                                            <input type="checkbox" checked="@(role.IsAdmin || field.RoleIds.Contains(roleId))" disabled="@(role.IsAdmin || off)" @onchange="e => ToggleRole(field, roleId, e)" />
+                                            <span class="visually-hidden">@role.Name sees @field.Name</span>
+                                        </label>
+                                    </td>
+                                }
+                                <td class="c coordinator">
+                                    <label class="cell-check">
+                                        <input type="checkbox" @bind="field.TeamCoordinatorSees" disabled="@off" />
+                                        <span class="visually-hidden">A Team's Coordinator sees @field.Name for Persons on their Teams</span>
+                                    </label>
+                                </td>
+                                <td class="c prints">
+                                    <label class="cell-check">
+                                        <input type="checkbox" @bind="field.MayPrint" disabled="@off" />
+                                        <span class="visually-hidden">@field.Name prints</span>
+                                    </label>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @foreach (var problem in problems)
+        {
+            <p class="error"><Icon Name="warning" Size="20" /> <span>@problem</span></p>
+        }
+
+        <div class="actions">
+            <button type="button" class="btn btn-primary" @onclick="SaveAsync"><Icon Name="check" /> Save</button>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>One row of the table as the form edits it.</summary>
+    private sealed class FieldEdit
+    {
+        public BuiltInField? BuiltIn { get; init; }
+        public int? CustomFieldDefinitionId { get; init; }
+        public string Name { get; init; } = "";
+        public HashSet<int> RoleIds { get; init; } = [];
+        public bool TeamCoordinatorSees { get; set; }
+        public bool MayPrint { get; set; }
+    }
+
+    private IReadOnlyList<PrivacyRole>? roles;
+    private List<FieldEdit>? fields;
+    private bool notesOn;
+    private IReadOnlyList<string> problems = [];
+
+    /// <summary>The frame's context, for confirming a save.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await GetService.GetAsync();
+        notesOn = settings.NotesEnabled;
+        roles = settings.Roles;
+        fields = settings.Fields.Select(f => new FieldEdit
+        {
+            BuiltIn = f.BuiltIn,
+            CustomFieldDefinitionId = f.CustomFieldDefinitionId,
+            Name = f.Name,
+            RoleIds = f.RoleIds.ToHashSet(),
+            TeamCoordinatorSees = f.TeamCoordinatorSees,
+            MayPrint = f.MayPrint,
+        }).ToList();
+    }
+
+    private static void ToggleRole(FieldEdit field, int roleId, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            field.RoleIds.Add(roleId);
+        }
+        else
+        {
+            field.RoleIds.Remove(roleId);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var draft = new PrivacySettingsDraft(
+            notesOn,
+            fields!.Select(f => new PrivacyField(f.BuiltIn, f.CustomFieldDefinitionId, f.Name, f.RoleIds.ToList(), f.TeamCoordinatorSees, f.MayPrint)).ToList());
+        var result = await SaveService.SaveAsync(draft);
+        problems = result.Problems;
+        if (result.IsSaved && Frame is not null)
+        {
+            await Frame.ReportChangeAsync("Privacy saved.");
+        }
+    }
+}

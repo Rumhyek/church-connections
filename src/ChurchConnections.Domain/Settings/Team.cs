@@ -5,9 +5,9 @@ namespace ChurchConnections.Domain.Settings;
 
 /// <summary>
 /// A group of Caregivers who share responsibility for some kind of care. A configurable list. Its Coordinator is a
-/// column here, not a Role (ADR 0010).
+/// column here, not a Role (ADR 0010). Audited, so a change of Coordinator or Team type is on record.
 /// </summary>
-public class Team : IChurchScoped, ISoftDeletable
+public class Team : IChurchScoped, ISoftDeletable, IAuditedRecord
 {
     /// <summary>The Team's identifier.</summary>
     public int Id { get; set; }
