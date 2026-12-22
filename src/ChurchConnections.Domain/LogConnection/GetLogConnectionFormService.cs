@@ -51,11 +51,11 @@ public sealed class GetLogConnectionFormService(
         if (source is null)
         {
             var empty = await choices.GetAsync(context, caller, scope.ForRoleAlone().SensitiveInFull, null, null, cancellationToken);
-            return new LogConnectionForm(empty, null, await due.GetAsync(context, care, today, caller.PersonId, cancellationToken));
+            return new LogConnectionForm(empty, null, await due.GetAsync(context, care, today, caller.PersonId, cancellationToken), today);
         }
 
         var lists = await choices.GetAsync(context, caller, scope.For(source.PersonId).SensitiveInFull, null, null, cancellationToken);
-        return new LogConnectionForm(lists, await prefill.BuildAsync(context, source, lists, care, today, caller, cancellationToken), []);
+        return new LogConnectionForm(lists, await prefill.BuildAsync(context, source, lists, care, today, caller, cancellationToken), [], today);
     }
 
     private async Task<LogConnectionForm> GetForCorrectionAsync(
@@ -84,6 +84,6 @@ public sealed class GetLogConnectionFormService(
             visitee, others, visiteeIds.Where(id => id != visitee.PersonId).ToList(), connection.CaregiverId, connection.KindId, connection.Date,
             connection.ReasonId, connection.Outcome, mood?.ArrivalFace, mood?.DepartureFace, seen.Note(connection.Note),
             connection.RuleId, connection.NeedId, connection.TeamId, teamIsFixed, teamChoices, connection.Id);
-        return new LogConnectionForm(lists, form, []);
+        return new LogConnectionForm(lists, form, [], apply.Today());
     }
 }

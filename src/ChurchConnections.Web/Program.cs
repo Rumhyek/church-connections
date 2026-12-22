@@ -4,6 +4,7 @@ using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Web;
 using ChurchConnections.Web.Access;
+using ChurchConnections.Web.Client.LogConnection;
 using ChurchConnections.Web.Client.Shell;
 using ChurchConnections.Web.Development;
 using Microsoft.AspNetCore.Antiforgery;
@@ -21,6 +22,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PageTrailState>();
+builder.Services.AddScoped<ConnectionLoggedNotifier>();
 
 // The database. Migrations are never applied here: they are applied by the explicit "migrate" command.
 var connectionString = builder.Configuration.GetConnectionString("ChurchConnections");

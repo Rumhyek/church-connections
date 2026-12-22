@@ -7,7 +7,8 @@ namespace ChurchConnections.Abstractions.LogConnection;
 /// <param name="Choices">The lists the form offers.</param>
 /// <param name="Prefill">The answers to start with, or <see langword="null"/> when no Visitee is known yet.</param>
 /// <param name="YourDue">The caller's own due Persons, most urgent first, for the empty search. Empty when there is a pre-fill or nothing is due.</param>
-public sealed record LogConnectionForm(LogChoices Choices, LogPrefill? Prefill, IReadOnlyList<LogDueVisitee> YourDue);
+/// <param name="Today">The church's day today: what "Today" means, the latest date that may be chosen, and the day "Yesterday" is counted from.</param>
+public sealed record LogConnectionForm(LogChoices Choices, LogPrefill? Prefill, IReadOnlyList<LogDueVisitee> YourDue, DateOnly Today);
 
 /// <summary>The lists the Log form offers. They are the church's own and leave out what it has retired.</summary>
 /// <param name="Kinds">The Kinds, in the church's order.</param>

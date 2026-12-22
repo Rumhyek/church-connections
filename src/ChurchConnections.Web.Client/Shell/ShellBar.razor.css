@@ -366,6 +366,11 @@
         border-top: var(--border);
     }
 
+    /* Without Log the two verbs share the bar. */
+    .verbs-no-log {
+        grid-template-columns: 1fr 1fr;
+    }
+
     .verb {
         flex-direction: column;
         justify-content: center;

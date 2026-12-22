@@ -1,0 +1,70 @@
+@* Remove, with the question first. The Timelines page puts this and a Change link (LogLink.Href with LogStart.ForConnection)
+   in the Connection detail view for a caller who may correct that Connection; this component only does the removing. *@
+@inject IRemoveConnectionService RemoveService
+@inject ConnectionLoggedNotifier Logged
+
+@if (asking)
+{
+    <div class="ask" role="alertdialog" aria-labelledby="@QuestionId">
+        <p id="@QuestionId"><strong>Remove @Description?</strong> It leaves every Timeline and counts toward no Rule.</p>
+        <div class="buttons">
+            <button type="button" class="btn btn-primary" disabled="@busy" @onclick="RemoveAsync">Remove</button>
+            <button type="button" class="btn btn-quiet" @onclick="() => asking = false">Keep it</button>
+        </div>
+        @if (problem is not null)
+        {
+            <p class="problem" role="alert">@problem</p>
+        }
+    </div>
+}
+else
+{
+    <button type="button" class="btn btn-quiet" @onclick="() => asking = true">
+        <Icon Name="close" />
+        <span>Remove</span>
+    </button>
+}
+
+@code {
+    private bool asking;
+    private bool busy;
+    private string? problem;
+
+    private string QuestionId => $"remove-connection-{ConnectionId}";
+
+    /// <summary>The Connection to remove.</summary>
+    [Parameter, EditorRequired] public int ConnectionId { get; set; }
+
+    /// <summary>Names the Connection in the question, for example "the Visit with the Pellworth household on 12 June".</summary>
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+
+    /// <summary>Raised after the Connection was removed, so the page can show its Timeline again.</summary>
+    [Parameter] public EventCallback OnRemoved { get; set; }
+
+    private async Task RemoveAsync()
+    {
+        busy = true;
+        problem = null;
+        try
+        {
+            await RemoveService.RemoveAsync(ConnectionId);
+        }
+        catch (NotPermittedException)
+        {
+            problem = "You may not remove this Connection.";
+            busy = false;
+            return;
+        }
+        catch (InvalidConnectionException exception)
+        {
+            problem = exception.Message;
+            busy = false;
+            return;
+        }
+
+        busy = false;
+        asking = false;
+        Logged.Notify();
+        await OnRemoved.InvokeAsync();
+    }
+}
