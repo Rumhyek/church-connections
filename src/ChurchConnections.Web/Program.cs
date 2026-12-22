@@ -2,8 +2,10 @@ using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.Home;
 using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.LogConnection;
+using ChurchConnections.Domain.MyVisits;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Web;
 using ChurchConnections.Web.Access;
@@ -53,6 +55,12 @@ builder.Services.AddChurchConnectionsPersonPage();
 
 // The Care list pages: the Team chooser, the Committee Care list and Assignments.
 builder.Services.AddChurchConnectionsCareList();
+
+// Home: what is waiting on the signed-in user.
+builder.Services.AddChurchConnectionsHome();
+
+// My visits, a Standing Team's Care list.
+builder.Services.AddChurchConnectionsMyVisits();
 
 // The People page's Services.
 builder.Services.AddChurchConnectionsPeople();

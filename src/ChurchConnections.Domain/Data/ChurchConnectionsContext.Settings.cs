@@ -77,6 +77,8 @@ public partial class ChurchConnectionsContext
             login.HasIndex(l => new { l.ChurchId, l.NormalizedUserName }).IsUnique().HasDatabaseName("UserNameIndex");
             login.HasOne(l => l.Role).WithMany().HasForeignKey(l => l.RoleId).IsRequired();
             login.HasOne(l => l.Person).WithMany().HasForeignKey(l => l.PersonId).IsRequired(false);
+            // A Person has at most one Login that is not removed.
+            login.HasIndex(l => l.PersonId).IsUnique().HasFilter("\"PersonId\" IS NOT NULL AND NOT \"IsDeleted\"");
             login.HasOne<Login>().WithMany().HasForeignKey(l => l.InvitedByLoginId).IsRequired(false);
         });
         modelBuilder.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<int>>().ToTable("LoginClaims");
@@ -86,7 +88,9 @@ public partial class ChurchConnectionsContext
         modelBuilder.Entity<Role>(role =>
         {
             MayStoreEnum<Role, BuiltInRole>(role, nameof(Role.BuiltIn));
-            role.HasIndex(r => new { r.ChurchId, r.Name }).IsUnique();
+            // A Role's name is unique among the Roles that are not removed, so a removed Role's name can be used again.
+            // The Service that adds a Role also compares names ignoring letter case.
+            role.HasIndex(r => new { r.ChurchId, r.Name }).IsUnique().HasFilter("NOT \"IsDeleted\"");
             role.HasMany(r => r.Permissions).WithOne().HasForeignKey(p => p.RoleId).IsRequired();
         });
 

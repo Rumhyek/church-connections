@@ -58,6 +58,14 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<IGetSettingsSectionSummaryProcessor, GetPrivacySectionSummaryProcessor>();
         services.AddScoped<IGetPrivacySettingsService, GetPrivacySettingsService>();
         services.AddScoped<ISavePrivacySettingsService, SavePrivacySettingsService>();
+
+        // Logins and Roles. The Login Services are registered by AddChurchConnectionsAccess.
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetLoginsAndRolesSectionSummaryProcessor>();
+        services.AddScoped<IGetLoginsAndRolesService, GetLoginsAndRolesService>();
+        services.AddScoped<ILinkLoginToPersonService, LinkLoginToPersonService>();
+        services.AddScoped<IFindPersonToLinkService, FindPersonToLinkService>();
+        services.AddScoped<IAddRoleService, AddRoleService>();
+        services.AddScoped<IRemoveRoleService, RemoveRoleService>();
         return services;
     }
 }
