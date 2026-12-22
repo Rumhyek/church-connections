@@ -50,6 +50,13 @@ internal sealed class AuditRecorder
 
     private void CaptureRecord(EntityEntry entry, IAuditedRecord record)
     {
+        // A church is created before there is a current church to write the entry under, and its defaults are not a change
+        // anyone made. Only later changes to its settings are audited.
+        if (entry.State == EntityState.Added && record is Settings.Church)
+        {
+            return;
+        }
+
         var draft = new Draft(record);
         switch (entry.State)
         {
@@ -72,10 +79,10 @@ internal sealed class AuditRecorder
                 break;
 
             default:
-                foreach (var property in entry.Properties.Where(p => p.IsModified && !Equals(p.OriginalValue, p.CurrentValue)))
+                foreach (var (name, property) in PropertiesOf(entry).Where(p => p.Property.IsModified && !Equals(p.Property.OriginalValue, p.Property.CurrentValue)))
                 {
-                    draft.Before[property.Metadata.Name] = property.OriginalValue;
-                    draft.After[property.Metadata.Name] = property.CurrentValue;
+                    draft.Before[name] = property.OriginalValue;
+                    draft.After[name] = property.CurrentValue;
                 }
 
                 if (draft.Before.Count == 0)
@@ -91,6 +98,26 @@ internal sealed class AuditRecorder
         }
 
         drafts.Add(draft);
+    }
+
+    /// <summary>
+    /// The properties of an entity and of the complex properties inside it, each with the name it is recorded under:
+    /// <c>FineTuning.SmallSetMostCaregivers</c> for a value inside the church's Fine tuning.
+    /// </summary>
+    private static IEnumerable<(string Name, PropertyEntry Property)> PropertiesOf(EntityEntry entry)
+    {
+        foreach (var property in entry.Properties)
+        {
+            yield return (property.Metadata.Name, property);
+        }
+
+        foreach (var complex in entry.ComplexProperties)
+        {
+            foreach (var property in complex.Properties)
+            {
+                yield return ($"{complex.Metadata.Name}.{property.Metadata.Name}", property);
+            }
+        }
     }
 
     /// <summary>Builds the entries to write, once the save has given every new record its identifier.</summary>

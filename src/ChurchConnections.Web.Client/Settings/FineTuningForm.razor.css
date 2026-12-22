@@ -1,0 +1,82 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-5);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.stepper input {
+    width: 6rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.step {
+    padding: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.unit {
+    color: var(--color-muted);
+}
+
+.error,
+.caution {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+}
+
+.error {
+    color: var(--state-overdue);
+}
+
+.caution {
+    color: var(--state-due-soon);
+}
+
+.error ::deep .icon,
+.caution ::deep .icon {
+    flex: none;
+}
+
+.preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.effect {
+    color: var(--color-muted);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}

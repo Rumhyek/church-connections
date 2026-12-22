@@ -77,6 +77,13 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<IFindPersonToLinkService, FindPersonToLinkService>();
         services.AddScoped<IAddRoleService, AddRoleService>();
         services.AddScoped<IRemoveRoleService, RemoveRoleService>();
+
+        // Fine tuning.
+        services.AddScoped<IGetFineTuningValuesProcessor, GetFineTuningValuesProcessor>();
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetFineTuningSectionSummaryProcessor>();
+        services.AddScoped<IGetFineTuningService, GetFineTuningService>();
+        services.AddScoped<IPreviewFineTuningChangeService, PreviewFineTuningChangeService>();
+        services.AddScoped<ISaveFineTuningService, SaveFineTuningService>();
         return services;
     }
 }
