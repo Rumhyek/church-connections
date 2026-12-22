@@ -90,7 +90,7 @@ else
     /// <summary>The Committee Team whose Care list is shown.</summary>
     [Parameter, EditorRequired] public int TeamId { get; set; }
 
-    private string SheetHref => $"/care-sheet?team={TeamId}";
+    private string SheetHref => AppAddress.CareSheet(TeamId);
 
     private IReadOnlyList<CommitteeCareRow> OrderedRows => order.Select(key => byKey[key]).ToList();
 

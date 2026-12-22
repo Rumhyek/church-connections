@@ -6,7 +6,7 @@
         @foreach (var more in Group.More)
         {
             <li>
-                <a class="onward-link" href="@HomeWords.ListAddress(more.Team)">
+                <a class="onward-link" href="@AppAddress.TeamList(more.Team.TeamId)">
                     <span>@more.Hidden more on @HomeWords.PlaceName(more.Team)</span>
                     <Icon Name="forward" Size="20" />
                 </a>

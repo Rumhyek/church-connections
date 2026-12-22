@@ -227,7 +227,7 @@
     private int MoreCount => membership.Count + circumstances.Count + teams.Count;
 
     /// <summary>The address of a Person's page.</summary>
-    private static string PersonHref(PeopleListMember member) => $"/people/{member.PersonId}";
+    private static string PersonHref(PeopleListMember member) => AppAddress.Person(member.PersonId);
 
     protected override async Task OnInitializedAsync()
     {

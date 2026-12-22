@@ -34,8 +34,8 @@ else
                 <h2 id="hf-none-h" class="none-h">Nothing is assigned to you</h2>
                 <p>You are not a Caregiver on any Team, so there is nothing on your list. You can still look at the Care lists and find anyone in the directory.</p>
                 <p class="none-links">
-                    <a class="btn btn-quiet" href="/care-list">Open the Care lists</a>
-                    <a class="btn btn-quiet" href="/people">Look up a Person</a>
+                    <a class="btn btn-quiet" href="@AppAddress.CareList">Open the Care lists</a>
+                    <a class="btn btn-quiet" href="@AppAddress.People">Look up a Person</a>
                 </p>
             </section>
         }
@@ -134,7 +134,7 @@ else
                             @foreach (var team in see.Teams)
                             {
                                 <li>
-                                    <a class="onward-link" href="@HomeWords.ListAddress(team)">
+                                    <a class="onward-link" href="@AppAddress.TeamList(team.TeamId)">
                                         <span>Open @HomeWords.PlaceName(team)</span>
                                         <Icon Name="forward" Size="20" />
                                     </a>
@@ -168,7 +168,7 @@ else
                                     }
                                     else
                                     {
-                                        <a class="btn btn-quiet" href="@HomeWords.ListAddress(waiting.Team)">Open the Care list</a>
+                                        <a class="btn btn-quiet" href="@AppAddress.TeamList(waiting.Team.TeamId)">Open the Care list</a>
                                     }
                                 </p>
                             </HomeGroup>
@@ -181,7 +181,7 @@ else
                                     @foreach (var review in decide.Review)
                                     {
                                         <li>
-                                            <a href="@HomeWords.PersonAddress(review.PersonId)">@review.PersonName</a>
+                                            <a href="@AppAddress.Person(review.PersonId)">@review.PersonName</a>
                                             <span class="small muted">@HomeWords.ReviewLine(review)</span>
                                         </li>
                                     }
@@ -197,7 +197,7 @@ else
                                     @foreach (var flagged in import.Flagged)
                                     {
                                         <li>
-                                            <a href="@HomeWords.PersonAddress(flagged.PersonId)">@flagged.PersonName</a>
+                                            <a href="@AppAddress.Person(flagged.PersonId)">@flagged.PersonName</a>
                                             <span class="small muted">@flagged.Description</span>
                                         </li>
                                     }
@@ -213,7 +213,7 @@ else
                                     @foreach (var person in decide.Uncovered)
                                     {
                                         <li>
-                                            <a href="@HomeWords.PersonAddress(person.PersonId)">@person.PersonName</a>
+                                            <a href="@AppAddress.Person(person.PersonId)">@person.PersonName</a>
                                             <span class="small muted">@person.MembershipStatus; no Rule covers them</span>
                                         </li>
                                     }
@@ -306,7 +306,7 @@ else
     {
         if (see is not null)
         {
-            var list = HomeWords.ListAddress(see.CurrentLeadsToTeamId);
+            var list = AppAddress.TeamList(see.CurrentLeadsToTeamId);
             yield return ("To see", "hf-sum-see",
             [
                 new Figure(see.NeedCount, "Need", list, NeedsId, IsNeed: true),

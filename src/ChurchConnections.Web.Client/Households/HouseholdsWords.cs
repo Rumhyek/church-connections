@@ -22,16 +22,6 @@ public static class HouseholdsWords
     /// <returns>"3 more", "12 fewer" or "no change".</returns>
     public static string ChangeText(int change) => change > 0 ? $"{change} more" : change < 0 ? $"{-change} fewer" : "no change";
 
-    /// <summary>The address of a Person's page, which a Household's name opens because there is no Household page.</summary>
-    /// <param name="personId">The Person.</param>
-    /// <returns>The address.</returns>
-    public static string PersonAddress(int personId) => $"/people/{personId}";
-
-    /// <summary>The address of a Team's own screen, which a Committee Team shows as its Care list and a Standing Team as My visits.</summary>
-    /// <param name="teamId">The Team.</param>
-    /// <returns>The address.</returns>
-    public static string TeamAddress(int teamId) => $"/care-list?team={teamId}";
-
     /// <summary>
     /// Whether a Household matches typed text: every word of it is somewhere in the Household's name or its first
     /// Person's name, in any case.

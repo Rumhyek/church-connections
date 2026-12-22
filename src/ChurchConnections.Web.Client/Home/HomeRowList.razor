@@ -9,7 +9,7 @@
             <div class="who">
                 @if (Plain)
                 {
-                    <a class="name" href="@HomeWords.PersonAddress(row.PersonId)">@row.Name</a>
+                    <a class="name" href="@AppAddress.Person(row.PersonId)">@row.Name</a>
                     <p class="why">
                         @if (row.IsNeed)
                         {
@@ -25,7 +25,7 @@
                 else
                 {
                     <p class="who-line">
-                        <a class="name" href="@HomeWords.PersonAddress(row.PersonId)">@row.Name</a>
+                        <a class="name" href="@AppAddress.Person(row.PersonId)">@row.Name</a>
                         <span class="team small muted">@HomeWords.TeamLabel(row)</span>
                     </p>
                     <p class="why">@HomeWords.Why(row)</p>

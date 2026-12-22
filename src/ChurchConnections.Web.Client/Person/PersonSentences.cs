@@ -1,3 +1,4 @@
+using ChurchConnections.Abstractions.LogConnection;
 using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.CareList;
@@ -145,5 +146,5 @@ public static class PersonSentences
     /// <summary>The address of Log a Connection with this Person already chosen as the Visitee.</summary>
     /// <param name="personId">The Person.</param>
     /// <returns>The address.</returns>
-    public static string LogAddress(int personId) => $"/log?person={personId}";
+    public static string LogAddress(int personId) => AppAddress.Log(LogStart.ForPerson(personId));
 }

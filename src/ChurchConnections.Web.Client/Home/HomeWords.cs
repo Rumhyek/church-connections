@@ -1,3 +1,4 @@
+using ChurchConnections.Web.Client.Settings;
 using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.Home;
@@ -16,16 +17,16 @@ namespace ChurchConnections.Web.Client.Home;
 public static class HomeWords
 {
     /// <summary>The address of People with the "Up for review" filter on.</summary>
-    public const string PeopleUpForReview = "/people?filter=review";
+    public static readonly string PeopleUpForReview = AppAddress.PeopleFiltered("review");
 
     /// <summary>The address of People with the Uncovered filter on.</summary>
-    public const string PeopleUncovered = "/people?filter=uncovered";
+    public static readonly string PeopleUncovered = AppAddress.PeopleFiltered("uncovered");
 
     /// <summary>The address of People with the "Flagged by Import" filter on. It shows an Admin only.</summary>
-    public const string PeopleFlaggedByImport = "/people?filter=import";
+    public static readonly string PeopleFlaggedByImport = AppAddress.PeopleFiltered("import");
 
     /// <summary>The address of the Import section of Settings.</summary>
-    public const string SettingsImport = "/settings?section=import";
+    public static readonly string SettingsImport = SettingsAddress.ForSection(SettingsSection.Import);
 
     /// <summary>The line under the greeting: today, and the Teams the user is a Caregiver on and coordinates.</summary>
     /// <param name="greeting">The greeting.</param>
@@ -60,26 +61,11 @@ public static class HomeWords
     /// <returns>The words, written to follow "Open" or "on".</returns>
     public static string PlaceName(HomeTeam team) => team.Type == TeamType.Standing ? "My visits" : $"the {team.Name} Care list";
 
-    /// <summary>Where a Team's list is. A Committee Team and a Standing Team share one address; the Team's type decides which screen it shows.</summary>
-    /// <param name="team">The Team.</param>
-    /// <returns>The address.</returns>
-    public static string ListAddress(HomeTeam team) => ListAddress(team.TeamId);
-
-    /// <summary>Where a Team's list is.</summary>
-    /// <param name="teamId">The Team.</param>
-    /// <returns>The address.</returns>
-    public static string ListAddress(int teamId) => $"/care-list?team={teamId}";
-
     /// <summary>Where a Team's figure leads when it has no group: its Care list, or for a Standing Team its Households page.</summary>
     /// <param name="team">The Team.</param>
     /// <returns>The address.</returns>
     public static string WaitingAddress(HomeTeam team) =>
-        team.Type == TeamType.Standing ? $"/care-list/households?team={team.TeamId}" : ListAddress(team);
-
-    /// <summary>The address of a Person's page.</summary>
-    /// <param name="personId">The Person.</param>
-    /// <returns>The address.</returns>
-    public static string PersonAddress(int personId) => $"/people/{personId}";
+        team.Type == TeamType.Standing ? AppAddress.Households(team.TeamId) : AppAddress.TeamList(team.TeamId);
 
     /// <summary>The address of Log a Connection with a row's Visitee chosen, from the Need when the row is a Need.</summary>
     /// <param name="row">The row.</param>

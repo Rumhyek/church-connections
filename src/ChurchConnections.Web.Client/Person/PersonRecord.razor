@@ -285,7 +285,7 @@
                                 <ul class="links">
                                     @foreach (var standing in caregiver.StandingAssignments)
                                     {
-                                        <li><a class="member" href="/people/@standing.LinkPersonId">@standing.Description</a> <span class="small muted">@standing.TeamName</span></li>
+                                        <li><a class="member" href="@AppAddress.Person(standing.LinkPersonId)">@standing.Description</a> <span class="small muted">@standing.TeamName</span></li>
                                     }
                                 </ul>
                             }
@@ -309,7 +309,7 @@
                                                 {
                                                     <StateChip State="assignment.State!.Value" />
                                                 }
-                                                <a href="/people/@assignment.LinkPersonId">@assignment.Who</a>
+                                                <a href="@AppAddress.Person(assignment.LinkPersonId)">@assignment.Who</a>
                                                 <span class="small muted">@(assignment.RuleName ?? PersonSentences.NeedWords(assignment))</span>
                                             </span>
                                         </li>

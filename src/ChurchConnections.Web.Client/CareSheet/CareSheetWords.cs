@@ -76,13 +76,6 @@ public static class CareSheetWords
     /// <summary>The word for a Team's Caregivers on the summary page.</summary>
     public const string CaregiverWord = "Caregiver";
 
-    /// <summary>
-    /// The address the Back link leads to: the Team's Care list for a Committee Team, and My visits (which shares the
-    /// address) for a Standing one.
-    /// </summary>
-    /// <param name="teamId">The Team.</param>
-    /// <returns>The address.</returns>
-    public static string BackAddress(int teamId) => $"/care-list?team={teamId}";
 
     /// <summary>The words of the Back link.</summary>
     /// <param name="teamType">The Team's type.</param>

@@ -193,7 +193,7 @@
                         @foreach (var member in Page.HouseholdMembers)
                         {
                             <li>
-                                <a class="member" href="/people/@member.Id">@member.Name</a>
+                                <a class="member" href="@AppAddress.Person(member.Id)">@member.Name</a>
                                 <span class="small muted">@member.MembershipStatus</span>
                             </li>
                         }

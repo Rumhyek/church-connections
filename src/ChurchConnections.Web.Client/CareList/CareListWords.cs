@@ -1,3 +1,4 @@
+using ChurchConnections.Abstractions.LogConnection;
 using ChurchConnections.Web.Client.Shell;
 using System.Globalization;
 using ChurchConnections.Abstractions.CareList;
@@ -55,11 +56,13 @@ public static class CareListWords
 
     /// <summary>The address of the Log form for a row, carrying the Rule or Need so that the form pre-fills exactly.</summary>
     /// <param name="row">The row.</param>
-    /// <returns>For example <c>/log?person=12&amp;rule=3</c>, <c>/log?household=4&amp;rule=3</c> or <c>/log?person=12&amp;need=7</c>.</returns>
+    /// <returns>For example <c>/log?person=12&amp;rule=3</c>, <c>/log?household=4&amp;rule=3</c> or <c>/log?need=7</c>.</returns>
     public static string LogAddress(CommitteeCareRow row)
     {
         var t = row.Target;
-        var who = t.HouseholdId is { } household ? $"household={household}" : $"person={row.Subject.PersonId}";
-        return t.NeedId is { } need ? $"/log?{who}&need={need}" : $"/log?{who}&rule={t.RuleId}";
+        return AppAddress.Log(
+            t.NeedId is { } need ? LogStart.ForNeed(need)
+            : t.HouseholdId is { } household ? LogStart.ForHouseholdRow(household, t.RuleId!.Value)
+            : LogStart.ForRow(row.Subject.PersonId, t.RuleId!.Value));
     }
 }

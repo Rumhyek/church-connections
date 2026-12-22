@@ -42,7 +42,7 @@
                 var quiet = TimelinePlanner.IsQuiet(row, Months);
                 <tr style="--bands: @bands.Count" @key="row.PersonId">
                     <th scope="row" class="name">
-                        <a class="who" href="@PersonAddress(row.PersonId)" title="@row.FullName">
+                        <a class="who" href="@AppAddress.Person(row.PersonId)" title="@row.FullName">
                             <span class="nm">@row.FullName</span>
                             <span class="hh">@row.HouseholdName household</span>
                         </a>
@@ -151,9 +151,7 @@
     /// <summary>Raised with a Person and a column when its "+N" or its close control is pressed.</summary>
     [Parameter] public EventCallback<(int PersonId, int Column)> OnMonthToggled { get; set; }
 
-    private static string PersonAddress(int personId) => $"/people/{personId}";
-
-    private static string MonthName(DateOnly month) => DateWords.MonthYear(month);
+        private static string MonthName(DateOnly month) => DateWords.MonthYear(month);
 
     private static string Percent(double fraction) => (fraction * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 

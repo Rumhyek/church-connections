@@ -20,8 +20,4 @@ public static class TeamWords
         ? "Each Caregiver keeps their own Households. Each works from My visits."
         : "The Team decides who goes each time. It plans from the Care list.";
 
-    /// <summary>The address of a Team's Households page, where its Standing assignments are made.</summary>
-    /// <param name="teamId">The Team.</param>
-    /// <returns>The address.</returns>
-    public static string HouseholdsAddress(int teamId) => $"/care-list/households?team={teamId}";
 }

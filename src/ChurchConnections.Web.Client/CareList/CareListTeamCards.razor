@@ -78,7 +78,7 @@
     /// </summary>
     /// <param name="team">The Team.</param>
     /// <returns>The address.</returns>
-    public static string AddressOf(CareListTeamCard team) => $"/care-list?team={team.TeamId}";
+    public static string AddressOf(CareListTeamCard team) => AppAddress.TeamList(team.TeamId);
 
     private static string Href(CareListTeamCard team) => AddressOf(team);
 
