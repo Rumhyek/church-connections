@@ -1582,7 +1582,9 @@ namespace ChurchConnections.Domain.Migrations
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
-                    b.HasIndex("PersonId");
+                    b.HasIndex("PersonId")
+                        .IsUnique()
+                        .HasFilter("\"PersonId\" IS NOT NULL AND NOT \"IsDeleted\"");
 
                     b.HasIndex("RoleId");
 
@@ -1670,7 +1672,8 @@ namespace ChurchConnections.Domain.Migrations
                     b.HasIndex("BuiltIn");
 
                     b.HasIndex("ChurchId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("NOT \"IsDeleted\"");
 
                     b.ToTable("Roles");
                 });
