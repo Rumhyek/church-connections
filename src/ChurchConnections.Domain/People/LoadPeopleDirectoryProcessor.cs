@@ -1,29 +1,41 @@
+using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.Import;
 using ChurchConnections.Domain.RulesModule;
 using ChurchConnections.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChurchConnections.Domain.People;
 
-/// <summary>Loads the <see cref="PeopleDirectory"/>. See <see cref="ILoadPeopleDirectoryProcessor"/>.</summary>
+/// <summary>
+/// Loads the <see cref="PeopleDirectory"/>. States, Uncovered and Up for review all come from the rules module, so they
+/// agree with the Care list and the Person page; Circumstances pass through <see cref="FieldAccess"/> before they leave.
+/// See <see cref="ILoadPeopleDirectoryProcessor"/>.
+/// </summary>
 /// <param name="contexts">Makes the context that reads names.</param>
 /// <param name="snapshots">Loads the church's data for the rules module.</param>
 /// <param name="access">Says who is calling.</param>
+/// <param name="fieldAccess">Makes the privacy scope for the read.</param>
 /// <param name="time">The clock.</param>
 public sealed class LoadPeopleDirectoryProcessor(
     IDbContextFactory<ChurchConnectionsContext> contexts,
     ILoadCareSnapshotProcessor snapshots,
     IGetCurrentAccessProcessor access,
+    IGetFieldAccessProcessor fieldAccess,
     TimeProvider time) : ILoadPeopleDirectoryProcessor
 {
     /// <inheritdoc />
     public async Task<PeopleDirectory> LoadAsync(string? searchText = null, CancellationToken cancellationToken = default)
     {
-        await access.RequireAsync(cancellationToken);
+        var now = await access.RequireAsync(cancellationToken);
+        var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
         var loaded = await snapshots.LoadAsync(cancellationToken);
+        var snapshot = loaded.Snapshot;
         var today = CareListDay.Today(time);
-        var worst = RuleStates.WorstStateByPerson(loaded.Snapshot, loaded.FineTuning, today);
+        var worst = RuleStates.WorstStateByPerson(snapshot, loaded.FineTuning, today);
+        var uncovered = RuleCoverage.Uncovered(snapshot, today).ToHashSet();
+        var reviews = CircumstanceReviews.UpForReview(snapshot, loaded.FineTuning, today).ToDictionary(r => r.CircumstanceId);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
         var households = await context.Households.AsNoTracking().Select(h => new DirectoryHousehold(h.Id, h.Name, h.Address)).ToListAsync(cancellationToken);
@@ -38,12 +50,46 @@ public sealed class LoadPeopleDirectoryProcessor(
         var persons = await context.Persons.AsNoTracking().OrderBy(p => p.Id)
             .Select(p => new { p.Id, p.HouseholdId, p.FirstName, p.LastName, p.MembershipStatusId })
             .ToListAsync(cancellationToken);
+        var types = await context.CircumstanceTypes.AsNoTracking().IncludingDeleted().ToDictionaryAsync(t => t.Id, cancellationToken);
+        var flags = now.IsAdmin
+            ? (await context.ImportFlags.AsNoTracking().Where(f => f.ClearedAt == null).OrderBy(f => f.Id)
+                .Select(f => new { f.PersonId, f.Description }).ToListAsync(cancellationToken))
+                .GroupBy(f => f.PersonId).ToDictionary(g => g.Key, g => string.Join("; ", g.Select(f => f.Description)))
+            : [];
+        var circumstancesByPerson = snapshot.Circumstances
+            .Where(c => CareIndex.InForce(c, today))
+            .OrderBy(c => c.StartDate).ThenBy(c => c.Id)
+            .ToLookup(c => c.PersonId);
+
+        DirectoryPerson Build(int id, int householdId, string firstName, string lastName, int statusId)
+        {
+            // Hiding the Circumstance field hides every Circumstance; Sensitive then applies to those that remain.
+            var personAccess = scope.For(id);
+            var circumstances = new List<DirectoryCircumstance>();
+            var upForReview = false;
+            foreach (var circumstance in circumstancesByPerson[id])
+            {
+                var type = types[circumstance.CircumstanceTypeId];
+                if (personAccess.Circumstance(type.Id, type.Name, type.IsSensitive) is not { } item)
+                {
+                    continue;
+                }
+
+                var review = reviews.GetValueOrDefault(circumstance.Id);
+                upForReview |= review is not null;
+                circumstances.Add(new DirectoryCircumstance(item.Id, item.Label, item.IsReplacement, review?.ReviewDate, review is not null && review.ReviewDate < today));
+            }
+
+            return new DirectoryPerson(
+                id, householdId, CareListWording.FullName(firstName, lastName), statusId, activeStatusIds.Contains(statusId),
+                matchingSearch is null || matchingSearch.Contains(id), worst.TryGetValue(id, out var state) ? state : null,
+                uncovered.Contains(id), upForReview, flags.GetValueOrDefault(id), circumstances);
+        }
 
         return new PeopleDirectory(
+            now.IsAdmin,
             households,
-            persons.Select(p => new DirectoryPerson(
-                p.Id, p.HouseholdId, CareListWording.FullName(p.FirstName, p.LastName), p.MembershipStatusId,
-                activeStatusIds.Contains(p.MembershipStatusId), matchingSearch is null || matchingSearch.Contains(p.Id), worst.TryGetValue(p.Id, out var state) ? state : null)).ToList(),
+            persons.Select(p => Build(p.Id, p.HouseholdId, p.FirstName, p.LastName, p.MembershipStatusId)).ToList(),
             statuses);
     }
 }
