@@ -6,8 +6,9 @@ namespace ChurchConnections.Domain.RulesModule;
 
 /// <summary>
 /// Loads the current church's data for the rules module in one pass, using the context's own filters: the church
-/// filter limits it to the current church, and the deleted filter leaves out deleted Rules, Persons, Connections,
-/// Standing assignments and Assignments. A Connection still carries the Kind and Reason it used, deleted or not.
+/// filter limits it to the current church, and the deleted filter leaves out deleted Rules, Connections, Standing
+/// assignments and Assignments. Persons are loaded with the deleted ones, marked <c>IsDeleted</c>, because a Connection's
+/// history still involves them. A Connection still carries the Kind and Reason it used, deleted or not.
 /// </summary>
 /// <remarks>The implementation of <see cref="ILoadCareSnapshotProcessor"/>.</remarks>
 public sealed class LoadCareSnapshotProcessor : ILoadCareSnapshotProcessor
@@ -29,7 +30,9 @@ public sealed class LoadCareSnapshotProcessor : ILoadCareSnapshotProcessor
             .AsSplitQuery()
             .OrderBy(r => r.Id)
             .ToListAsync(cancellationToken);
-        var persons = await context.Persons.AsNoTracking().OrderBy(p => p.Id).ToListAsync(cancellationToken);
+        // Deleted Persons are loaded too, and marked, so a completed Connection with a Visitee who has since been deleted still
+        // counts for the Household. The module never lists a deleted Person as someone to visit.
+        var persons = await context.Persons.IncludingDeleted().AsNoTracking().OrderBy(p => p.Id).ToListAsync(cancellationToken);
         var statuses = await context.MembershipStatuses.AsNoTracking().OrderBy(s => s.Id).ToListAsync(cancellationToken);
         var circumstances = await context.Circumstances.AsNoTracking().OrderBy(c => c.Id).ToListAsync(cancellationToken);
         var teams = await context.Teams.AsNoTracking()
@@ -55,7 +58,7 @@ public sealed class LoadCareSnapshotProcessor : ILoadCareSnapshotProcessor
                 r.AcceptedReasons.Select(k => k.ReasonId).ToHashSet(),
                 r.CoveredMembershipStatuses.Select(k => k.MembershipStatusId).ToHashSet(),
                 r.CoveredCircumstanceTypes.Select(k => k.CircumstanceTypeId).ToHashSet())).ToList(),
-            Persons = persons.Select(p => new PersonInput(p.Id, p.HouseholdId, p.MembershipStatusId, p.MembershipStatusSetOn)).ToList(),
+            Persons = persons.Select(p => new PersonInput(p.Id, p.HouseholdId, p.MembershipStatusId, p.MembershipStatusSetOn, p.IsDeleted)).ToList(),
             MembershipStatuses = statuses.Select(s => new MembershipStatusInput(s.Id, s.CountsAsActive)).ToList(),
             Circumstances = circumstances.Select(c => new CircumstanceInput(c.Id, c.PersonId, c.CircumstanceTypeId, c.StartDate, c.ReviewDate, c.EndDate)).ToList(),
             Teams = teams.Select(t => new TeamInput(t.Id, t.Type, t.Caregivers.OrderBy(c => c.Position).ThenBy(c => c.Id).Select(c => c.PersonId).ToList())).ToList(),

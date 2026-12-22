@@ -203,7 +203,7 @@ public sealed class GetPersonService(
         }
 
         string Household(int householdId) => $"The {names.Households.GetValueOrDefault(householdId, (string.Empty, null)).Name} household";
-        int MemberOf(int householdId) => snapshot.Persons.Where(m => m.HouseholdId == householdId).OrderBy(m => m.Id).First().Id;
+        int MemberOf(int householdId) => snapshot.Persons.Where(m => m.HouseholdId == householdId && !m.IsDeleted).OrderBy(m => m.Id).First().Id;
 
         var standing = snapshot.StandingAssignments
             .Where(s => s.CaregiverId == personId && !s.IsDeleted)

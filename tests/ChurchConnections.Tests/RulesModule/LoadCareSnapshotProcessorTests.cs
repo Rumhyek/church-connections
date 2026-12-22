@@ -98,7 +98,7 @@ public class LoadCareSnapshotProcessorTests : DatabaseTest
 
         var snapshot = (await ProcessorFor(church).LoadAsync()).Snapshot;
 
-        Assert.DoesNotContain(snapshot.Persons, p => p.Id == removed);
+        Assert.True(snapshot.Persons.Single(p => p.Id == removed).IsDeleted);
         Assert.Equal([keptConnection], snapshot.Connections.Select(c => c.Id).ToArray());
         Assert.Equal(kindId, snapshot.Connections.Single().KindId);
         Assert.DoesNotContain(snapshot.Rules, r => r.Id == ruleId);

@@ -5,6 +5,7 @@ using ChurchConnections.Abstractions.Person;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Tests.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ChurchConnections.Tests.PersonPage;
@@ -54,6 +55,25 @@ public class GetPersonBriefingTests : PersonPageTest
         Assert.Equal(6, dueSoon.DaysUntilDue);
         Assert.Equal(new DateOnly(2027, 1, 5), dueSoon.LastCompletedOn);
         Assert.Equal("Rue Dunmere", dueSoon.LastCompletedBy!.Name);
+    }
+
+    [Fact]
+    public async Task A_completed_Connection_still_counts_for_a_Household_Rule_after_its_only_Visitee_in_the_Household_was_deleted()
+    {
+        var scene = await SceneAsync();
+        Clock.Advance(TimeSpan.FromDays(400));
+        var visited = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime).AddDays(-10);
+        await AddConnectionAsync(scene.Church, scene.Rue, "Elders", visited, [scene.Olga], reason: "Elder visit");
+        await using (var context = scene.Church.Context())
+        {
+            (await context.Persons.SingleAsync(p => p.Id == scene.Olga)).IsDeleted = true;
+            await context.SaveChangesAsync();
+        }
+
+        var entry = (await PageAsync(AsAdmin(scene.Church), scene.Pim)).Rules.Single(r => r.RuleName == "Yearly Elder visit");
+
+        Assert.Equal(CareState.Current, entry.State);
+        Assert.Equal(visited, entry.LastCompletedOn);
     }
 
     [Fact]
