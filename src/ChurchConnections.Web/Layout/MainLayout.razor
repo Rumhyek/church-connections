@@ -11,8 +11,8 @@
 
 <SignedInFooter />
 
-@* Room for a dialog opened over the page. The Log a Connection issue turns links to Log into a dialog on a large screen. *@
-<div id="dialog-host"></div>
+@* The Log a Connection dialog, mounted once: on a wide window every link to Log opens it over the page. *@
+<LogDialog @rendermode="InteractiveServer" />
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

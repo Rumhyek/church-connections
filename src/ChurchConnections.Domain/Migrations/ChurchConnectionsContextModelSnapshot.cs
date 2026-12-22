@@ -923,6 +923,9 @@ namespace ChurchConnections.Domain.Migrations
                     b.Property<int>("ReasonId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("RuleId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("TeamId")
                         .HasColumnType("integer");
 
@@ -939,6 +942,8 @@ namespace ChurchConnections.Domain.Migrations
                     b.HasIndex("Outcome");
 
                     b.HasIndex("ReasonId");
+
+                    b.HasIndex("RuleId");
 
                     b.HasIndex("CaregiverId", "Date");
 
@@ -2229,6 +2234,11 @@ namespace ChurchConnections.Domain.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ChurchConnections.Domain.Settings.Rule", "Rule")
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ChurchConnections.Domain.Settings.Team", "Team")
                         .WithMany()
                         .HasForeignKey("TeamId")
@@ -2242,6 +2252,8 @@ namespace ChurchConnections.Domain.Migrations
                     b.Navigation("Need");
 
                     b.Navigation("Reason");
+
+                    b.Navigation("Rule");
 
                     b.Navigation("Team");
                 });

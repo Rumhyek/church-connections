@@ -22,7 +22,7 @@
             </span>
         </a>
 
-        <nav class="verbs" aria-label="Main">
+        <nav class="verbs @(user.CanLog ? null : "verbs-no-log")" aria-label="Main">
             <button type="button" class="verb @(openPanel == ShellVerb.Plan ? "is-open" : null)"
                     aria-expanded="@(openPanel == ShellVerb.Plan ? "true" : "false")"
                     aria-controls="shell-plan-panel"
@@ -35,15 +35,19 @@
                 </span>
             </button>
 
-            <a class="verb verb-log" href="/log"
-               aria-current="@(Verb == ShellVerb.Log ? "page" : null)"
-               @onclick="Close">
-                <Icon Name="plus" Size="28" />
-                <span class="verb-text">
-                    <span class="verb-word">Log</span>
-                    <span class="verb-caption">Record a visit</span>
-                </span>
-            </a>
+            @* Log is offered only to someone who may log, so a Viewer who is no Caregiver is not offered what would be refused. *@
+            @if (user.CanLog)
+            {
+                <a class="verb verb-log" href="/log"
+                   aria-current="@(Verb == ShellVerb.Log ? "page" : null)"
+                   @onclick="Close">
+                    <Icon Name="plus" Size="28" />
+                    <span class="verb-text">
+                        <span class="verb-word">Log</span>
+                        <span class="verb-caption">Record a visit</span>
+                    </span>
+                </a>
+            }
 
             <button type="button" class="verb @(openPanel == ShellVerb.LookUp ? "is-open" : null)"
                     aria-expanded="@(openPanel == ShellVerb.LookUp ? "true" : "false")"
