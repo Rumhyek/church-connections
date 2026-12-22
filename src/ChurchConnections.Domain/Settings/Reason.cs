@@ -3,7 +3,7 @@ using ChurchConnections.Domain.Data;
 namespace ChurchConnections.Domain.Settings;
 
 /// <summary>Why a Connection was made: elder visit, We Care, hospital and so on. A configurable list.</summary>
-public class Reason : IChurchScoped, ISoftDeletable
+public class Reason : IChurchScoped, IConfiguredWord
 {
     /// <summary>The Reason's identifier.</summary>
     public int Id { get; set; }

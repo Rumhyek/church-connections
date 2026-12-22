@@ -1,0 +1,69 @@
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.choices {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+}
+
+/* Radio choices as large pills. */
+.options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.option {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+}
+
+.option:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+    font-weight: var(--font-weight-bold);
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.error ::deep .icon {
+    flex: none;
+}

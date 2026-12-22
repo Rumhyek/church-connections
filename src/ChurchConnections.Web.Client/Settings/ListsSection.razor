@@ -1,0 +1,397 @@
+@inject IGetListsService ListsService
+@inject IGetKindMarkChoicesService MarkChoicesService
+@inject IPreviewListRenameService RenameService
+@inject ISaveKindsService SaveKinds
+@inject ISaveReasonsService SaveReasons
+@inject ISaveMembershipStatusesService SaveStatuses
+@inject ISaveCircumstanceTypesService SaveCircumstances
+
+@* The Lists section: Kinds, Reasons, Membership statuses and Circumstances, one card each, read first. Edit turns one card into
+   its form, which works on a copy so Cancel leaves the whole list as it was (docs/workflows.md, "8. Settings"; the prototype's
+   Settings variant A is the reference, with a rename and the choice of a new Kind's mark added from the docs). Only one list
+   is edited at a time. Whether a word can be removed is decided by Domain: Remove is shown only where it says nothing uses it. *@
+
+<section class="sec">
+    <SettingsHeading Title="Lists" Description="The words the app offers. Choose Edit on a list to change it." />
+
+    @if (lists is null)
+    {
+        <p class="muted">Loading the lists.</p>
+    }
+    else
+    {
+        <div class="list-stack">
+            @ListCard(ConfiguredList.Kinds, "Kinds", "How a Connection was made. Each Kind has a mark on a Timeline.", "Kind", lists.Kinds.Count)
+            @ListCard(ConfiguredList.Reasons, "Reasons", "Why a Connection was made. A Sensitive Reason shows as a neutral label to Roles without access.", "Reason", lists.Reasons.Count)
+            @ListCard(ConfiguredList.MembershipStatuses, "Membership statuses", "Each Person has exactly one. An active Person whom no Rule covers shows as Uncovered.", "Membership status", lists.MembershipStatuses.Count)
+            @ListCard(ConfiguredList.CircumstanceTypes, "Circumstances", "Something true of a Person that affects their care. A temporary one asks a leader to review it after the default period, instead of expiring silently.", "Circumstance", lists.CircumstanceTypes.Count)
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>A word as the form edits it: one shape for all four lists, with the parts a list does not use left alone.</summary>
+    private sealed class WordEdit
+    {
+        public int? Id { get; init; }
+        public string Name { get; set; } = "";
+        public string OriginalName { get; init; } = "";
+        public bool Flag { get; set; }
+        public KindPicture? Picture { get; init; }
+        public KindColor? Color { get; init; }
+        public bool Temporary { get; set; } = true;
+        public int? Days { get; set; } = 30;
+        public int RuleCount { get; init; }
+        public int OtherCount { get; init; }
+        public int NeedCount { get; init; }
+        public bool CanRemove { get; init; } = true;
+        public ListRenamePreview? Rename { get; set; }
+    }
+
+    private ListsOverview? lists;
+    private KindMarkChoices? markChoices;
+    private ConfiguredList? editing;
+    private List<WordEdit> draft = [];
+    private string newName = "";
+    private KindPicture? newPicture;
+    private KindColor? newColor;
+    private IReadOnlyList<string> problems = [];
+    private string? addError;
+
+    /// <summary>The frame's context, for confirming a saved list.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        lists = await ListsService.GetAsync();
+        markChoices = await MarkChoicesService.GetAsync();
+    }
+
+    private static string Singular(ConfiguredList list) => list switch
+    {
+        ConfiguredList.Kinds => "Kind",
+        ConfiguredList.Reasons => "Reason",
+        ConfiguredList.MembershipStatuses => "Membership status",
+        _ => "Circumstance",
+    };
+
+    private static string Title(ConfiguredList list) => list switch
+    {
+        ConfiguredList.Kinds => "Kinds",
+        ConfiguredList.Reasons => "Reasons",
+        ConfiguredList.MembershipStatuses => "Membership statuses",
+        _ => "Circumstances",
+    };
+
+    private static string FlagName(ConfiguredList list) => list == ConfiguredList.MembershipStatuses ? "Active" : "Sensitive";
+
+    private static string Uses(int rules, int others, int needs, string otherOne, string otherMany)
+    {
+        var parts = new List<string>();
+        if (others > 0)
+        {
+            parts.Add(RuleWords.Count(others, otherOne, otherMany));
+        }
+
+        if (needs > 0)
+        {
+            parts.Add(RuleWords.Count(needs, "Need", "Needs"));
+        }
+
+        if (rules > 0)
+        {
+            parts.Add(RuleWords.Count(rules, "Rule", "Rules"));
+        }
+
+        return parts.Count == 0 ? "Not used yet" : string.Join(", ", parts);
+    }
+
+    private IReadOnlyList<WordEdit> WordsOf(ConfiguredList list) => list switch
+    {
+        ConfiguredList.Kinds => lists!.Kinds.Select(k => new WordEdit { Id = k.Id, Name = k.Name, OriginalName = k.Name, Picture = k.Picture, Color = k.Color, RuleCount = k.RuleCount, OtherCount = k.ConnectionCount, CanRemove = k.CanRemove }).ToList(),
+        ConfiguredList.Reasons => lists!.Reasons.Select(r => new WordEdit { Id = r.Id, Name = r.Name, OriginalName = r.Name, Flag = r.IsSensitive, RuleCount = r.RuleCount, OtherCount = r.ConnectionCount, NeedCount = r.NeedCount, CanRemove = r.CanRemove }).ToList(),
+        ConfiguredList.MembershipStatuses => lists!.MembershipStatuses.Select(s => new WordEdit { Id = s.Id, Name = s.Name, OriginalName = s.Name, Flag = s.CountsAsActive, RuleCount = s.RuleCount, OtherCount = s.PersonCount, CanRemove = s.CanRemove }).ToList(),
+        _ => lists!.CircumstanceTypes.Select(t => new WordEdit { Id = t.Id, Name = t.Name, OriginalName = t.Name, Flag = t.IsSensitive, Temporary = t.IsTemporary, Days = t.DefaultReviewDays, RuleCount = t.RuleCount, OtherCount = t.PersonCount, CanRemove = t.CanRemove }).ToList(),
+    };
+
+    private void StartEdit(ConfiguredList list)
+    {
+        editing = list;
+        draft = WordsOf(list).ToList();
+        newName = "";
+        newPicture = null;
+        newColor = null;
+        problems = [];
+        addError = null;
+    }
+
+    private void Cancel()
+    {
+        editing = null;
+        draft = [];
+        problems = [];
+        addError = null;
+    }
+
+    private async Task NameChangedAsync(WordEdit word, ChangeEventArgs e)
+    {
+        word.Name = e.Value?.ToString() ?? "";
+        if (editing is not { } list || word.Id is not { } id || string.Equals(word.Name.Trim(), word.OriginalName, StringComparison.Ordinal))
+        {
+            word.Rename = null;
+            return;
+        }
+
+        word.Rename = await RenameService.PreviewAsync(list, id, word.Name);
+    }
+
+    private static void SetTemporary(WordEdit word, ChangeEventArgs e) => word.Temporary = e.Value?.ToString() == "Temporary";
+
+    private void Add()
+    {
+        if (editing is not { } list)
+        {
+            return;
+        }
+
+        var name = newName.Trim();
+        if (name.Length == 0)
+        {
+            addError = $"Type a name for the new {Singular(list)}.";
+            return;
+        }
+
+        if (draft.Any(w => string.Equals(w.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
+        {
+            addError = $"There is already a {Singular(list)} called \u201c{name}\u201d.";
+            return;
+        }
+
+        if (list == ConfiguredList.Kinds && (newPicture is null || newColor is null))
+        {
+            addError = "Choose a picture and a color, so the new Kind has a mark on a Timeline.";
+            return;
+        }
+
+        draft.Add(new WordEdit { Name = name, OriginalName = name, Picture = newPicture, Color = newColor });
+        newName = "";
+        newPicture = null;
+        newColor = null;
+        addError = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (editing is not { } list)
+        {
+            return;
+        }
+
+        var result = list switch
+        {
+            ConfiguredList.Kinds => await SaveKinds.SaveAsync(draft.Select(w => new KindDraft(w.Id, w.Name, w.Picture, w.Color)).ToList()),
+            ConfiguredList.Reasons => await SaveReasons.SaveAsync(draft.Select(w => new ReasonDraft(w.Id, w.Name, w.Flag)).ToList()),
+            ConfiguredList.MembershipStatuses => await SaveStatuses.SaveAsync(draft.Select(w => new MembershipStatusDraft(w.Id, w.Name, w.Flag)).ToList()),
+            _ => await SaveCircumstances.SaveAsync(draft.Select(w => new CircumstanceTypeDraft(w.Id, w.Name, w.Temporary, w.Days, w.Flag)).ToList()),
+        };
+        if (!result.IsSaved)
+        {
+            problems = result.Problems;
+            return;
+        }
+
+        editing = null;
+        draft = [];
+        problems = [];
+        lists = await ListsService.GetAsync();
+        if (Frame is not null)
+        {
+            await Frame.ReportChangeAsync($"{Title(list)} saved.");
+        }
+    }
+
+    private RenderFragment ListCard(ConfiguredList list, string title, string about, string singular, int count) => __builder =>
+    {
+        var isEditing = editing == list;
+        var words = isEditing ? draft : WordsOf(list);
+        var showFlag = list != ConfiguredList.Kinds;
+        <section class="@(isEditing ? "card list-card list-edit" : "card list-card")" aria-labelledby="@($"list-{list}")">
+            <div class="list-top">
+                <h3 id="@($"list-{list}")" class="card-h">@(isEditing ? $"Edit {title}" : title) <span class="count">@words.Count</span></h3>
+                @if (!isEditing)
+                {
+                    <button type="button" class="btn btn-quiet" disabled="@(editing is not null)" @onclick="() => StartEdit(list)">Edit<span class="visually-hidden"> @title</span></button>
+                }
+            </div>
+            <p class="small muted">@about</p>
+
+            <div class="scroll">
+                <table class="tbl">
+                    <thead>
+                        <tr>
+                            <th scope="col">@singular</th>
+                            @if (list == ConfiguredList.CircumstanceTypes)
+                            {
+                                <th scope="col">Ongoing or temporary</th>
+                                <th scope="col">Default review period</th>
+                            }
+                            @if (showFlag)
+                            {
+                                <th scope="col">@FlagName(list)</th>
+                            }
+                            <th scope="col">Used by</th>
+                            @if (isEditing)
+                            {
+                                <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in words)
+                        {
+                            var word = item;
+                            <tr>
+                                <th scope="row" class="row-name">
+                                    @if (isEditing)
+                                    {
+                                        <input type="text" class="name-input" autocomplete="off" value="@word.Name" @onchange="e => NameChangedAsync(word, e)" aria-label="@($"Name of {word.OriginalName}")" />
+                                        @if (word.Rename is { } rename)
+                                        {
+                                            <span class="@(rename.NameIsTaken ? "rename-note rename-problem" : "rename-note")">@rename.Sentence</span>
+                                        }
+                                    }
+                                    else if (list == ConfiguredList.Kinds && word.Picture is { } picture && word.Color is { } color)
+                                    {
+                                        <span class="kind-name"><KindMark Picture="picture" Color="color" /> @word.Name</span>
+                                    }
+                                    else
+                                    {
+                                        @word.Name
+                                    }
+                                </th>
+                                @if (list == ConfiguredList.CircumstanceTypes)
+                                {
+                                    @if (isEditing)
+                                    {
+                                        <td>
+                                            <select aria-label="@($"{word.OriginalName}: ongoing or temporary")" @onchange="e => SetTemporary(word, e)">
+                                                <option value="Ongoing" selected="@(!word.Temporary)">Ongoing</option>
+                                                <option value="Temporary" selected="@word.Temporary">Temporary</option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            @if (word.Temporary)
+                                            {
+                                                <span class="days">
+                                                    <input type="number" min="1" max="365" inputmode="numeric" class="days-input" @bind="word.Days" aria-label="@($"Default review period for {word.OriginalName}, in days")" />
+                                                    <span>days</span>
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="muted">None: ongoing</span>
+                                            }
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td>@(word.Temporary ? "Temporary" : "Ongoing")</td>
+                                        <td>@if (word.Temporary) { <span>@word.Days days</span> } else { <span class="muted">None</span> }</td>
+                                    }
+                                }
+                                @if (showFlag)
+                                {
+                                    <td>
+                                        @if (isEditing)
+                                        {
+                                            <label class="cell-check"><input type="checkbox" @bind="word.Flag" /><span class="visually-hidden">@word.OriginalName is @FlagName(list)</span></label>
+                                        }
+                                        else if (word.Flag)
+                                        {
+                                            <span class="chip chip-line">@FlagName(list)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="muted">No</span>
+                                        }
+                                    </td>
+                                }
+                                <td class="small">@Uses(word.RuleCount, word.OtherCount, word.NeedCount, list is ConfiguredList.Kinds or ConfiguredList.Reasons ? "Connection" : "Person", list is ConfiguredList.Kinds or ConfiguredList.Reasons ? "Connections" : "Persons")</td>
+                                @if (isEditing)
+                                {
+                                    <td class="end">
+                                        @if (word.CanRemove)
+                                        {
+                                            <button type="button" class="btn btn-quiet btn-row" @onclick="() => draft.Remove(word)">Remove<span class="visually-hidden"> @word.OriginalName</span></button>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (isEditing)
+            {
+                <form class="add-row" @onsubmit="Add">
+                    <label class="field grow"><span class="field-label">New @singular</span><input type="text" autocomplete="off" @bind="newName" @bind:event="oninput" /></label>
+                    <button type="submit" class="btn btn-quiet"><Icon Name="plus" /> Add</button>
+                </form>
+                @if (list == ConfiguredList.Kinds && markChoices is not null)
+                {
+                    @MarkPicker()
+                }
+                @if (addError is not null)
+                {
+                    <p class="error"><Icon Name="warning" Size="20" /> <span>@addError</span></p>
+                }
+                @foreach (var problem in problems)
+                {
+                    <p class="error"><Icon Name="warning" Size="20" /> <span>@problem</span></p>
+                }
+                <p class="small muted">A word already in use cannot be removed. A word can be renamed at any time, and the new name shows everywhere at once.</p>
+                <div class="actions">
+                    <button type="button" class="btn btn-primary" @onclick="SaveAsync"><Icon Name="check" /> Save</button>
+                    <button type="button" class="btn btn-quiet" @onclick="Cancel">Cancel</button>
+                </div>
+            }
+        </section>
+    };
+
+    // The picture and the color of a new Kind's mark, each from its fixed set and shown as the badge it would make.
+    private RenderFragment MarkPicker() => __builder =>
+    {
+        <div class="mark-pick">
+            <fieldset class="choices">
+                <legend class="small">Picture for a new Kind</legend>
+                <div class="badges">
+                    @foreach (var picture in markChoices!.Pictures)
+                    {
+                        var p = picture;
+                        <label class="badge-option">
+                            <input type="radio" name="new-kind-picture" checked="@(newPicture == p)" @onchange="() => newPicture = p" />
+                            <KindMark Picture="p" Color="(newColor ?? KindColor.Indigo)" />
+                            <span class="visually-hidden">@p</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+            <fieldset class="choices">
+                <legend class="small">Color for a new Kind</legend>
+                <div class="badges">
+                    @foreach (var color in markChoices!.Colors)
+                    {
+                        var c = color;
+                        <label class="badge-option">
+                            <input type="radio" name="new-kind-color" checked="@(newColor == c)" @onchange="() => newColor = c" />
+                            <KindMark Picture="(newPicture ?? KindPicture.House)" Color="c" />
+                            <span class="visually-hidden">@c</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+        </div>
+    };
+}
