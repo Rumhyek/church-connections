@@ -1,0 +1,204 @@
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.card-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.sub-h {
+    font-size: var(--font-size-body);
+}
+
+.count {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.error ::deep .icon {
+    flex: none;
+}
+
+.btn-row {
+    padding: var(--space-2) var(--space-4);
+}
+
+/* A quiet text button beside a name: it links or changes the Person a Login belongs to. */
+.link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--space-1);
+    background: none;
+    border: none;
+    color: var(--color-primary);
+    font: inherit;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.name-field input {
+    width: 100%;
+    max-width: 28rem;
+}
+
+.add-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.grow {
+    flex: 1 1 14rem;
+}
+
+.grow input,
+.grow select {
+    width: 100%;
+}
+
+.choices {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+}
+
+.check input {
+    flex: none;
+}
+
+/* The tables scroll sideways inside their card on a phone. */
+.scroll {
+    overflow-x: auto;
+}
+
+.tbl th,
+.tbl td {
+    vertical-align: middle;
+}
+
+.tbl thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.row-name {
+    font-weight: var(--font-weight-normal);
+}
+
+.tbl .end {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tbl .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.email {
+    overflow-wrap: anywhere;
+}
+
+.block {
+    display: block;
+}
+
+.inline-confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.sub-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: var(--border);
+}
+
+/* Finding a Person for a Login opens in the Name cell, below the name. */
+.link-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 16rem;
+    padding-top: var(--space-2);
+    font-weight: var(--font-weight-normal);
+}
+
+.choice-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.link-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
