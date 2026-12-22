@@ -22,6 +22,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,6 +32,16 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddSingleton(TimeProvider.System);
+
+// Azure App Service ends TLS in front of the application and says so in X-Forwarded-Proto. Without reading it the request
+// looks like plain HTTP: redirects, absolute addresses and the Secure cookie would be wrong. The proxy is the platform's
+// own front end, so its address is not known in advance and the default limit to known proxies is lifted.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddScoped<PageTrailState>();
 builder.Services.AddScoped<ConnectionLoggedNotifier>();
 
@@ -98,7 +109,8 @@ builder.Services.AddAuthentication(SessionClaims.Scheme)
         options.Cookie.Name = ".ChurchConnections.Session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // The 90-day session cookie is never sent over plain HTTP outside development (the development server has no TLS).
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         options.LoginPath = "/sign-in";
         options.ReturnUrlParameter = "returnUrl";
         options.AccessDeniedPath = "/not-permitted";
@@ -124,6 +136,8 @@ if (await DatabaseCommands.RunAsync(args, app) is { } exitCode)
 {
     return exitCode;
 }
+
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
