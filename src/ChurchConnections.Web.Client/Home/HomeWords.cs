@@ -59,7 +59,7 @@ public static class HomeWords
     /// <summary>The place a Team's list is: "My visits" for a Standing Team, "the [Team] Care list" for a Committee Team.</summary>
     /// <param name="team">The Team.</param>
     /// <returns>The words, written to follow "Open" or "on".</returns>
-    public static string PlaceName(HomeTeam team) => team.Type == TeamType.Standing ? "My visits" : $"the {team.Name} Care list";
+    public static string PlaceName(HomeTeam team) => team.Type == TeamType.Standing ? TeamWords.ListName(team.Type) : $"the {team.Name} {TeamWords.ListName(team.Type)}";
 
     /// <summary>Where a Team's figure leads when it has no group: its Care list, or for a Standing Team its Households page.</summary>
     /// <param name="team">The Team.</param>

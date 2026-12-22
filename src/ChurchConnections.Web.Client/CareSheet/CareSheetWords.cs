@@ -1,6 +1,7 @@
 using System.Globalization;
 using ChurchConnections.Abstractions.CareSheet;
 using ChurchConnections.Abstractions.Settings;
+using ChurchConnections.Web.Client.Settings;
 using ChurchConnections.Abstractions.LogConnection;
 
 namespace ChurchConnections.Web.Client.CareSheet;
@@ -80,7 +81,7 @@ public static class CareSheetWords
     /// <summary>The words of the Back link.</summary>
     /// <param name="teamType">The Team's type.</param>
     /// <returns>"Back to Care list" or "Back to My visits".</returns>
-    public static string BackText(TeamType teamType) => teamType == TeamType.Standing ? "Back to My visits" : "Back to Care list";
+    public static string BackText(TeamType teamType) => $"Back to {TeamWords.ListName(teamType)}";
 
     /// <summary>Where on the Timeline a date falls, as a percentage of its width, leaving a little room at both ends.</summary>
     /// <param name="date">The date.</param>
