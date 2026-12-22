@@ -5,9 +5,9 @@ namespace ChurchConnections.Domain.Settings;
 /// one of the Team's Rules covers them or their Household, or they have an open Need on the Team.
 /// </summary>
 /// <remarks>
-/// This is the one place field privacy depends on coverage and open Needs. The rules module owns those answers; this
-/// Processor reads the same tables for now, so the privacy step stays pure, and is the one place to point at the rules
-/// module's own coverage and open-Need functions. Implemented by <see cref="GetPersonIdsOnTeamsProcessor"/>.
+/// Coverage and open Needs are the rules module's answers (<see cref="RulesModule.RuleCoverage"/> and
+/// <see cref="RulesModule.CareNeeds"/>), so this Processor only gathers them and the privacy step itself stays pure.
+/// Implemented by <see cref="GetPersonIdsOnTeamsProcessor"/>.
 /// </remarks>
 public interface IGetPersonIdsOnTeamsProcessor
 {

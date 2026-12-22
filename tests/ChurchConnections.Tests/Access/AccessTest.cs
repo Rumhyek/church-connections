@@ -32,7 +32,7 @@ public abstract class AccessTest : DatabaseTest
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(churchId, loginId));
-        services.AddDbContextFactory<ChurchConnectionsContext>(options => options.UseNpgsql(Database.ConnectionString), ServiceLifetime.Scoped);
+        services.AddChurchConnectionsDomain(Database.ConnectionString);
         services.AddSingleton<ISendEmailProcessor>(Email);
         services.AddChurchConnectionsAccess();
         services.Configure<AccessOptions>(options => ConfigureAccess?.Invoke(options));

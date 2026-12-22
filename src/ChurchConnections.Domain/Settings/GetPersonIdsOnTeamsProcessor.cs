@@ -1,68 +1,45 @@
-using ChurchConnections.Abstractions.LogConnection;
 using ChurchConnections.Abstractions.Settings;
-using ChurchConnections.Domain.Data;
-using Microsoft.EntityFrameworkCore;
+using ChurchConnections.Domain.RulesModule;
 
 namespace ChurchConnections.Domain.Settings;
 
-/// <summary>Finds the Persons on a set of Teams. See <see cref="IGetPersonIdsOnTeamsProcessor"/>.</summary>
-/// <param name="contexts">Makes the context.</param>
-public sealed class GetPersonIdsOnTeamsProcessor(IDbContextFactory<ChurchConnectionsContext> contexts) : IGetPersonIdsOnTeamsProcessor
+/// <summary>
+/// Finds the Persons on a set of Teams from the rules module's own answers: who each Rule covers and which Needs are open.
+/// See <see cref="IGetPersonIdsOnTeamsProcessor"/>.
+/// </summary>
+/// <param name="snapshots">Loads the church's data in the form the rules module takes.</param>
+/// <param name="time">The clock, for the day to treat as today.</param>
+public sealed class GetPersonIdsOnTeamsProcessor(ILoadCareSnapshotProcessor snapshots, TimeProvider time) : IGetPersonIdsOnTeamsProcessor
 {
     /// <inheritdoc />
     public async Task<IReadOnlySet<int>> GetAsync(IReadOnlyCollection<int> teamIds, CancellationToken cancellationToken = default)
     {
-        await using var context = await contexts.CreateDbContextAsync(cancellationToken);
         var found = new HashSet<int>();
-
-        // A Person with an open Need on the Team: not closed by hand and not satisfied by a completed Connection.
-        var withOpenNeed = await context.Needs
-            .Where(n => teamIds.Contains(n.TeamId) && n.ClosedOn == null)
-            .Where(n => !context.Connections.Any(c => c.NeedId == n.Id && c.Outcome == Outcome.Completed))
-            .Select(n => n.PersonId)
-            .ToListAsync(cancellationToken);
-        found.UnionWith(withOpenNeed);
-
-        var rules = await context.Rules
-            .Where(r => teamIds.Contains(r.TeamId))
-            .Select(r => new
-            {
-                r.Unit,
-                StatusIds = r.CoveredMembershipStatuses.Select(s => s.MembershipStatusId).ToList(),
-                TypeIds = r.CoveredCircumstanceTypes.Select(t => t.CircumstanceTypeId).ToList(),
-            })
-            .ToListAsync(cancellationToken);
-        if (rules.Count == 0)
+        if (teamIds.Count == 0)
         {
             return found;
         }
 
-        var persons = await context.Persons
-            .Select(p => new
-            {
-                p.Id,
-                p.HouseholdId,
-                p.MembershipStatusId,
-                InForceTypeIds = context.Circumstances
-                    .Where(c => c.PersonId == p.Id && c.EndDate == null)
-                    .Select(c => c.CircumstanceTypeId)
-                    .ToList(),
-            })
-            .ToListAsync(cancellationToken);
+        var snapshot = (await snapshots.LoadAsync(cancellationToken)).Snapshot;
+        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
-        foreach (var rule in rules)
+        // A Person with an open Need on the Team.
+        found.UnionWith(CareNeeds.OpenNeeds(snapshot, today).Where(n => teamIds.Contains(n.TeamId)).Select(n => n.PersonId));
+
+        // A Person a Rule of the Team covers, or any Person in a Household that one covers.
+        var rulesOfTeams = snapshot.Rules.Where(r => teamIds.Contains(r.TeamId));
+        foreach (var rule in rulesOfTeams)
         {
-            var covered = persons
-                .Where(p => rule.StatusIds.Contains(p.MembershipStatusId)
-                    && (rule.TypeIds.Count == 0 || p.InForceTypeIds.Any(rule.TypeIds.Contains)))
-                .ToList();
-            found.UnionWith(covered.Select(p => p.Id));
-
-            if (rule.Unit == Unit.Household)
+            foreach (var covered in RuleCoverage.GetCovered(snapshot, rule, today))
             {
-                // A Household is covered when any of its Persons is, and then all of its Persons are on the Team.
-                var households = covered.Select(p => p.HouseholdId).ToHashSet();
-                found.UnionWith(persons.Where(p => households.Contains(p.HouseholdId)).Select(p => p.Id));
+                if (covered.Subject.Unit == Unit.Household)
+                {
+                    found.UnionWith(snapshot.Persons.Where(p => p.HouseholdId == covered.Subject.Id && !p.IsDeleted).Select(p => p.Id));
+                }
+                else
+                {
+                    found.Add(covered.Subject.Id);
+                }
             }
         }
 
