@@ -118,6 +118,16 @@ How a Service learns who is calling, and what it may do. Behaviour is in [concep
 - **Folder names.** The Domain folder and namespace are `PersonPage`, because a `Person` namespace would hide the `Person` entity there. Abstractions, Web and Web.Client use `Person`.
 - **Wording** is in `PersonSentences` (Web.Client), including `LogAddress` (`/log?person=<id>`) and the one place the Directions address is built.
 
+## Log a Connection
+
+One form, `LogForm` in `Web.Client/LogConnection`, hosted by the Log page (`/log`) and by `LogDialog`, which the shell layout mounts once.
+
+- **Linking to Log.** Build the address with `LogLink.Href(LogStart...)` (`ForPerson`, `ForRow`, `ForHouseholdRow`, `ForNeed`, `ForConnection`), which gives `/log?person=`, `household=`, `rule=`, `need=` or `connection=`. Link from a due row with its Rule or Need, so the pre-fill is exact. On a window of 900 px or wider a script in `LogDialog.razor.js` cancels the click on any link to `/log` and opens the platform's modal `<dialog>` over the page; on a narrow window, or when `/log` is opened by its address, the page shows.
+- **Learning that a Connection was saved.** `ConnectionLoggedNotifier` (scoped) raises `ConnectionLogged` after a Connection is saved, changed or removed. An interactive page subscribes, reads its data again and keeps its place (the Committee Care list meeting calls its `RefreshAsync`). A server-rendered page that subscribes to nothing is refreshed in place when the dialog closes after a save.
+- **Services.** `IGetLogConnectionFormService` (lists, pre-fill, the caller's due Persons), `IFindVisiteeService`, `ILogConnectionService`, `IChangeConnectionService`, `IRemoveConnectionService`, registered by `AddChurchConnectionsLogConnection`. The defaults, who may be logged for, the Team and whether Mood and a Note are kept are decided in `Domain/LogConnection`; the form only shows them.
+- **Correcting.** The Connection detail view offers `LogLink.Href(LogStart.ForConnection(id))` for Change and `RemoveConnectionButton` for Remove, to a caller `CurrentUser` says may correct it.
+- **Needs.** A Need has no stored state. A completed Connection logged from it closes it and a change that makes that Connection not completed, or removes it, reopens it, because the rules module reads the Need as open when no completed Connection names it. A Connection records its Rule (`Connection.RuleId`) as well as its Need, so a correction keeps the Team that came from them.
+
 ## Privacy in the code
 
 - Field visibility and the print flag are applied where data is read, inside `Domain`, so every page, Timeline and Care sheet gets the same answer.
