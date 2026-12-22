@@ -125,7 +125,6 @@ a.act-primary:active {
     display: inline-flex;
     align-items: flex-start;
     justify-content: center;
-    padding-top: 1px;
     color: var(--color-muted);
 }
 
