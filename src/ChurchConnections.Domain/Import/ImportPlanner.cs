@@ -177,6 +177,11 @@ internal static class ImportPlanner
             {
                 plan.UnusableRows.Add(new ImportUnusableRow(number, "It has no first name or no last name."));
             }
+            else if (personBySourceId.TryGetValue(id, out var removed) && removed.IsDeleted)
+            {
+                // The Person is still held (their history stays), so the row can be neither a new Person nor an update of someone no one can see.
+                plan.UnusableRows.Add(new ImportUnusableRow(number, "This person was removed from the directory. An Import does not bring them back."));
+            }
             else
             {
                 usable.Add(r);

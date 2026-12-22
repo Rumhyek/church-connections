@@ -106,6 +106,32 @@ public class PreviewImportTests : ImportTest
     }
 
     [Fact]
+    public async Task A_row_for_a_Person_an_Admin_removed_is_unusable_and_does_not_bring_them_back()
+    {
+        var (church, admin) = await ChurchWithFourPersonsAsync();
+        await using (var context = church.Context())
+        {
+            var removed = await context.Persons.SingleAsync(p => p.SourcePersonId == "P103");
+            removed.IsDeleted = true;
+            await context.SaveChangesAsync();
+        }
+
+        var rows = FourPersons.Select(r => r.StartsWith("P103", StringComparison.Ordinal) ? r.Replace("Dov", "David") : r).ToArray();
+        var preview = await admin.PreviewAsync(Csv(Header, rows));
+
+        var unusable = Assert.Single(preview.UnusableRows);
+        Assert.Equal(5, unusable.RowNumber);
+        Assert.Contains("removed", unusable.Reason);
+        Assert.Empty(preview.ChangedPersons);
+        Assert.Empty(preview.NewPersons);
+        Assert.Empty(preview.NoLongerPresent);
+        Assert.False(preview.CanConfirm);
+        var after = await PersonAsync(church, "P103");
+        Assert.True(after.IsDeleted);
+        Assert.Equal("Dov", after.FirstName);
+    }
+
+    [Fact]
     public async Task A_file_with_no_column_for_the_person_ID_is_refused_in_words()
     {
         var church = await NewChurchAsync();
