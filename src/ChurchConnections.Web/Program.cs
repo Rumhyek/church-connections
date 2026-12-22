@@ -1,6 +1,7 @@
 using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
+using ChurchConnections.Domain.CareSheet;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Home;
 using ChurchConnections.Domain.Insights;
@@ -8,6 +9,7 @@ using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.MyVisits;
 using ChurchConnections.Domain.Settings;
+using ChurchConnections.Domain.Timelines;
 using ChurchConnections.Web;
 using ChurchConnections.Web.Access;
 using ChurchConnections.Web.Client.LogConnection;
@@ -64,8 +66,14 @@ builder.Services.AddChurchConnectionsHome();
 // My visits, a Standing Team's Care list.
 builder.Services.AddChurchConnectionsMyVisits();
 
+// The Care sheet: IGetCareSheetService.
+builder.Services.AddChurchConnectionsCareSheet();
+
 // The People page's Services.
 builder.Services.AddChurchConnectionsPeople();
+
+// The Timelines page's Services and the Connection detail view's.
+builder.Services.AddChurchConnectionsTimelines();
 
 // Insights: the Rule chooser, one Rule's comparisons, and the monthly Coverage counts with the scheduled task that saves them.
 builder.Services.AddChurchConnectionsInsights();

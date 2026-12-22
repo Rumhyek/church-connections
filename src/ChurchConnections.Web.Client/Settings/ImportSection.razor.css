@@ -1,0 +1,297 @@
+/* The Import section: four steps in order, then the reminder and the past Imports. Large screen first; the steps stack on a
+   phone. Colors, spacing and type come from the theme variables. */
+
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.card-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.sub-h {
+    font-size: var(--font-size-body);
+}
+
+.large-only {
+    display: none;
+}
+
+/* ---------- The four steps ---------- */
+
+.steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.step {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--target-min) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-bottom: var(--space-5);
+}
+
+/* The line joining one step to the next. */
+.step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--target-min) / 2 - 1px);
+    top: var(--target-min);
+    bottom: 0;
+    width: 2px;
+    background: var(--color-line);
+}
+
+.step-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-muted);
+    font-size: var(--font-size-h3);
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+}
+
+.is-now .step-mark {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+.is-done .step-mark {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.step-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding-top: var(--space-2);
+}
+
+.is-now .step-body {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.step-h {
+    font-size: var(--font-size-h3);
+}
+
+.is-later .step-h {
+    color: var(--color-muted);
+}
+
+.step-body p {
+    margin: 0;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.chosen {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.chosen ::deep .icon {
+    color: var(--state-current);
+}
+
+/* ---------- Fields and tables ---------- */
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.days {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.days-input {
+    width: 6rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+
+.tbl th,
+.tbl td {
+    vertical-align: middle;
+}
+
+.tbl thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.row-name {
+    font-weight: var(--font-weight-normal);
+}
+
+.tbl .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.map {
+    width: auto;
+    max-width: 100%;
+}
+
+.map select {
+    min-width: 16rem;
+    max-width: 100%;
+}
+
+/* A column the app has not seen before says so in words as well as by its place in the table. */
+.new-tag {
+    margin-left: var(--space-2);
+    padding: 0 var(--space-2);
+    border: var(--border);
+    border-radius: var(--radius-pill);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.status-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    margin-top: var(--space-2);
+}
+
+/* ---------- The preview: three groups side by side on a large screen ---------- */
+
+.pv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.pv {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-ground);
+    border: var(--border);
+    border-radius: var(--radius-row);
+}
+
+.pv-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-body);
+}
+
+.pv-n {
+    font-size: var(--font-size-h2);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A long group scrolls inside its box, and can be reached from the keyboard. */
+.pv-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 16rem;
+    overflow-y: auto;
+}
+
+.pv-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    padding: var(--space-1) 0;
+}
+
+.pv-list a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+/* ---------- Phone and small tablet: the steps stack; uploading is for a large screen ---------- */
+
+@media not all and (min-width: 900px) {
+    .large-only {
+        display: block;
+    }
+}
+
+@media (max-width: 699px) {
+    .step {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+    }
+
+    .step:not(:last-child)::before {
+        display: none;
+    }
+
+    .is-now .step-body {
+        padding: var(--space-4);
+    }
+
+    .map select {
+        min-width: 0;
+    }
+
+    .actions .btn {
+        flex: 1 1 auto;
+    }
+}

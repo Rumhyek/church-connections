@@ -1,0 +1,93 @@
+.summary-sheet {
+    --ink: var(--color-ink);
+    --hair: var(--color-line);
+    color: var(--ink);
+    font-size: 10pt;
+    line-height: 1.2;
+}
+
+@media print {
+    .summary-sheet {
+        --ink: black;
+        --hair: black;
+    }
+}
+
+.summary-sheet {
+    break-before: page;
+    page-break-before: always;
+}
+
+@media screen {
+    .summary-sheet {
+        margin-top: 0.5in;
+        padding-top: 0.4in;
+        border-top: 2px dashed var(--color-line);
+    }
+}
+
+.sheet-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 12pt;
+    padding-bottom: 4pt;
+    border-bottom: 1.5pt solid var(--ink);
+}
+
+.team {
+    font-size: 17pt;
+    line-height: 1.1;
+}
+
+.period {
+    font-size: 11pt;
+    font-weight: var(--font-weight-bold);
+}
+
+.printed {
+    margin-left: auto;
+    font-size: 9.5pt;
+}
+
+.picture {
+    display: flex;
+    gap: 0 0.3in;
+    padding: 5pt 0 6pt;
+    border-bottom: 0.75pt solid var(--ink);
+}
+
+.tally {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 10.5pt;
+    line-height: 1.1;
+}
+
+.tally b {
+    margin-right: 2pt;
+    font-size: 16pt;
+}
+
+.lines {
+    width: 100%;
+    margin-top: 10pt;
+    border-collapse: collapse;
+    font-size: 12pt;
+}
+
+.lines th {
+    padding: 4pt 6pt;
+    border-bottom: 1pt solid var(--ink);
+    font-size: 9.5pt;
+    text-align: left;
+}
+
+.lines td {
+    padding: 7pt 6pt;
+    border-bottom: 0.5pt solid var(--hair);
+}
+
+.name {
+    font-weight: var(--font-weight-bold);
+}

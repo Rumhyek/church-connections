@@ -28,6 +28,12 @@ public static class Breakpoints
     public const int SettingsTwoColumnMinWidth = 900;
 
     /// <summary>
+    /// The narrowest width at which the Timelines page puts its key card beside the table. Below it the card sits under the
+    /// table, so the table keeps the full width. Used by <c>TimelinesView</c> and <c>TimelineKey</c>.
+    /// </summary>
+    public const int TimelinesCardBesideMinWidth = 1200;
+
+    /// <summary>
     /// The narrowest width at which Insights shows the "How to read this" card beside the charts and the charts two across.
     /// Below it everything is one column with the card last. Used by <c>InsightsView</c>.
     /// </summary>

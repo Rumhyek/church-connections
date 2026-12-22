@@ -29,6 +29,17 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<IRetireRuleService, RetireRuleService>();
         services.AddScoped<IRestoreRuleService, RestoreRuleService>();
 
+        // Import. The held file is shared across scopes, since a later call must find what an earlier one held.
+        services.AddSingleton<Import.IHoldPendingImportProcessor, Import.HoldPendingImportProcessor>();
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, Import.GetImportSectionSummaryProcessor>();
+        services.AddScoped<Abstractions.Import.IGetImportOverviewService, Import.GetImportOverviewService>();
+        services.AddScoped<Abstractions.Import.IReadImportFileService, Import.ReadImportFileService>();
+        services.AddScoped<Abstractions.Import.IPreviewImportService, Import.PreviewImportService>();
+        services.AddScoped<Abstractions.Import.IConfirmImportService, Import.ConfirmImportService>();
+        services.AddScoped<Abstractions.Import.IAbandonImportService, Import.AbandonImportService>();
+        services.AddScoped<Abstractions.Import.ISetImportReminderAgeService, Import.SetImportReminderAgeService>();
+        services.AddScoped<Abstractions.Import.IGetImportStatusService, Import.GetImportStatusService>();
+
         // Teams.
         services.AddScoped<IGetSettingsSectionSummaryProcessor, GetTeamsSectionSummaryProcessor>();
         services.AddScoped<IGetTeamsService, GetTeamsService>();
@@ -66,6 +77,13 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<IFindPersonToLinkService, FindPersonToLinkService>();
         services.AddScoped<IAddRoleService, AddRoleService>();
         services.AddScoped<IRemoveRoleService, RemoveRoleService>();
+
+        // Fine tuning.
+        services.AddScoped<IGetFineTuningValuesProcessor, GetFineTuningValuesProcessor>();
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetFineTuningSectionSummaryProcessor>();
+        services.AddScoped<IGetFineTuningService, GetFineTuningService>();
+        services.AddScoped<IPreviewFineTuningChangeService, PreviewFineTuningChangeService>();
+        services.AddScoped<ISaveFineTuningService, SaveFineTuningService>();
         return services;
     }
 }

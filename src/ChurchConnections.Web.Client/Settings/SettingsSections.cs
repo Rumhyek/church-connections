@@ -41,9 +41,9 @@ public static class SettingsSections
 
         new(SettingsSection.LoginsAndRoles, "logins", "Logins and Roles", typeof(LoginsAndRolesSection)),
 
-        new(SettingsSection.Import, "import", "Import", null),
+        new(SettingsSection.Import, "import", "Import", typeof(ImportSection)),
 
-        new(SettingsSection.FineTuning, "fine-tuning", "Fine tuning", null),
+        new(SettingsSection.FineTuning, "fine-tuning", "Fine tuning", typeof(FineTuningSection)),
     ];
 
     /// <summary>Finds the section a <c>section</c> address value names.</summary>
