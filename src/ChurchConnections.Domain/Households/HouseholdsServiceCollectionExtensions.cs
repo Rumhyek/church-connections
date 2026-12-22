@@ -18,6 +18,7 @@ public static class HouseholdsServiceCollectionExtensions
         services.AddScoped<ILoadStandingTeamProcessor, LoadStandingTeamProcessor>();
         services.AddScoped<IGetStandingAssignmentsService, GetStandingAssignmentsService>();
         services.AddScoped<IProposeStandingAssignmentsService, ProposeStandingAssignmentsService>();
+        services.AddScoped<IGetKeptStandingAssignmentCountService, GetKeptStandingAssignmentCountService>();
         services.AddScoped<IChangeStandingAssignmentsService, ChangeStandingAssignmentsService>();
         return services;
     }

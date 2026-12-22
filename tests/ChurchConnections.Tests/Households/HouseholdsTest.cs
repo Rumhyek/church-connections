@@ -3,6 +3,7 @@ using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Households;
 using ChurchConnections.Domain.LogConnection;
+using ChurchConnections.Domain.Settings;
 using ChurchConnections.Tests.Data;
 using ChurchConnections.Tests.MyVisits;
 using Microsoft.EntityFrameworkCore;
@@ -21,13 +22,14 @@ public abstract class HouseholdsTest : MyVisitsTest
     private readonly List<ServiceProvider> householdsProviders = [];
 
     /// <summary>Makes a scope for a Login with the Households Services registered, as the host does.</summary>
-    protected IServiceProvider Households(TestChurch church, int loginId)
+    protected IServiceProvider Households(TestChurch church, int? loginId)
     {
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(Clock);
         services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
         services.AddChurchConnectionsDomain(Database.ConnectionString);
         services.AddChurchConnectionsAccess();
+        services.AddChurchConnectionsSettings();
         services.AddChurchConnectionsHouseholds();
         var provider = services.BuildServiceProvider();
         householdsProviders.Add(provider);
