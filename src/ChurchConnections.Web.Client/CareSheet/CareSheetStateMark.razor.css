@@ -5,3 +5,8 @@
     height: 11pt;
     vertical-align: middle;
 }
+
+.state-mark ::deep svg {
+    width: 100%;
+    height: 100%;
+}

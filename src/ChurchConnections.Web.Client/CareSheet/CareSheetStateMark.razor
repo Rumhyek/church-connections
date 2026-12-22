@@ -1,26 +1,25 @@
-@* A state as a shape, drawn in the text color so it prints black: a flag for a Need, an open ring for Overdue, a half circle
-   for Due soon and a filled circle for Current. Always read with its word. *@
-<svg class="state-mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-    @switch (Kind)
-    {
-        case CareSheetWords.Shape.Current:
-            <circle cx="10" cy="10" r="8" fill="currentColor" />
-            break;
-        case CareSheetWords.Shape.DueSoon:
-            <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" />
-            <path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" />
-            break;
-        case CareSheetWords.Shape.Need:
-            <path d="M4.5 2 V18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-            <path d="M5.6 2.8 H16.8 L13.6 7.4 L16.8 12 H5.6 Z" fill="currentColor" />
-            break;
-        default:
-            <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" />
-            break;
-    }
-</svg>
+@* A state as a shape, drawn in the text color so it prints black: a flag for a Need, and for the three states the shape every
+   other screen draws (StateShape). Always read with its word. *@
+@if (Kind == CareSheetWords.Shape.Need)
+{
+    <svg class="state-mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        <path d="M4.5 2 V18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M5.6 2.8 H16.8 L13.6 7.4 L16.8 12 H5.6 Z" fill="currentColor" />
+    </svg>
+}
+else
+{
+    <span class="state-mark"><StateShape State="StateOf(Kind)" Size="null" /></span>
+}
 
 @code {
     /// <summary>Which shape to draw.</summary>
     [Parameter, EditorRequired] public CareSheetWords.Shape Kind { get; set; }
+
+    private static CareState StateOf(CareSheetWords.Shape kind) => kind switch
+    {
+        CareSheetWords.Shape.Current => CareState.Current,
+        CareSheetWords.Shape.DueSoon => CareState.DueSoon,
+        _ => CareState.Overdue,
+    };
 }

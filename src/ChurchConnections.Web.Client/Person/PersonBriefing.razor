@@ -73,18 +73,7 @@
         {
             <li class="st">
                 <span class="pic @StateChip.TextClass(rule.State)" aria-hidden="true">
-                    @switch (rule.State)
-                    {
-                        case Abstractions.CareList.CareState.Current:
-                            <svg width="28" height="28" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="currentColor" /></svg>
-                            break;
-                        case Abstractions.CareList.CareState.DueSoon:
-                            <svg width="28" height="28" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" /></svg>
-                            break;
-                        default:
-                            <svg width="28" height="28" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" /></svg>
-                            break;
-                    }
+                    <StateShape State="rule.State" Size="28" />
                 </span>
                 <div class="st-text">
                     <p>
