@@ -5,6 +5,7 @@ using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Tests.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ChurchConnections.Tests.Settings;
@@ -38,6 +39,16 @@ public abstract class SettingsSectionsTest : RulesTest
 
     /// <summary>Makes a scope for the church's Admin Login with every page's Services registered.</summary>
     protected IServiceProvider CallAsAdmin(TestChurch church) => Call(church, church.AdminLoginId);
+
+    /// <summary>Opens a built-in field to a Role directly in the database, as an Admin's save in Privacy would.</summary>
+    protected static async Task OpenFieldToRoleAsync(TestChurch church, BuiltInField field, string roleName)
+    {
+        await using var context = church.Context();
+        var roleId = await context.Roles.Where(r => r.Name == roleName).Select(r => r.Id).SingleAsync();
+        var privacy = await context.FieldPrivacies.Include(p => p.Roles).SingleAsync(p => p.BuiltInField == field);
+        privacy.Roles.Add(new FieldPrivacyRole { RoleId = roleId });
+        await context.SaveChangesAsync();
+    }
 
     /// <inheritdoc />
     public override async Task DisposeAsync()

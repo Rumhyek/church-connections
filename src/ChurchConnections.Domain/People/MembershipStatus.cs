@@ -6,7 +6,7 @@ namespace ChurchConnections.Domain.People;
 /// The single standing a Person has with the congregation. A configurable list: a church adds, renames and retires
 /// its own.
 /// </summary>
-public class MembershipStatus : IChurchScoped, ISoftDeletable
+public class MembershipStatus : IChurchScoped, Settings.IConfiguredWord
 {
     /// <summary>The status's identifier.</summary>
     public int Id { get; set; }

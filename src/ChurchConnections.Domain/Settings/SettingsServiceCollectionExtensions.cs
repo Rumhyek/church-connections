@@ -34,6 +34,15 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<IGetTeamCaregiverCandidatesService, GetTeamCaregiverCandidatesService>();
         services.AddScoped<IPreviewTeamTypeChangeService, PreviewTeamTypeChangeService>();
         services.AddScoped<ISaveTeamService, SaveTeamService>();
+
+        // Lists.
+        services.AddScoped<IGetListsService, GetListsService>();
+        services.AddScoped<IPreviewListRenameService, PreviewListRenameService>();
+        services.AddScoped<IGetKindMarkChoicesService, GetKindMarkChoicesService>();
+        services.AddScoped<ISaveKindsService, SaveKindsService>();
+        services.AddScoped<ISaveReasonsService, SaveReasonsService>();
+        services.AddScoped<ISaveMembershipStatusesService, SaveMembershipStatusesService>();
+        services.AddScoped<ISaveCircumstanceTypesService, SaveCircumstanceTypesService>();
         return services;
     }
 }

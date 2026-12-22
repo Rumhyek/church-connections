@@ -3,7 +3,7 @@ using ChurchConnections.Domain.Data;
 namespace ChurchConnections.Domain.People;
 
 /// <summary>A kind of Circumstance, for example home bound. A configurable list.</summary>
-public class CircumstanceType : IChurchScoped, ISoftDeletable
+public class CircumstanceType : IChurchScoped, Settings.IConfiguredWord
 {
     /// <summary>The type's identifier.</summary>
     public int Id { get; set; }
