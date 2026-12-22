@@ -1,8 +1,16 @@
-using ChurchConnections.Abstractions.Shell;
+using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.Data;
+using ChurchConnections.Domain.Settings;
 using ChurchConnections.Web;
+using ChurchConnections.Web.Access;
 using ChurchConnections.Web.Client.Shell;
 using ChurchConnections.Web.Development;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,9 +20,6 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PageTrailState>();
-
-// Until sign-in exists, everyone is an Admin. The sign-in issue replaces this registration.
-builder.Services.AddScoped<IGetCurrentUserService, DevelopmentGetCurrentUserService>();
 
 // The database. Migrations are never applied here: they are applied by the explicit "migrate" command.
 var connectionString = builder.Configuration.GetConnectionString("ChurchConnections");
@@ -27,8 +32,44 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddChurchConnectionsDomain(connectionString);
 
-// Until sign-in exists, every request is for the first church. The sign-in issue replaces this registration.
-builder.Services.AddScoped<IGetCurrentChurchAndLoginProcessor, DevelopmentGetCurrentChurchAndLoginProcessor>();
+// Sign-in, Roles, authorization and field privacy. Durations and limits are the "Access" section of the configuration.
+builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
+builder.Services.AddChurchConnectionsAccess();
+
+// Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
+// until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.
+builder.Services.AddDevelopmentEmail();
+
+// Who is calling: read from the sign-in cookie, or from the circuit's authentication state.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IGetCurrentChurchAndLoginProcessor, ClaimsChurchAndLoginProcessor>();
+
+// The long-lived device session: one persistent cookie, checked against the Login at the validation interval.
+builder.Services.AddAuthentication(SessionClaims.Scheme)
+    .AddCookie(SessionClaims.Scheme, options =>
+    {
+        options.Cookie.Name = ".ChurchConnections.Session";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.LoginPath = "/sign-in";
+        options.ReturnUrlParameter = "returnUrl";
+        options.AccessDeniedPath = "/not-permitted";
+        options.SlidingExpiration = false;
+        options.Events.OnValidatePrincipal = SessionValidation.ValidateAsync;
+    });
+builder.Services.AddOptions<CookieAuthenticationOptions>(SessionClaims.Scheme)
+    .Configure<IOptions<AccessOptions>>((cookie, access) => cookie.ExpireTimeSpan = access.Value.SessionLifetime);
+
+builder.Services.AddAuthorization(options =>
+{
+    // Every page requires a signed-in Login unless it says otherwise; a permission is added with [Authorize(Policy = ...)].
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+    Policies.Add(options);
+});
+builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, SessionRevalidatingAuthenticationStateProvider>();
 
 var app = builder.Build();
 
@@ -44,9 +85,33 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
+// A Service that refuses a call fails in one way, which becomes a plain page and never a stack trace.
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next(context);
+    }
+    catch (NotPermittedException) when (!context.Response.HasStarted)
+    {
+        context.Response.Redirect("/not-permitted");
+    }
+});
+
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
+
+// Signing out ends the session on this device only.
+app.MapPost("/sign-out", async (HttpContext context, IAntiforgery antiforgery) =>
+{
+    await antiforgery.ValidateRequestAsync(context);
+    await context.SignOutAsync(SessionClaims.Scheme);
+    return Results.Redirect("/signed-out");
+}).AllowAnonymous();
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
     .AddAdditionalAssemblies(typeof(PageTrailState).Assembly);
