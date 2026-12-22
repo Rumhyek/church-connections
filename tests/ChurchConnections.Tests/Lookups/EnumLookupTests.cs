@@ -16,8 +16,10 @@ public class EnumLookupTests : DatabaseTest
     private static readonly Type[] NeverStored =
     [
         typeof(CareState), typeof(FieldContext), typeof(SignInCodeOutcome), typeof(InviteLoginOutcome),
-        typeof(RemoveLoginOutcome), typeof(ChangeLoginRoleOutcome), typeof(Abstractions.Person.PersonEditOutcome),
-        typeof(SettingsSection), typeof(Abstractions.Timelines.TimelineSetKind),
+        typeof(RemoveLoginOutcome), typeof(ChangeLoginRoleOutcome), typeof(LinkLoginToPersonOutcome),
+        typeof(AddRoleOutcome), typeof(RemoveRoleOutcome), typeof(Abstractions.Person.PersonEditOutcome),
+        typeof(SettingsSection), typeof(Abstractions.People.PeopleAttentionFilter),
+        typeof(Abstractions.Timelines.TimelineSetKind),
     ];
 
     public static TheoryData<string> StoredEnums()

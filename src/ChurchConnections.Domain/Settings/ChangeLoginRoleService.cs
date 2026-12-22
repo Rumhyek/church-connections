@@ -17,6 +17,7 @@ public sealed class ChangeLoginRoleService(
         await authorize.RequireChangeSettingsAsync(cancellationToken);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LoginAdministration.BeginGuardedChangeAsync(context, cancellationToken);
         var login = await context.Logins.SingleOrDefaultAsync(l => l.Id == loginId, cancellationToken);
         var newRole = await context.Roles.SingleOrDefaultAsync(r => r.Id == roleId, cancellationToken);
         if (login is null || newRole is null)
@@ -34,6 +35,7 @@ public sealed class ChangeLoginRoleService(
         // The Role is read afresh at each call, so the change applies at the Login's next call and the Login stays signed in.
         login.RoleId = newRole.Id;
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return ChangeLoginRoleOutcome.Changed;
     }
 }

@@ -1,0 +1,25 @@
+@* "Who to see next": a Caregiver's counts as state chips, a Need chip only when there is one, and their pace in plain words.
+   Pace is information and not a target: nothing here compares it with what the Caregiver has done. *@
+@using ChurchConnections.Abstractions.MyVisits
+
+<section class="summary-band" aria-labelledby="next-h">
+    <h2 id="next-h" class="section-h">Who to see next</h2>
+    <div class="summary" aria-label="Summary">
+        @if (List.Counts.Needs > 0)
+        {
+            <span class="chip chip-highlight">Need <span class="count">@List.Counts.Needs</span></span>
+        }
+        <StateChip State="CareState.Overdue" Count="@List.Counts.Overdue" />
+        <StateChip State="CareState.DueSoon" Count="@List.Counts.DueSoon" />
+        <StateChip State="CareState.Current" Count="@List.Counts.Current" />
+    </div>
+    @if (List.Pace is { } pace)
+    {
+        <p class="pace small muted">@MyVisitsWords.Pace(pace)</p>
+    }
+</section>
+
+@code {
+    /// <summary>The Caregiver's list.</summary>
+    [Parameter, EditorRequired] public MyVisitsList List { get; set; } = default!;
+}

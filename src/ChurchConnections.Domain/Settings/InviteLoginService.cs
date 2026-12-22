@@ -66,6 +66,12 @@ public sealed class InviteLoginService(
             personId = matches.Count == 1 ? matches[0] : null;
         }
 
+        // A Person has at most one Login: when another Login already has this Person, the new one is left unlinked.
+        if (personId is { } linked && await context.Logins.AnyAsync(l => l.PersonId == linked && (existing == null || l.Id != existing.Id), cancellationToken))
+        {
+            personId = null;
+        }
+
         var now = time.GetUtcNow();
         var invitedBy = (await current.RequireAsync(cancellationToken)).LoginId;
         Login login;

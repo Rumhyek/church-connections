@@ -1,0 +1,73 @@
+.people {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.person {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+}
+
+.person-plain {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.person + .person {
+    border-top: var(--border);
+}
+
+.who {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.who-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+}
+
+.name {
+    color: var(--color-ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.name:hover {
+    text-decoration: underline;
+}
+
+.why {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.log {
+    flex: none;
+}
+
+@media (max-width: 699px) {
+    .person {
+        padding: var(--space-3);
+    }
+
+    /* A name is a link: give it a full touch target. */
+    .name {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--target-min);
+    }
+}
