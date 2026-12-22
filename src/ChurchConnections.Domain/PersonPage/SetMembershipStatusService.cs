@@ -31,8 +31,16 @@ public sealed class SetMembershipStatusService(
             // The day it was set is one of the three dates that say when a Rule began covering the Person (ADR 0011).
             person.MembershipStatusId = membershipStatusId;
             person.MembershipStatusSetOn = PersonPageClock.Today(time);
-            await context.SaveChangesAsync(cancellationToken);
         }
+
+        // An Admin choosing the status is the leader's review the Import asked for, so its flags for this Person are cleared
+        // (see ImportFlag). That holds even when the status is the one the Person already has: the Admin has looked.
+        foreach (var flag in await context.ImportFlags.Where(f => f.PersonId == personId && f.ClearedAt == null).ToListAsync(cancellationToken))
+        {
+            flag.ClearedAt = time.GetUtcNow();
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
 
         return PersonEditOutcome.Done;
     }

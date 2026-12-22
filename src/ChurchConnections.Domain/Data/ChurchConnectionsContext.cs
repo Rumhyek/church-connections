@@ -161,6 +161,9 @@ public partial class ChurchConnectionsContext : IdentityUserContext<Login, int>
     /// <summary>Import column mappings.</summary>
     public DbSet<ImportColumnMapping> ImportColumnMappings => Set<ImportColumnMapping>();
 
+    /// <summary>Where each Source system's Membership status text lands.</summary>
+    public DbSet<ImportMembershipStatusValue> ImportMembershipStatusValues => Set<ImportMembershipStatusValue>();
+
     /// <summary>Import flags.</summary>
     public DbSet<ImportFlag> ImportFlags => Set<ImportFlag>();
 

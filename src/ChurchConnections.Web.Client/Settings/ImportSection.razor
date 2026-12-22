@@ -1,0 +1,621 @@
+@using ChurchConnections.Abstractions.Import
+@inject IGetImportOverviewService OverviewService
+@inject IReadImportFileService ReadService
+@inject IPreviewImportService PreviewService
+@inject IConfirmImportService ConfirmService
+@inject IAbandonImportService AbandonService
+@inject ISetImportReminderAgeService ReminderService
+@implements IAsyncDisposable
+
+@* The Import section: the workflow as four steps in order, one open at a time, with the finished ones reduced to a line; then
+   the reminder and the past Imports (docs/workflows.md, "8. Settings", "Workflow: Import"; the prototype's Settings variant A
+   is the reference, and the docs win where they differ). The page only asks the Services and shows what they answer: which
+   Persons are new, changed or missing, and what stops an Import, are decided in Domain (ImportPlanner). *@
+
+@if (overview is null)
+{
+    <section class="sec">
+        <p class="muted">Loading the Import.</p>
+    </section>
+}
+else
+{
+    <section class="sec">
+        <SettingsHeading Title="Import" Description="@($"Bring the directory in from the Source system, {overview.SourceSystemName}. Persons are matched on its own person ID and never duplicated or deleted.")" />
+
+        @if (overview.LastImportOn is null)
+        {
+            <SettingsCallout Kind="SettingsCalloutKind.Hint">
+                <p><strong>No Import has been done yet.</strong> Start with step 1.</p>
+            </SettingsCallout>
+        }
+
+        <p class="small muted large-only">Uploading a file is designed for a large screen. On a phone you can check when the last Import was.</p>
+
+        <ol class="steps">
+            @* ---------- 1. Export ---------- *@
+            <li class="@StepClass(1)" aria-current="@(step == 1 ? "step" : null)">
+                @StepMarker(1)
+                <div class="step-body">
+                    <h3 class="step-h">Export from the Source system</h3>
+                    @if (step == 1)
+                    {
+                        <p>In @overview.SourceSystemName, open the people list, choose everyone, and export it as a CSV file. Keep the columns listed in step 2.</p>
+                        <div class="actions">
+                            <button type="button" class="btn btn-primary" @onclick="() => step = 2">I have the file <Icon Name="forward" /></button>
+                        </div>
+                    }
+                    else if (step > 1)
+                    {
+                        <p class="small muted">Exported as a CSV file.</p>
+                    }
+                </div>
+            </li>
+
+            @* ---------- 2. Upload ---------- *@
+            <li class="@StepClass(2)" aria-current="@(step == 2 ? "step" : null)">
+                @StepMarker(2)
+                <div class="step-body">
+                    <h3 class="step-h">Upload the file</h3>
+                    @if (step == 2)
+                    {
+                        <label class="field">
+                            <span class="field-label">The CSV file</span>
+                            <InputFile OnChange="FileChosenAsync" accept=".csv" />
+                        </label>
+                        <p class="small" aria-live="polite">
+                            @if (chosenName is null)
+                            {
+                                <span class="muted">No file chosen yet.</span>
+                            }
+                            else if (read is { Problem: null })
+                            {
+                                <span class="chosen"><Icon Name="check" Size="18" /> Chosen: <strong>@chosenName</strong>, @RuleWords.Count(read.RowCount, "row", "rows")</span>
+                            }
+                        </p>
+
+                        @if (read?.Problem is { } fileProblem)
+                        {
+                            <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                                <p><strong>That file cannot be used.</strong> @fileProblem</p>
+                            </SettingsCallout>
+                        }
+
+                        @if (notice is not null)
+                        {
+                            <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                                <p>@notice</p>
+                            </SettingsCallout>
+                        }
+
+                        @if (read is { Problem: null } && rows.Count > 0)
+                        {
+                            <h4 class="sub-h">How the columns match</h4>
+                            <p class="small muted">Remembered from the last Import. Change a row only if the Source system's export changed. A column the app has not seen before is left out unless you choose to bring it in.</p>
+                            <div class="scroll">
+                                <table class="tbl map">
+                                    <thead><tr><th scope="col">Column in the file</th><th scope="col">Goes into</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var row in rows)
+                                        {
+                                            <tr>
+                                                <th scope="row" class="row-name">
+                                                    <code>@row.Name</code>
+                                                    @if (row.IsNew)
+                                                    {
+                                                        <span class="new-tag">New column</span>
+                                                    }
+                                                </th>
+                                                <td>
+                                                    <select @bind="row.Key" aria-label="@($"Where the column {row.Name} goes")">
+                                                        @foreach (var option in read.TargetOptions)
+                                                        {
+                                                            <option value="@KeyOf(option.Target)">@option.Label</option>
+                                                        }
+                                                    </select>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+
+                        <div class="actions">
+                            <button type="button" class="btn btn-quiet" @onclick="() => step = 1"><Icon Name="back" /> Back</button>
+                            <button type="button" class="btn btn-primary" disabled="@(read is not { Problem: null } || busy)" @onclick="ReviewAsync">See the changes <Icon Name="forward" /></button>
+                        </div>
+                    }
+                    else if (step > 2)
+                    {
+                        <p class="small muted">Uploaded @chosenName.</p>
+                    }
+                </div>
+            </li>
+
+            @* ---------- 3. Review ---------- *@
+            <li class="@StepClass(3)" aria-current="@(step == 3 ? "step" : null)">
+                @StepMarker(3)
+                <div class="step-body">
+                    <h3 class="step-h">Review the changes</h3>
+                    @if (step == 3 && preview is not null)
+                    {
+                        <p>Nothing has changed yet. This is what the file would do.</p>
+
+                        @if (preview.Problem is { } problem)
+                        {
+                            <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                                <p><strong>The Import cannot go on.</strong> @problem</p>
+                            </SettingsCallout>
+                        }
+
+                        @if (preview.UnusableRows.Count > 0)
+                        {
+                            <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                                <p><strong>@RuleWords.Count(preview.UnusableRows.Count, "row cannot", "rows cannot") be used.</strong> Fix the file and upload it again; nothing can be brought in until then.</p>
+                                <ul>
+                                    @foreach (var bad in preview.UnusableRows.Take(UnusableShown))
+                                    {
+                                        <li>Row @bad.RowNumber: @bad.Reason</li>
+                                    }
+                                    @if (preview.UnusableRows.Count > UnusableShown)
+                                    {
+                                        <li>And @(preview.UnusableRows.Count - UnusableShown) more.</li>
+                                    }
+                                </ul>
+                            </SettingsCallout>
+                        }
+
+                        @if (preview.UnplacedStatusValues.Count > 0 && read is not null)
+                        {
+                            <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                                <p><strong>The file has a Membership status this church does not use under that word.</strong> Choose which Membership status each one goes to. It is remembered for next time.</p>
+                                <div class="status-choices">
+                                    @foreach (var text in preview.UnplacedStatusValues)
+                                    {
+                                        var captured = text;
+                                        <label class="field">
+                                            <span class="field-label">@(captured.Length == 0 ? "A blank status" : $"\u201c{captured}\u201d") goes to</span>
+                                            <select value="@ChosenStatus(captured)" @onchange="e => ChooseStatusAsync(captured, e.Value?.ToString())">
+                                                <option value="">Choose a Membership status</option>
+                                                @foreach (var option in read.StatusOptions)
+                                                {
+                                                    <option value="@option.Id">@option.Name</option>
+                                                }
+                                            </select>
+                                        </label>
+                                    }
+                                </div>
+                            </SettingsCallout>
+                        }
+
+                        @if (preview.Problem is null && preview.ChangesNothing && preview.CanConfirm)
+                        {
+                            <SettingsCallout Kind="SettingsCalloutKind.Good">
+                                <p><strong>This file would change nothing.</strong> The directory is already up to date with it.</p>
+                            </SettingsCallout>
+                        }
+
+                        <div class="pv-grid">
+                            <section class="pv" aria-labelledby="imp-pv-new">
+                                <h4 id="imp-pv-new" class="pv-h"><span class="pv-n">@preview.NewPersons.Count</span> new @(preview.NewPersons.Count == 1 ? "Person" : "Persons")</h4>
+                                @if (preview.NewPersons.Count == 0)
+                                {
+                                    <p class="small muted">None.</p>
+                                }
+                                else
+                                {
+                                    <ul class="pv-list" tabindex="0" aria-label="New Persons">
+                                        @foreach (var person in preview.NewPersons)
+                                        {
+                                            <li>@person.Name</li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+                            <section class="pv" aria-labelledby="imp-pv-changed">
+                                <h4 id="imp-pv-changed" class="pv-h"><span class="pv-n">@preview.ChangedPersons.Count</span> changed @(preview.ChangedPersons.Count == 1 ? "Person" : "Persons")</h4>
+                                @if (preview.ChangedPersons.Count == 0)
+                                {
+                                    <p class="small muted">None.</p>
+                                }
+                                else
+                                {
+                                    <ul class="pv-list" tabindex="0" aria-label="Changed Persons">
+                                        @foreach (var person in preview.ChangedPersons)
+                                        {
+                                            <li><a href="@PersonAddress(person.PersonId)">@person.Name</a> <span class="small muted">@string.Join(", ", person.ChangedFields)</span></li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+                            <section class="pv" aria-labelledby="imp-pv-gone">
+                                <h4 id="imp-pv-gone" class="pv-h"><span class="pv-n">@preview.NoLongerPresent.Count</span> no longer in the Source system</h4>
+                                @if (preview.NoLongerPresent.Count == 0)
+                                {
+                                    <p class="small muted">None.</p>
+                                }
+                                else
+                                {
+                                    <ul class="pv-list" tabindex="0" aria-label="Persons no longer in the Source system">
+                                        @foreach (var person in preview.NoLongerPresent)
+                                        {
+                                            <li><a href="@PersonAddress(person.PersonId)">@person.Name</a></li>
+                                        }
+                                    </ul>
+                                }
+                                <p class="small">Kept and flagged for a leader to review. Never deleted.</p>
+                            </section>
+                        </div>
+
+                        <div class="actions">
+                            <button type="button" class="btn btn-quiet" @onclick="() => step = 2"><Icon Name="back" /> Back</button>
+                            <button type="button" class="btn btn-primary" disabled="@(!preview.CanConfirm || busy)" @onclick="() => step = 4">These look right <Icon Name="forward" /></button>
+                        </div>
+                    }
+                    else if (step > 3 && preview is not null)
+                    {
+                        <p class="small muted">@preview.NewPersons.Count new, @preview.ChangedPersons.Count changed, @preview.NoLongerPresent.Count no longer present.</p>
+                    }
+                </div>
+            </li>
+
+            @* ---------- 4. Confirm ---------- *@
+            <li class="@StepClass(4)" aria-current="@(step == 4 ? "step" : null)">
+                @StepMarker(4)
+                <div class="step-body">
+                    <h3 class="step-h">Confirm</h3>
+                    @if (step == 4 && preview is not null)
+                    {
+                        <p>@ConfirmSentence(preview)</p>
+                        @if (notice is not null)
+                        {
+                            <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                                <p>@notice</p>
+                            </SettingsCallout>
+                        }
+
+                        <div class="actions">
+                            <button type="button" class="btn btn-quiet" @onclick="() => step = 3"><Icon Name="back" /> Back</button>
+                            <button type="button" class="btn btn-primary" disabled="@busy" @onclick="ConfirmAsync"><Icon Name="check" /> Bring in the changes</button>
+                        </div>
+                    }
+                    else if (step == 5 && done is not null)
+                    {
+                        <p class="small muted">Done today: @RuleWords.Count(done.NewCount, "Person", "Persons") added, @done.ChangedCount updated, @done.NoLongerPresentCount flagged.</p>
+                        <div class="actions">
+                            <button type="button" class="btn btn-quiet" @onclick="NewImport">Start another Import</button>
+                        </div>
+                    }
+                </div>
+            </li>
+        </ol>
+
+        <section class="card" aria-labelledby="imp-remind-h">
+            <h3 id="imp-remind-h" class="card-h">Reminder</h3>
+            <label class="field">
+                <span class="field-label">Remind me when the last Import is older than</span>
+                <span class="days">
+                    <input type="number" min="@ISetImportReminderAgeService.MinimumDays" max="@ISetImportReminderAgeService.MaximumDays" inputmode="numeric" class="days-input" value="@reminderInput" @oninput="ReminderChangedAsync" />
+                    <span>days</span>
+                </span>
+            </label>
+            @if (reminderProblem is not null)
+            {
+                <p class="small" role="alert">@reminderProblem</p>
+            }
+
+            @if (overview.LastImportOn is null)
+            {
+                <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                    <p><strong>Time for an Import.</strong> None has been done yet.</p>
+                </SettingsCallout>
+            }
+            else if (overview.IsReminderDue)
+            {
+                <SettingsCallout Kind="SettingsCalloutKind.Warning">
+                    <p><strong>Time for an Import.</strong> The last one was @DaysAgo(overview.DaysSinceLastImport!.Value), on @DateWords(overview.LastImportOn.Value): older than @overview.ReminderDays days.</p>
+                </SettingsCallout>
+            }
+            else
+            {
+                <SettingsCallout Kind="SettingsCalloutKind.Good">
+                    <p>The last Import was @DaysAgo(overview.DaysSinceLastImport!.Value)@(overview.DaysSinceLastImport == 0 ? "" : $", on {DateWords(overview.LastImportOn.Value)}"). The next reminder comes in @RuleWords.Count(overview.DaysUntilNextReminder!.Value, "day", "days").</p>
+                </SettingsCallout>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="imp-history-h">
+            <h3 id="imp-history-h" class="card-h">Past Imports</h3>
+            @if (overview.PastImports.Count == 0)
+            {
+                <p class="muted">No Import has been done yet.</p>
+            }
+            else
+            {
+                <div class="scroll">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col" class="num">New Persons</th>
+                                <th scope="col" class="num">Changed</th>
+                                <th scope="col" class="num">No longer present</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in overview.PastImports)
+                            {
+                                <tr>
+                                    <th scope="row" class="row-name">@DateWords(run.On)</th>
+                                    <td class="num">@run.NewCount</td>
+                                    <td class="num">@run.ChangedCount</td>
+                                    <td class="num">@run.NoLongerPresentCount</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <p class="small muted">Persons no longer present are kept and flagged, never deleted.</p>
+        </section>
+    </section>
+}
+
+@code {
+    /// <summary>The largest file the page will take. A church directory is a few megabytes at most.</summary>
+    private const long MaxFileBytes = 20 * 1024 * 1024;
+
+    /// <summary>How many unusable rows are listed before "and N more".</summary>
+    private const int UnusableShown = 10;
+
+    private ImportOverview? overview;
+    private ImportFileRead? read;
+    private ImportPreview? preview;
+    private PastImport? done;
+    private readonly List<MappingRow> rows = [];
+    private readonly Dictionary<string, int> statusChoices = new(StringComparer.OrdinalIgnoreCase);
+    private string? chosenName;
+    private string? notice;
+    private string? reminderProblem;
+    private int reminderInput;
+    private int step = 1;
+    private bool busy;
+
+    /// <summary>The frame's context, to confirm a change and refresh the Settings list's lines.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        overview = await OverviewService.GetAsync();
+        reminderInput = overview.ReminderDays;
+    }
+
+    private string StepClass(int n) => n < step ? "step is-done" : n == step ? "step is-now" : "step is-later";
+
+    /// <summary>The number at the head of a step, announced as "Step 2 of 4" with whether it is done or current. A finished step shows a check.</summary>
+    private RenderFragment StepMarker(int n) => __builder =>
+    {
+        <span class="step-mark" aria-hidden="true">
+            @if (n < step)
+            {
+                <Icon Name="check" Size="22" />
+            }
+            else
+            {
+                @n
+            }
+        </span>
+        <span class="visually-hidden">@($"Step {n} of 4{(n < step ? ", done" : n == step ? ", now" : "")}: ")</span>
+    };
+
+    private async Task FileChosenAsync(InputFileChangeEventArgs e)
+    {
+        await DiscardHeldFileAsync();
+        notice = null;
+        preview = null;
+        busy = true;
+        try
+        {
+            chosenName = e.File.Name;
+            using var stream = e.File.OpenReadStream(MaxFileBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            read = await ReadService.ReadAsync(e.File.Name, memory.ToArray());
+            rows.Clear();
+            rows.AddRange(read.Columns.Select(c => new MappingRow(c.Name, KeyOf(c.Target), c.IsNew)));
+        }
+        catch (IOException)
+        {
+            read = null;
+            rows.Clear();
+            notice = "That file is larger than 20 MB, or could not be read from your computer. Choose it again.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ReviewAsync()
+    {
+        await ShowPreviewAsync();
+        if (preview is not null)
+        {
+            step = 3;
+        }
+    }
+
+    private async Task ShowPreviewAsync()
+    {
+        if (read?.PendingImportId is null)
+        {
+            return;
+        }
+
+        busy = true;
+        notice = null;
+        try
+        {
+            preview = await PreviewService.PreviewAsync(RequestFor(read.PendingImportId));
+        }
+        catch (InvalidImportException refusal)
+        {
+            // The held file has expired: nothing is lost but the upload.
+            preview = null;
+            read = null;
+            notice = refusal.Message;
+            step = 2;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ChooseStatusAsync(string text, string? value)
+    {
+        if (int.TryParse(value, out var id))
+        {
+            statusChoices[text] = id;
+        }
+        else
+        {
+            statusChoices.Remove(text);
+        }
+
+        await ShowPreviewAsync();
+    }
+
+    private string ChosenStatus(string text) => statusChoices.TryGetValue(text, out var id) ? id.ToString() : "";
+
+    private async Task ConfirmAsync()
+    {
+        if (read?.PendingImportId is not { } pendingId)
+        {
+            return;
+        }
+
+        busy = true;
+        notice = null;
+        try
+        {
+            done = await ConfirmService.ConfirmAsync(RequestFor(pendingId));
+            step = 5;
+            overview = await OverviewService.GetAsync();
+            read = null;
+            if (Frame is not null)
+            {
+                await Frame.ReportChangeAsync($"Import done: {RuleWords.Count(done.NewCount, "Person", "Persons")} added, {done.ChangedCount} updated, {done.NoLongerPresentCount} flagged for review.");
+            }
+        }
+        catch (InvalidImportException refusal)
+        {
+            // Something changed since the preview, or the file expired. Say so and let the Admin look again.
+            notice = refusal.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void NewImport()
+    {
+        read = null;
+        preview = null;
+        done = null;
+        chosenName = null;
+        notice = null;
+        rows.Clear();
+        statusChoices.Clear();
+        step = 1;
+    }
+
+    private ImportRequest RequestFor(string pendingId) => new(
+        pendingId,
+        rows.Select(r => new ImportColumnChoice(r.Name, TargetOf(r.Key))).ToList(),
+        statusChoices.Select(c => new ImportStatusChoice(c.Key, c.Value)).ToList());
+
+    private async Task ReminderChangedAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var days) || days < ISetImportReminderAgeService.MinimumDays || days > ISetImportReminderAgeService.MaximumDays)
+        {
+            reminderProblem = $"Choose a number of days from {ISetImportReminderAgeService.MinimumDays} to {ISetImportReminderAgeService.MaximumDays}.";
+            return;
+        }
+
+        reminderProblem = null;
+        reminderInput = days;
+        await ReminderService.SetAsync(days);
+        overview = await OverviewService.GetAsync();
+        if (Frame is not null)
+        {
+            await Frame.ReportChangeAsync($"The Import reminder is now {days} days.");
+        }
+    }
+
+    private async Task DiscardHeldFileAsync()
+    {
+        if (read?.PendingImportId is { } held)
+        {
+            read = null;
+            try
+            {
+                await AbandonService.AbandonAsync(held);
+            }
+            catch (Exception)
+            {
+                // The held file is also dropped after half an hour; failing to say so now is not worth an error.
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync() => await DiscardHeldFileAsync();
+
+    private static string ConfirmSentence(ImportPreview p)
+    {
+        var text = $"Add {RuleWords.Count(p.NewPersons.Count, "new Person", "new Persons")} and update {RuleWords.Count(p.ChangedPersons.Count, "Person", "Persons")}";
+        if (p.NoLongerPresent.Count == 0)
+        {
+            return text + ". Nobody will be flagged.";
+        }
+
+        var who = p.NoLongerPresent.Count <= 3 ? RuleWords.JoinAnd(p.NoLongerPresent.Select(x => x.Name).ToList()) : RuleWords.Count(p.NoLongerPresent.Count, "Person", "Persons");
+        return $"{text}, and flag {who} for review. They are kept, with their full history. Nothing is deleted.";
+    }
+
+    private static string PersonAddress(int personId) => $"/people/{personId}";
+
+    private static string DaysAgo(int days) => days switch { 0 => "today", 1 => "1 day ago", _ => $"{days} days ago" };
+
+    private static string DateWords(DateOnly date) => date.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Writes a target as an option value: <c>std:3</c>, <c>cust:5</c>, <c>new</c> or <c>none</c>.</summary>
+    private static string KeyOf(ImportTarget target) => target.Kind switch
+    {
+        ImportTargetKind.StandardField => $"std:{(int)target.StandardField!.Value}",
+        ImportTargetKind.CustomField => $"cust:{target.CustomFieldId}",
+        ImportTargetKind.NewCustomField => "new",
+        _ => "none",
+    };
+
+    private static ImportTarget TargetOf(string key) =>
+        key.StartsWith("std:", StringComparison.Ordinal) && int.TryParse(key.AsSpan(4), out var field) ? ImportTarget.Standard((StandardImportField)field)
+        : key.StartsWith("cust:", StringComparison.Ordinal) && int.TryParse(key.AsSpan(5), out var custom) ? ImportTarget.Custom(custom)
+        : key == "new" ? ImportTarget.NewCustomField
+        : ImportTarget.DoNotBringIn;
+
+    /// <summary>One row of the mapping table, as the Admin is changing it.</summary>
+    private sealed class MappingRow(string name, string key, bool isNew)
+    {
+        public string Name { get; } = name;
+
+        public string Key { get; set; } = key;
+
+        public bool IsNew { get; } = isNew;
+    }
+}
