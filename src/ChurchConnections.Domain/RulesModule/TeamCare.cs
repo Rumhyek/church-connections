@@ -107,7 +107,7 @@ public static class TeamCare
     }
 
     /// <summary>A Person's Caregiver in a Standing Team: their own Standing assignment, otherwise their Household's.</summary>
-    private static (int? CaregiverId, GoingSource Source) StandingFor(CareIndex index, int teamId, int personId)
+    internal static (int? CaregiverId, GoingSource Source) StandingFor(CareIndex index, int teamId, int personId)
     {
         var own = Standing(index, teamId, a => a.PersonId == personId);
         if (own.CaregiverId is not null)
