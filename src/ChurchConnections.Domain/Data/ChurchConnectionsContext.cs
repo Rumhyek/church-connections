@@ -1,3 +1,4 @@
+using ChurchConnections.Abstractions.Settings;
 using System.Linq.Expressions;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Import;

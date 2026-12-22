@@ -1,3 +1,4 @@
+using ChurchConnections.Abstractions.Settings;
 namespace ChurchConnections.Domain.Data;
 
 /// <summary>

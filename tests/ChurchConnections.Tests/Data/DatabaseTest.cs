@@ -33,7 +33,7 @@ public abstract class DatabaseTest : IAsyncLifetime
     public async Task InitializeAsync() => database = await PostgresServer.CreateDatabaseAsync(Template);
 
     /// <inheritdoc />
-    public async Task DisposeAsync()
+    public virtual async Task DisposeAsync()
     {
         if (database is not null)
         {
@@ -67,7 +67,11 @@ public abstract class DatabaseTest : IAsyncLifetime
 
         await using var context = OpenContext(churchId);
         var adminRoleId = await context.Roles.Where(r => r.BuiltIn == BuiltInRole.Admin).Select(r => r.Id).SingleAsync();
-        var admin = new Login { UserName = "admin@example.org", Email = "admin@example.org", RoleId = adminRoleId };
+        var admin = new Login
+        {
+            UserName = "admin@example.org", NormalizedUserName = "ADMIN@EXAMPLE.ORG", Email = "admin@example.org", NormalizedEmail = "ADMIN@EXAMPLE.ORG",
+            RoleId = adminRoleId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
+        };
         context.Logins.Add(admin);
         await context.SaveChangesAsync();
         return new TestChurch(this, churchId, admin.Id);

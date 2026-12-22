@@ -1,7 +1,7 @@
 @* The bar of the "Three verbs" shell: Home, the verbs Plan, Log and Look up, and Settings.
    Plan and Look up open a panel: a band under the bar on a large screen, a sheet rising from the bottom on a phone.
    Only one panel is open at a time. A panel closes on its Close button, on Escape, on the scrim, on following a
-   choice and on any navigation. The shell reads two facts about the person from IGetCurrentUserService and does no
+   choice and on any navigation. The shell reads two facts about the person from IGetCurrentUserService (see CurrentUser) and does no
    other data access. *@
 @implements IDisposable
 @inject NavigationManager Navigation
@@ -166,7 +166,7 @@
     private string query = "";
     private bool focusSearch;
     private ElementReference searchBox;
-    private CurrentUser user = new(CanSeeInsights: false, CanSeeSettings: false);
+    private CurrentUser user = CurrentUser.None;
 
     private ShellVerb Verb => ShellNavigation.VerbFor(Navigation.Uri);
 
@@ -176,7 +176,15 @@
     protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += OnLocationChanged;
-        user = await CurrentUserService.GetAsync();
+        try
+        {
+            user = await CurrentUserService.GetAsync();
+        }
+        catch (NotPermittedException)
+        {
+            // The Login was removed while this page was open: nothing is offered, and the next navigation asks for sign-in.
+            user = CurrentUser.None;
+        }
     }
 
     /// <inheritdoc />

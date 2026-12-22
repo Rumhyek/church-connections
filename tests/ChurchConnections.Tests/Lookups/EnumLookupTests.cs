@@ -1,4 +1,5 @@
 using ChurchConnections.Abstractions.CareList;
+using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Tests.Data;
 using Microsoft.EntityFrameworkCore;
@@ -8,8 +9,15 @@ namespace ChurchConnections.Tests.Lookups;
 /// <summary>Keeps every enum stored in the database in step with its seeded lookup table (ADR 0009).</summary>
 public class EnumLookupTests : DatabaseTest
 {
-    /// <summary>Enums in Abstractions that are never stored, because the value is computed on read.</summary>
-    private static readonly Type[] NeverStored = [typeof(CareState)];
+    /// <summary>
+    /// Enums in Abstractions that are never stored: a value computed on read, the context a read is made in, and how a
+    /// Service call ended.
+    /// </summary>
+    private static readonly Type[] NeverStored =
+    [
+        typeof(CareState), typeof(FieldContext), typeof(SignInCodeOutcome), typeof(InviteLoginOutcome),
+        typeof(RemoveLoginOutcome), typeof(ChangeLoginRoleOutcome),
+    ];
 
     public static TheoryData<string> StoredEnums()
     {
