@@ -41,7 +41,7 @@ public static class SettingsSections
 
         new(SettingsSection.LoginsAndRoles, "logins", "Logins and Roles", null),
 
-        new(SettingsSection.Import, "import", "Import", null),
+        new(SettingsSection.Import, "import", "Import", typeof(ImportSection)),
 
         new(SettingsSection.FineTuning, "fine-tuning", "Fine tuning", null),
     ];
