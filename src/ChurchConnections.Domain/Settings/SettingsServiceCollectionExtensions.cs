@@ -49,6 +49,10 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<ISaveMoodSettingsService, SaveMoodSettingsService>();
         services.AddScoped<IGetTimelineLengthService, GetTimelineLengthService>();
         services.AddScoped<ISaveTimelineLengthService, SaveTimelineLengthService>();
+
+        // Privacy.
+        services.AddScoped<IGetPrivacySettingsService, GetPrivacySettingsService>();
+        services.AddScoped<ISavePrivacySettingsService, SavePrivacySettingsService>();
         return services;
     }
 }
