@@ -204,6 +204,9 @@ public class PreviewRuleTests : RulesTest
             "Every member Person who is home bound or has a new baby should receive a visit from anyone in Elders every month.",
             Text(Draft(Unit.Person, ["Member"], ["Home bound", "New baby"], ["Visit"], [])));
         Assert.Equal(
+            "Every member Person who is a new member should receive a visit from anyone in Elders every month.",
+            Text(Draft(Unit.Person, ["Member"], ["New member"], ["Visit"], [])));
+        Assert.Equal(
             "Every member Household with someone who is home bound should receive a visit from anyone in Elders every month.",
             Text(Draft(Unit.Household, ["Member"], ["Home bound"], ["Visit"], [])));
         Assert.Equal(

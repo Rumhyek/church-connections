@@ -1,4 +1,17 @@
 @page "/settings"
 @attribute [Authorize(Policy = Policies.ChangeSettings)]
+@using ChurchConnections.Web.Client.Settings
 
-<PageNotBuilt Title="Settings" />
+<PageTitle>Settings - Church Connections</PageTitle>
+
+@* The page is the address: it hands the section and rule values to the frame, which does the rest. The frame is interactive
+   because the Rule editor recounts as the Admin changes the sentence. See SettingsSections for how a section is added. *@
+<SettingsFrame @rendermode="InteractiveServer" Section="@Section" Rule="@Rule" />
+
+@code {
+    /// <summary>Which section the address names, for example <c>rules</c>. See <see cref="SettingsAddress"/>.</summary>
+    [SupplyParameterFromQuery(Name = SettingsAddress.SectionParameter)] public string? Section { get; set; }
+
+    /// <summary>Which Rule the address names: its identifier, or <c>new</c>.</summary>
+    [SupplyParameterFromQuery(Name = SettingsAddress.RuleParameter)] public string? Rule { get; set; }
+}

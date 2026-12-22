@@ -86,6 +86,7 @@ public static class RuleSentences
     private static string CircumstancePhrase(string name) => name switch
     {
         "New baby" => "has a new baby",
+        "New member" => "is a new member",
         _ => "is " + name.ToLowerInvariant(),
     };
 
