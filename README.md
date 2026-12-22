@@ -69,6 +69,7 @@ Every feature should serve at least one of these, and none should work against a
 | [docs/design.md](docs/design.md) | The theme: color, type, spacing and shape, with the values in [docs/design/theme.css](docs/design/theme.css). |
 | [docs/architecture.md](docs/architecture.md) | The technology, the five projects, and how data is handled. |
 | [docs/local-development.md](docs/local-development.md) | Running it on your machine: the database, the invented church, the first Admin, and signing in. |
+| [docs/deployment.md](docs/deployment.md) | Production on Azure: one-time setup, the first Admin, and the steps for every release. |
 | [docs/coding-standards.md](docs/coding-standards.md) | Naming, documentation comments, and data conventions for all code. |
 | [docs/adr/](docs/adr/) | Short records of decisions that would be hard to reverse. |
 | [docs/agents/](docs/agents/) | Conventions for AI agents working in this repo. |
