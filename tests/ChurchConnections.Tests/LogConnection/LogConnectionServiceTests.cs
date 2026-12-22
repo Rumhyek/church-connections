@@ -318,8 +318,8 @@ public class LogConnectionServiceTests : LogConnectionTest
             await context.SaveChangesAsync();
         }
 
-        var custom = await AddLoginOnCustomRoleAsync(scene.Church, "rue.custom@example.org", scene.Rue, Permission.SeeInsights);
-        var viewer = await AddLoginAsync(scene.Church, "quin2@example.org", scene.Quin);
+        var custom = await AddLoginAsync(scene.Church, "rue.custom@example.org", personId: scene.Rue, roleId: await AddCustomRoleAsync(scene.Church, "Custom rue", Permission.SeeInsights));
+        var viewer = await AddLoginAsync(scene.Church, "quin2@example.org", personId: scene.Quin);
 
         await Log(scene, viewer).LogAsync(await ElderVisitAsync(scene, caregiver: scene.Quin));
         await Log(scene, custom).LogAsync((await ElderVisitAsync(scene, caregiver: scene.Rue)) with { RuleId = null, TeamId = scene.Pastor });

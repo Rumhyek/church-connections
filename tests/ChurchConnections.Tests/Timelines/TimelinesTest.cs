@@ -7,6 +7,7 @@ using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Domain.Timelines;
+using ChurchConnections.Tests.Access;
 using ChurchConnections.Tests.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ namespace ChurchConnections.Tests.Timelines;
 /// is the default one from <see cref="DatabaseTest.NewChurchAsync"/>: the Teams Elders (Standing), We Care Committee
 /// (Committee) and Pastor (Standing), and four Rules, one of which covers a home bound Person for the Committee.
 /// </summary>
-public abstract class TimelinesTest : DatabaseTest
+public abstract class TimelinesTest : AccessTest
 {
     /// <summary>The day the clock starts on.</summary>
     protected static readonly DateOnly Today = new(2026, 12, 20);
@@ -30,27 +31,9 @@ public abstract class TimelinesTest : DatabaseTest
         return ServicesFor(church.Id, loginId);
     }
 
-    /// <summary>Makes a scope for the church's Admin Login.</summary>
-    protected IServiceProvider AsAdmin(TestChurch church) => As(church, church.AdminLoginId);
-
     /// <summary>Makes a scope for a new Viewer Login linked to a Person, or to nobody.</summary>
     protected async Task<IServiceProvider> AsViewerAsync(TestChurch church, int? personId = null) =>
-        As(church, await AddLoginAsync(church, $"viewer{Guid.NewGuid():N}@example.org", "Viewer", personId));
-
-    /// <summary>Adds a Login to a church and returns its identifier.</summary>
-    protected async Task<int> AddLoginAsync(TestChurch church, string email, string roleName = "Viewer", int? personId = null)
-    {
-        await using var context = church.Context();
-        var roleId = await context.Roles.Where(r => r.Name == roleName).Select(r => r.Id).SingleAsync();
-        var login = new Login
-        {
-            UserName = email, NormalizedUserName = email.ToUpperInvariant(), Email = email, NormalizedEmail = email.ToUpperInvariant(),
-            RoleId = roleId, PersonId = personId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
-        };
-        context.Logins.Add(login);
-        await context.SaveChangesAsync();
-        return login.Id;
-    }
+        As(church, await AddLoginAsync(church, $"viewer{Guid.NewGuid():N}@example.org", personId: personId));
 
     /// <summary>Makes a Person a Caregiver on one of the church's Teams, and its Coordinator when asked.</summary>
     protected async Task AddCaregiverAsync(TestChurch church, string teamName, int personId, bool coordinator = false)

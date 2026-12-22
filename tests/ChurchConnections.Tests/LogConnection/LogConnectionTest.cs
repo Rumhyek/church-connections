@@ -5,6 +5,7 @@ using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.RulesModule;
 using ChurchConnections.Domain.Settings;
+using ChurchConnections.Tests.Access;
 using ChurchConnections.Tests.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +17,7 @@ namespace ChurchConnections.Tests.LogConnection;
 /// over the test's database, for a chosen Login, and sets up a small invented church whose Teams, Caregivers and
 /// Households the tests share. What a test checks is what the Services return and what the rules module reads afterwards.
 /// </summary>
-public abstract class LogConnectionTest : DatabaseTest
+public abstract class LogConnectionTest : AccessTest
 {
     /// <summary>The day the Clock stands at.</summary>
     protected static DateOnly Today { get; } = new(2026, 12, 20);
@@ -53,44 +54,12 @@ public abstract class LogConnectionTest : DatabaseTest
             Church = church, Elders = elders, Committee = committee, Pastor = pastor,
             Olga = olga, Pim = pim, Quin = quin, Rue = rue, Sam = sam,
             Dorothy = dorothy, Clement = clement, PellworthHousehold = pellworth, Mabel = mabel,
-            OlgaLogin = await AddLoginAsync(church, "olga@example.org", olga),
-            PimLogin = await AddLoginAsync(church, "pim@example.org", pim),
-            QuinLogin = await AddLoginAsync(church, "quin@example.org", quin),
-            RueLogin = await AddLoginAsync(church, "rue@example.org", rue),
-            SamLogin = await AddLoginAsync(church, "sam@example.org", sam),
+            OlgaLogin = await AddLoginAsync(church, "olga@example.org", personId: olga),
+            PimLogin = await AddLoginAsync(church, "pim@example.org", personId: pim),
+            QuinLogin = await AddLoginAsync(church, "quin@example.org", personId: quin),
+            RueLogin = await AddLoginAsync(church, "rue@example.org", personId: rue),
+            SamLogin = await AddLoginAsync(church, "sam@example.org", personId: sam),
         };
-    }
-
-    /// <summary>Adds a Login for a Person, with the built-in Role named.</summary>
-    protected static async Task<int> AddLoginAsync(TestChurch church, string email, int? personId, string roleName = "Viewer")
-    {
-        await using var context = church.Context();
-        var roleId = await context.Roles.Where(r => r.Name == roleName).Select(r => r.Id).SingleAsync();
-        var login = new Login
-        {
-            UserName = email, NormalizedUserName = email.ToUpperInvariant(), Email = email, NormalizedEmail = email.ToUpperInvariant(),
-            RoleId = roleId, PersonId = personId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
-        };
-        context.Logins.Add(login);
-        await context.SaveChangesAsync();
-        return login.Id;
-    }
-
-    /// <summary>Adds a custom Role holding the permissions given, and a Login on it.</summary>
-    protected static async Task<int> AddLoginOnCustomRoleAsync(TestChurch church, string email, int? personId, params Permission[] permissions)
-    {
-        await using var context = church.Context();
-        var role = new Role { Name = "Custom " + email, Permissions = permissions.Select(p => new RolePermission { Permission = p }).ToList() };
-        context.Roles.Add(role);
-        await context.SaveChangesAsync();
-        var login = new Login
-        {
-            UserName = email, NormalizedUserName = email.ToUpperInvariant(), Email = email, NormalizedEmail = email.ToUpperInvariant(),
-            RoleId = role.Id, PersonId = personId, SecurityStamp = Guid.NewGuid().ToString(), LockoutEnabled = true,
-        };
-        context.Logins.Add(login);
-        await context.SaveChangesAsync();
-        return login.Id;
     }
 
     /// <summary>Puts Persons on an existing Team, in order, and optionally makes one its Coordinator.</summary>
