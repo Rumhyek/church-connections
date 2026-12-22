@@ -17,6 +17,7 @@ public static class PeopleServiceCollectionExtensions
     {
         services.AddScoped<ILoadPeopleDirectoryProcessor, LoadPeopleDirectoryProcessor>();
         services.AddScoped<IGetPeopleListService, GetPeopleListService>();
+        services.AddScoped<IGetPeopleFiltersService, GetPeopleFiltersService>();
         return services;
     }
 }

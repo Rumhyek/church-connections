@@ -40,7 +40,8 @@ public sealed record DirectoryHousehold(int Id, string Name, string? Address);
 /// <param name="Id">The status.</param>
 /// <param name="Name">Its name.</param>
 /// <param name="CountsAsActive">Whether a Person with it is listed without Include inactive.</param>
-public sealed record DirectoryMembershipStatus(int Id, string Name, bool CountsAsActive);
+/// <param name="IsDeleted">Whether the status is retired. A retired status is not offered as a chip.</param>
+public sealed record DirectoryMembershipStatus(int Id, string Name, bool CountsAsActive, bool IsDeleted);
 
 /// <summary>
 /// A Person in the <see cref="PeopleDirectory"/>.

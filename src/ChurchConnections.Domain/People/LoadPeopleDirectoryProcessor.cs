@@ -41,7 +41,7 @@ public sealed class LoadPeopleDirectoryProcessor(
         var households = await context.Households.AsNoTracking().Select(h => new DirectoryHousehold(h.Id, h.Name, h.Address)).ToListAsync(cancellationToken);
         var statuses = await context.MembershipStatuses.AsNoTracking().IncludingDeleted()
             .OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
-            .Select(s => new DirectoryMembershipStatus(s.Id, s.Name, s.CountsAsActive))
+            .Select(s => new DirectoryMembershipStatus(s.Id, s.Name, s.CountsAsActive, s.IsDeleted))
             .ToListAsync(cancellationToken);
         var activeStatusIds = statuses.Where(s => s.CountsAsActive).Select(s => s.Id).ToHashSet();
         var matchingSearch = PersonNameSearch.Words(searchText).Count == 0
