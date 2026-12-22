@@ -23,6 +23,9 @@ public class ImportRun : IChurchScoped
     /// <summary>The Login that ran it.</summary>
     public int RanByLoginId { get; set; }
 
+    /// <summary>The name of the file that was uploaded, or <see langword="null"/> for an Import recorded before names were kept. Only the name: the file's content is never stored.</summary>
+    public string? FileName { get; set; }
+
     /// <summary>How many Persons were new.</summary>
     public int NewCount { get; set; }
 

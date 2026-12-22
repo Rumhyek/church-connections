@@ -22,7 +22,7 @@ public class ImportColumnMapping : IChurchScoped
     /// <summary>The export's column name. One mapping per Source system and column.</summary>
     public required string ColumnName { get; set; }
 
-    /// <summary>The standard field the column maps to. Exactly one of this and <see cref="CustomFieldDefinitionId"/> is set. Mirrored by a lookup table; see <see cref="StandardImportField"/>.</summary>
+    /// <summary>The standard field the column maps to. At most one of this and <see cref="CustomFieldDefinitionId"/> is set; with neither, the column is not brought in. Mirrored by a lookup table; see <see cref="StandardImportField"/>.</summary>
     public StandardImportField? StandardField { get; set; }
 
     /// <summary>The Custom field the column maps to.</summary>
