@@ -17,6 +17,7 @@ public sealed class RemoveLoginService(
         await authorize.RequireChangeSettingsAsync(cancellationToken);
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await LoginAdministration.BeginGuardedChangeAsync(context, cancellationToken);
         var login = await context.Logins.SingleOrDefaultAsync(l => l.Id == loginId, cancellationToken);
         if (login is null)
         {
@@ -35,6 +36,7 @@ public sealed class RemoveLoginService(
         login.SecurityStamp = Guid.NewGuid().ToString();
         context.UserTokens.RemoveRange(context.UserTokens.Where(t => t.UserId == loginId));
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return RemoveLoginOutcome.Removed;
     }
 }

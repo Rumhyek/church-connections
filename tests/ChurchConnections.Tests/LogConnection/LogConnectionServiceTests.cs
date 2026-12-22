@@ -294,6 +294,17 @@ public class LogConnectionServiceTests : LogConnectionTest
     public async Task A_Caregiver_with_a_Login_who_coordinates_no_Team_logs_for_themselves_on_any_Role_and_is_refused_for_another_Caregiver()
     {
         var scene = await SceneAsync();
+        // A Person has at most one Login, so the scene's own Logins for these two Caregivers are unlinked to give them the ones below.
+        await using (var context = scene.Church.Context())
+        {
+            foreach (var login in await context.Logins.Where(l => l.PersonId == scene.Quin || l.PersonId == scene.Rue).ToListAsync())
+            {
+                login.PersonId = null;
+            }
+
+            await context.SaveChangesAsync();
+        }
+
         var custom = await AddLoginOnCustomRoleAsync(scene.Church, "rue.custom@example.org", scene.Rue, Permission.SeeInsights);
         var viewer = await AddLoginAsync(scene.Church, "quin2@example.org", scene.Quin);
 
