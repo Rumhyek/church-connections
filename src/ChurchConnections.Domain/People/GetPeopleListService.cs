@@ -13,13 +13,12 @@ public sealed class GetPeopleListService(ILoadPeopleDirectoryProcessor directory
     public async Task<PeopleList> GetAsync(PeopleListQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(query.HouseholdsToReturn);
-        var loaded = await directory.LoadAsync(cancellationToken);
+        var loaded = await directory.LoadAsync(query.SearchText, cancellationToken);
         var statusNames = loaded.MembershipStatuses.ToDictionary(s => s.Id, s => s.Name);
-        var search = query.SearchText?.Trim() ?? string.Empty;
 
         var listed = loaded.Persons.Where(p => query.IncludeInactive || p.IsActive).ToList();
         var matching = listed
-            .Where(p => search.Length == 0 || p.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .Where(p => p.MatchesSearch)
             .Select(p => p.Id)
             .ToHashSet();
         var membersByHousehold = listed.ToLookup(p => p.HouseholdId);

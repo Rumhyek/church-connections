@@ -2,6 +2,7 @@ using ChurchConnections.Abstractions.People;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.Import;
+using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Tests.Access;
@@ -30,6 +31,7 @@ public abstract class PeopleTest : CareListTest
         services.AddSingleton<ISendEmailProcessor>(Email);
         services.AddChurchConnectionsAccess();
         services.AddChurchConnectionsPeople();
+        services.AddChurchConnectionsLogConnection();
         var provider = services.BuildServiceProvider();
         peopleProviders.Add(provider);
         return provider.CreateScope().ServiceProvider;

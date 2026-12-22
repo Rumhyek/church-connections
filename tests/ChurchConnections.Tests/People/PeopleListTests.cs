@@ -80,6 +80,25 @@ public class PeopleListTests : PeopleTest
     }
 
     [Fact]
+    public async Task Every_word_of_a_search_must_be_in_the_first_or_last_name_in_either_order_as_in_the_Log_form_search()
+    {
+        var scene = await SceneAsync();
+        var find = Open(scene.Church, scene.Church.AdminLoginId).GetRequiredService<Abstractions.LogConnection.IFindVisiteeService>();
+
+        foreach (var text in new[] { "quill ada", "ada quill", "A QU", "a_" })
+        {
+            var list = await ListAsAdminAsync(scene.Church, new PeopleListQuery(SearchText: text));
+            var found = await find.FindAsync(text);
+
+            Assert.Equal(found.Select(v => v.PersonId).Order().ToArray(), list.Households.SelectMany(h => h.Members).Where(m => m.Matches).Select(m => m.PersonId).Order().ToArray());
+        }
+
+        var both = await ListAsAdminAsync(scene.Church, new PeopleListQuery(SearchText: "quill ada"));
+        Assert.Equal(["Ada Quill"], MatchingNames(both));
+        Assert.Empty((await ListAsAdminAsync(scene.Church, new PeopleListQuery(SearchText: "a_"))).Households);
+    }
+
+    [Fact]
     public async Task A_search_that_matches_no_one_gives_zero_counts_and_an_empty_list()
     {
         var scene = await SceneAsync();
