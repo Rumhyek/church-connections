@@ -55,10 +55,34 @@ public class InsightsGroupingTests
     }
 
     [Fact]
-    public void Fewer_than_three_counting_connections_is_no_pattern()
+    public void With_no_counting_connection_there_is_no_pattern()
     {
-        Assert.Null(Pattern(By(7, 7)));
         Assert.Null(Pattern(By()));
+    }
+
+    [Fact]
+    public void Fewer_connections_than_the_window_are_judged_as_they_are()
+    {
+        Assert.Equal(ExperiencedContinuity.SameCaregiver, Pattern(By(7)));
+        Assert.Equal(ExperiencedContinuity.SameCaregiver, Pattern(By(7, 7)));
+        Assert.Equal(ExperiencedContinuity.Rotating, Pattern(By(7, 8)));
+    }
+
+    [Theory]
+    [InlineData(19, false)]
+    [InlineData(20, true)]
+    [InlineData(21, true)]
+    public void A_count_meets_the_minimum_at_the_fine_tuning_value(int count, bool expected)
+    {
+        Assert.Equal(expected, InsightsGroupings.MeetsMinimum(count, FineTuningValues.Defaults));
+    }
+
+    [Fact]
+    public void The_minimum_follows_the_fine_tuning_value()
+    {
+        var thirty = new FineTuningValues { InsightsMinimumConnectionsWithMood = 30 };
+        Assert.False(InsightsGroupings.MeetsMinimum(29, thirty));
+        Assert.True(InsightsGroupings.MeetsMinimum(30, thirty));
     }
 
     [Fact]
@@ -69,7 +93,7 @@ public class InsightsGroupingTests
             .Connection(Scenario.DaysAgo(4), 8, [1], outcome: Outcome.Declined)
             .Connection(Scenario.DaysAgo(3), 8, [1], deleted: true)
             .Connection(Scenario.DaysAgo(2), 8, [1], kind: Scenario.Card);
-        Assert.Null(Pattern(scenario));
+        Assert.Equal(ExperiencedContinuity.SameCaregiver, Pattern(scenario));
     }
 
     [Fact]
@@ -121,7 +145,8 @@ public class InsightsGroupingTests
         Assert.Equal(ExperiencedContinuity.SmallSet, Pattern(By(7, 8, 7, 8), four));
         Assert.Equal(ExperiencedContinuity.SmallSet, Pattern(By(7, 8, 9, 7), four));
         Assert.Equal(ExperiencedContinuity.Rotating, Pattern(By(6, 7, 8, 9), four));
-        Assert.Null(Pattern(By(7, 8, 9), four));
+        Assert.Equal(ExperiencedContinuity.Rotating, Pattern(By(7, 8, 9), four));
+        Assert.Equal(ExperiencedContinuity.SmallSet, Pattern(By(7, 8, 8), four));
     }
 
     // Late bands: a 30-day Rule unless stated.

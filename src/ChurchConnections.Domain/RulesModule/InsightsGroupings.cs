@@ -18,26 +18,41 @@ public static class InsightsGroupings
     /// counting Connections on or before a date, as many as the Fine tuning window says (3 by default). One Caregiver for
     /// all of them is <see cref="ExperiencedContinuity.SameCaregiver"/>, a different Caregiver for each is
     /// <see cref="ExperiencedContinuity.Rotating"/>, anything else is <see cref="ExperiencedContinuity.SmallSet"/>.
-    /// Independent of the Rule's own Continuity and of any Preference.
+    /// Independent of the Rule's own Continuity and of any Preference. When fewer Connections exist than the window asks
+    /// for, it judges the ones there are: a single Connection is same Caregiver, and two by different Caregivers are
+    /// rotating, because no one repeats.
     /// </summary>
     /// <param name="snapshot">The church's data.</param>
     /// <param name="fineTuning">The church's Fine tuning values: the window is used here.</param>
     /// <param name="rule">The Rule.</param>
     /// <param name="subject">The Person or Household.</param>
     /// <param name="asOf">The date to look back from, inclusive.</param>
-    /// <returns>The pattern, or <see langword="null"/> when there are fewer counting Connections than the window asks for: Insights leaves them out of the Continuity comparison.</returns>
-    public static ExperiencedContinuity? ExperiencedContinuityOf(CareSnapshot snapshot, FineTuningValues fineTuning, RuleInput rule, CareSubject subject, DateOnly asOf)
+    /// <returns>The pattern, or <see langword="null"/> when there is no counting Connection on or before the date.</returns>
+    public static ExperiencedContinuity? ExperiencedContinuityOf(CareSnapshot snapshot, FineTuningValues fineTuning, RuleInput rule, CareSubject subject, DateOnly asOf) =>
+        ExperiencedContinuityOf(new CareIndex(snapshot), fineTuning, rule, subject, asOf);
+
+    /// <summary>
+    /// Says whether a count of Connections with Mood is enough for Insights to show a comparison: at least the Fine tuning
+    /// minimum (20 by default). Insights shows "Not enough yet" and the count for a group below it.
+    /// </summary>
+    /// <param name="connectionsWithMood">How many Connections with Mood the group rests on.</param>
+    /// <param name="fineTuning">The church's Fine tuning values: the minimum is used here.</param>
+    /// <returns><see langword="true"/> when the group may be drawn.</returns>
+    public static bool MeetsMinimum(int connectionsWithMood, FineTuningValues fineTuning) =>
+        connectionsWithMood >= fineTuning.InsightsMinimumConnectionsWithMood;
+
+    internal static ExperiencedContinuity? ExperiencedContinuityOf(CareIndex index, FineTuningValues fineTuning, RuleInput rule, CareSubject subject, DateOnly asOf)
     {
-        var counting = RuleStates.CountingConnections(snapshot, rule, subject, asOf);
-        var window = fineTuning.ContinuityWindowConnections;
-        if (counting.Count < window)
+        var counting = RuleStates.CountingConnections(index, rule, subject, asOf);
+        if (counting.Count == 0)
         {
             return null;
         }
 
-        var distinct = counting.Skip(counting.Count - window).Select(c => c.CaregiverId).Distinct().Count();
+        var taken = Math.Min(fineTuning.ContinuityWindowConnections, counting.Count);
+        var distinct = counting.Skip(counting.Count - taken).Select(c => c.CaregiverId).Distinct().Count();
         return distinct == 1 ? ExperiencedContinuity.SameCaregiver
-            : distinct == window ? ExperiencedContinuity.Rotating
+            : distinct == taken ? ExperiencedContinuity.Rotating
             : ExperiencedContinuity.SmallSet;
     }
 
@@ -54,9 +69,11 @@ public static class InsightsGroupings
     /// <param name="subject">The Person or Household.</param>
     /// <param name="today">The day to treat as today. Covered since is taken as of today, and as of the Connection when the Rule does not cover them now (for example an ended Circumstance).</param>
     /// <returns>One result for each counting Connection dated on or before today, oldest first.</returns>
-    public static IReadOnlyList<ConnectionLateness> LateBands(CareSnapshot snapshot, FineTuningValues fineTuning, RuleInput rule, CareSubject subject, DateOnly today)
+    public static IReadOnlyList<ConnectionLateness> LateBands(CareSnapshot snapshot, FineTuningValues fineTuning, RuleInput rule, CareSubject subject, DateOnly today) =>
+        LateBands(new CareIndex(snapshot), fineTuning, rule, subject, today);
+
+    internal static IReadOnlyList<ConnectionLateness> LateBands(CareIndex index, FineTuningValues fineTuning, RuleInput rule, CareSubject subject, DateOnly today)
     {
-        var index = new CareIndex(snapshot);
         var counting = RuleStates.CountingConnections(index, rule, subject, today);
         var nowSince = SinceOn(index, rule, subject, today);
 
