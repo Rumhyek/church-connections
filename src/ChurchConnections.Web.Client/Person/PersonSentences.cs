@@ -13,31 +13,6 @@ namespace ChurchConnections.Web.Client.Person;
 /// </summary>
 public static class PersonSentences
 {
-    /// <summary>A length of time in plain words: "1 day", "5 days", "3 weeks", "4 months", "2 years".</summary>
-    /// <param name="days">The number of days. The sign is ignored.</param>
-    /// <returns>The words.</returns>
-    public static string Span(int days)
-    {
-        days = Math.Abs(days);
-        if (days == 1)
-        {
-            return "1 day";
-        }
-
-        if (days < 14)
-        {
-            return $"{days} days";
-        }
-
-        if (days < 60)
-        {
-            return $"{(int)Math.Round(days / 7.0)} weeks";
-        }
-
-        var months = (int)Math.Round(days / 30.4);
-        return months >= 18 ? $"{(int)Math.Round(days / 365.0)} years" : $"{months} months";
-    }
-
     /// <summary>How long ago a day was: "today" or "3 weeks ago".</summary>
     /// <param name="date">The day.</param>
     /// <param name="today">Today.</param>
@@ -45,7 +20,7 @@ public static class PersonSentences
     public static string Ago(DateOnly date, DateOnly today)
     {
         var days = today.DayNumber - date.DayNumber;
-        return days <= 0 ? "today" : $"{Span(days)} ago";
+        return days <= 0 ? "today" : $"{DayWords.Span(days)} ago";
     }
 
     /// <summary>The line under the name: Membership status, Household and address.</summary>
@@ -72,8 +47,8 @@ public static class PersonSentences
     /// <returns>The clause.</returns>
     public static string DueClause(PersonRuleEntry rule, DateOnly today) => rule.State switch
     {
-        CareState.Overdue => $"was due {Span(-rule.DaysUntilDue)} ago",
-        CareState.DueSoon => rule.DaysUntilDue == 0 ? "is due today" : $"is due in {Span(rule.DaysUntilDue)}",
+        CareState.Overdue => $"was due {DayWords.Span(-rule.DaysUntilDue)} ago",
+        CareState.DueSoon => rule.DaysUntilDue == 0 ? "is due today" : $"is due in {DayWords.Span(rule.DaysUntilDue)}",
         _ => $"is not due until {DateWords.Short(rule.Due, today)}",
     };
 
@@ -115,7 +90,7 @@ public static class PersonSentences
     public static string Raised(PersonNeedEntry need, DateOnly today)
     {
         var days = today.DayNumber - need.RaisedOn.DayNumber;
-        return days <= 0 ? "raised today" : $"raised {Span(days)} ago";
+        return days <= 0 ? "raised today" : $"raised {DayWords.Span(days)} ago";
     }
 
     /// <summary>The words that stand for a Need: its text, or when its text is withheld the Reason's neutral label.</summary>

@@ -36,16 +36,10 @@ public static class MyVisitsWords
         if (row.Need is { } need)
         {
             var waited = today.DayNumber - need.RaisedOn.DayNumber;
-            return waited <= 0 ? "Need raised today" : $"Need raised {CareListWords.Span(waited)} ago";
+            return waited <= 0 ? "Need raised today" : $"Need raised {DayWords.Span(waited)} ago";
         }
 
-        var days = row.DaysUntilDue ?? 0;
-        return days switch
-        {
-            < 0 => $"{CareListWords.Capitalize(CareListWords.Span(days))} late",
-            0 => "Due today",
-            _ => $"Due in {CareListWords.Span(days)}",
-        };
+        return CareListWords.Capitalize(DayWords.Due(row.DaysUntilDue ?? 0));
     }
 
     /// <summary>The last visit: "Last visit 5 Dec 2026", with "by [name]" when someone other than the list's Caregiver made it.</summary>

@@ -7,23 +7,6 @@ namespace ChurchConnections.Web.Client.CareList;
 /// <summary>The words the Care list pages put on dates and spans. A page words things; the Services return days and dates.</summary>
 public static class CareListWords
 {
-    /// <summary>A number of days in plain words: "5 days", "3 weeks", "4 months", "2 years".</summary>
-    /// <param name="days">The days. Negative values are treated as their size.</param>
-    /// <returns>The span.</returns>
-    public static string Span(int days)
-    {
-        days = Math.Abs(days);
-        return days switch
-        {
-            0 => "no time",
-            1 => "1 day",
-            < 14 => $"{days} days",
-            < 60 => $"{days / 7} weeks",
-            < 730 => $"{days / 30} months",
-            _ => $"{days / 365} years",
-        };
-    }
-
     /// <summary>The words that stand for a Need: its text, or when its text is withheld the Reason's neutral label.</summary>
     /// <param name="need">The Need.</param>
     /// <returns>The words.</returns>
@@ -39,16 +22,10 @@ public static class CareListWords
         if (row.Need is { } need)
         {
             var waited = today.DayNumber - need.RaisedOn.DayNumber;
-            return waited <= 0 ? "Raised today" : $"Raised {Span(waited)} ago";
+            return waited <= 0 ? "Raised today" : $"Raised {DayWords.Span(waited)} ago";
         }
 
-        var days = row.DaysUntilDue ?? 0;
-        return days switch
-        {
-            < 0 => $"{Span(days)} late",
-            0 => "Due today",
-            _ => $"Due in {Span(days)}",
-        };
+        return Capitalize(DayWords.Due(row.DaysUntilDue ?? 0));
     }
 
     /// <summary>The sentence under a row's Timeline: how long since the last completed Connection, and by whom.</summary>
@@ -61,7 +38,7 @@ public static class CareListWords
         if (row.LastCompleted is { } last)
         {
             var ago = today.DayNumber - last.Date.DayNumber;
-            var lead = ago <= 0 ? "Completed today." : $"{Span(ago)} since the last completed Connection.";
+            var lead = ago <= 0 ? "Completed today." : $"{DayWords.Span(ago)} since the last completed Connection.";
             return (lead, $"{last.KindName} by {last.CaregiverName}, {DateWords.Full(last.Date)}. {row.CompletedInSpan} completed in {months} months.");
         }
 

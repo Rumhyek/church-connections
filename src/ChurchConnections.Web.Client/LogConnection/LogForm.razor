@@ -760,15 +760,7 @@
 
     private Task Close() => OnClose.InvokeAsync();
 
-    private static string DueText(LogDueVisitee due) => due.DaysUntilDue switch
-    {
-        null => "Asked for",
-        < -1 and var late => $"{-late} days late",
-        -1 => "1 day late",
-        0 => "due today",
-        1 => "due tomorrow",
-        var days => $"due in {days} days",
-    };
+    private static string DueText(LogDueVisitee due) => due.DaysUntilDue is { } days ? DayWords.Due(days) : "Asked for";
 
     private static string IsoDate(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }

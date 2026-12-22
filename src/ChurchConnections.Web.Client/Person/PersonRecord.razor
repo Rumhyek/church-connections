@@ -101,7 +101,7 @@
                                             <span class="row-actions">
                                                 @if (item.ReviewDate is not null)
                                                 {
-                                                    <button type="button" class="btn btn-quiet" @onclick="() => Run(() => ExtendCircumstance.ExtendAsync(item.Id))">Extend @PersonSentences.Span(item.ExtendDays)<span class="visually-hidden"> @item.Name</span></button>
+                                                    <button type="button" class="btn btn-quiet" @onclick="() => Run(() => ExtendCircumstance.ExtendAsync(item.Id))">Extend @DayWords.Span(item.ExtendDays)<span class="visually-hidden"> @item.Name</span></button>
                                                 }
                                                 <button type="button" class="btn btn-quiet" @onclick="() => Run(() => EndCircumstance.EndAsync(item.Id))">End<span class="visually-hidden"> @item.Name</span></button>
                                             </span>
@@ -120,7 +120,7 @@
                                     <select id="circumstance-new" @bind="newCircumstanceTypeId">
                                         @foreach (var type in Page.Options.CircumstanceTypes)
                                         {
-                                            <option value="@type.Id">@type.Name@(type.IsTemporary && type.ReviewDays is { } days ? $" (review in {PersonSentences.Span(days)})" : "")</option>
+                                            <option value="@type.Id">@type.Name@(type.IsTemporary && type.ReviewDays is { } days ? $" (review in {DayWords.Span(days)})" : "")</option>
                                         }
                                     </select>
                                     <div class="form-buttons">

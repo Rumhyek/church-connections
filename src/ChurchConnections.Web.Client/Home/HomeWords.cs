@@ -102,7 +102,7 @@ public static class HomeWords
     {
         if (row.IsNeed)
         {
-            var raised = row.DaysSinceRaised is > 0 and var days ? $"raised {CareListWords.Span(days)} ago" : "raised today";
+            var raised = row.DaysSinceRaised is > 0 and var days ? $"raised {DayWords.Span(days)} ago" : "raised today";
             if (row.NeedText is null)
             {
                 return $"A {row.NeedReason?.Label ?? Abstractions.Settings.LabelledItem.NeutralLabel} · {raised}";
@@ -111,18 +111,8 @@ public static class HomeWords
             return row.NeedReason is { } reason ? $"{row.NeedText} · {reason.Label} · {raised}" : $"{row.NeedText} · {raised}";
         }
 
-        return $"{row.RuleName} · {Due(row.DaysUntilDue ?? 0)}";
+        return $"{row.RuleName} · {DayWords.Due(row.DaysUntilDue ?? 0)}";
     }
-
-    /// <summary>How late a row is or when it is due.</summary>
-    /// <param name="daysUntilDue">Days until due, negative once late.</param>
-    /// <returns>For example "3 weeks late", "due today" or "due in 12 days".</returns>
-    public static string Due(int daysUntilDue) => daysUntilDue switch
-    {
-        < 0 => $"{CareListWords.Span(daysUntilDue)} late",
-        0 => "due today",
-        _ => $"due in {CareListWords.Span(daysUntilDue)}",
-    };
 
     /// <summary>The sentence over a Team's "No one going" or "No Caregiver yet" group.</summary>
     /// <param name="waiting">The Team's entry.</param>
