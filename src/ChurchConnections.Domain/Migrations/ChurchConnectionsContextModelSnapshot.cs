@@ -121,6 +121,10 @@ namespace ChurchConnections.Domain.Migrations
 
                     b.HasIndex("TeamId", "CaregiverId");
 
+                    b.HasIndex("TeamId", "HouseholdId")
+                        .IsUnique()
+                        .HasFilter("\"HouseholdId\" IS NOT NULL AND NOT \"IsDeleted\"");
+
                     b.ToTable("StandingAssignments", t =>
                         {
                             t.HasCheckConstraint("CK_StandingAssignments_HouseholdOrPerson", "(\"HouseholdId\" IS NULL) <> (\"PersonId\" IS NULL)");
