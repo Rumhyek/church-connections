@@ -28,6 +28,12 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<ISaveRuleService, SaveRuleService>();
         services.AddScoped<IRetireRuleService, RetireRuleService>();
         services.AddScoped<IRestoreRuleService, RestoreRuleService>();
+
+        // Teams.
+        services.AddScoped<IGetTeamsService, GetTeamsService>();
+        services.AddScoped<IGetTeamCaregiverCandidatesService, GetTeamCaregiverCandidatesService>();
+        services.AddScoped<IPreviewTeamTypeChangeService, PreviewTeamTypeChangeService>();
+        services.AddScoped<ISaveTeamService, SaveTeamService>();
         return services;
     }
 }
