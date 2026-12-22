@@ -18,34 +18,13 @@ namespace ChurchConnections.Tests.LogConnection;
 /// </summary>
 public abstract class LogConnectionTest : DatabaseTest
 {
-    private readonly List<ServiceProvider> providers = [];
-
     /// <summary>The day the Clock stands at.</summary>
     protected static DateOnly Today { get; } = new(2026, 12, 20);
 
     /// <summary>Makes a scope for a church's Login. Pass no Login for a request nobody signed in to.</summary>
     protected IServiceProvider As(TestChurch church, int? loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsLogConnection();
-        var provider = services.BuildServiceProvider();
-        providers.Add(provider);
-        return provider.CreateScope().ServiceProvider;
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in providers)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Builds the shared invented church. See <see cref="LogScene"/>.</summary>

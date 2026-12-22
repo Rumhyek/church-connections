@@ -20,8 +20,6 @@ namespace ChurchConnections.Tests.MyVisits;
 /// </summary>
 public abstract class MyVisitsTest : CareListTest
 {
-    private readonly List<ServiceProvider> visitProviders = [];
-
     /// <summary>The Team, its Caregivers in Team order, and a Login for each kind of caller.</summary>
     protected sealed record Scene(
         TestChurch Church, int Team, int Ada, int Ben, int Cara,
@@ -30,16 +28,7 @@ public abstract class MyVisitsTest : CareListTest
     /// <summary>Makes a scope for a Login with My visits and logging registered, as the host does.</summary>
     protected IServiceProvider Visits(TestChurch church, int loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsLogConnection();
-        services.AddChurchConnectionsMyVisits();
-        var provider = services.BuildServiceProvider();
-        visitProviders.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Gets My visits for a Team as a Login.</summary>
@@ -107,16 +96,5 @@ public abstract class MyVisitsTest : CareListTest
         }
 
         await AddStandingAsync(church, teamId, toCaregiver, householdId);
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in visitProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
     }
 }

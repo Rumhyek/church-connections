@@ -12,19 +12,6 @@ namespace ChurchConnections.Tests.Settings;
 /// <summary>A saved Fine tuning value reaches the Services that read it, with nothing in between.</summary>
 public class FineTuningEffectTests : FineTuningTest
 {
-    private readonly List<ServiceProvider> readers = [];
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var reader in readers)
-        {
-            await reader.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
-    }
-
     [Fact]
     public async Task Widening_Due_soon_turns_a_Current_row_into_Due_soon_on_the_Care_list_chooser()
     {
@@ -57,16 +44,7 @@ public class FineTuningEffectTests : FineTuningTest
     /// <summary>Makes the Services of the pages that read the values, called as the church's Admin.</summary>
     private IServiceProvider Reader(TestChurch church)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, church.AdminLoginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsCareList();
-        services.AddChurchConnectionsHome();
-        var provider = services.BuildServiceProvider();
-        readers.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, church.AdminLoginId);
     }
 
     private static CareListTeamCard Card(CareListTeamChooser chooser, string name) =>

@@ -18,6 +18,7 @@ namespace ChurchConnections.Domain.PersonPage;
 /// <param name="currentAccess">Says who is calling and which Teams they coordinate.</param>
 /// <param name="fieldAccess">Makes the privacy step for each Person.</param>
 /// <param name="authorize">Answers what the caller may do, so the page offers only that.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="time">The clock, for the day to treat as today.</param>
 public sealed class GetPersonService(
     IDbContextFactory<ChurchConnectionsContext> contexts,
@@ -25,6 +26,7 @@ public sealed class GetPersonService(
     IGetCurrentAccessProcessor currentAccess,
     IGetFieldAccessProcessor fieldAccess,
     IAuthorizeActionProcessor authorize,
+    IGetTimelineLengthService timelineLength,
     TimeProvider time) : IGetPersonService
 {
     /// <summary>
@@ -53,8 +55,7 @@ public sealed class GetPersonService(
         var names = await LoadNamesAsync(context, cancellationToken);
         PersonName NameOf(int id) => new(id, names.Persons.TryGetValue(id, out var n) ? n.FullName : string.Empty);
 
-        var timelineMonths = await context.Churches.AsNoTracking()
-            .Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var timelineMonths = await timelineLength.GetAsync(cancellationToken);
 
         // The Rules, the Care lists they sit on, and who is going and who is suggested on each.
         var states = RuleStates.GetStates(snapshot, fineTuning, today)

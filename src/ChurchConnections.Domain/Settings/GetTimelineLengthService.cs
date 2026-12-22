@@ -6,7 +6,7 @@ namespace ChurchConnections.Domain.Settings;
 
 /// <summary>
 /// Gets the church's Timeline length for anyone signed in. See <see cref="IGetTimelineLengthService"/>. The value lives on
-/// the church row (<see cref="Church.TimelineMonths"/>), which the Care list and Person page Services also read.
+/// the church row (<see cref="Church.TimelineMonths"/>), which every Service that draws a Timeline reads through this one.
 /// </summary>
 /// <param name="access">Says who is signed in.</param>
 /// <param name="contexts">Makes the context.</param>

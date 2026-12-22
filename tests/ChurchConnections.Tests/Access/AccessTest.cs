@@ -18,29 +18,9 @@ namespace ChurchConnections.Tests.Access;
 /// </summary>
 public abstract class AccessTest : DatabaseTest
 {
-    private readonly List<ServiceProvider> providers = [];
-
-    /// <summary>Every email the Services tried to send.</summary>
-    protected RecordingEmail Email { get; } = new();
-
-    /// <summary>Changes the access options a test's Services see, before the first Service is made.</summary>
-    protected Action<AccessOptions>? ConfigureAccess { get; set; }
-
     /// <summary>Makes a scope whose current church and Login are the ones given. Pass none for a request nobody has signed in to.</summary>
     protected IServiceProvider As(int? churchId, int? loginId)
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(churchId, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddSingleton<ISendEmailProcessor>(Email);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsSettings();
-        services.Configure<AccessOptions>(options => ConfigureAccess?.Invoke(options));
-        var provider = services.BuildServiceProvider();
-        providers.Add(provider);
-        return provider.CreateScope().ServiceProvider;
-    }
+        => ServicesFor(churchId, loginId);
 
     /// <summary>Makes a scope for a church's Admin Login.</summary>
     protected IServiceProvider AsAdmin(TestChurch church) => As(church.Id, church.AdminLoginId);
@@ -78,17 +58,6 @@ public abstract class AccessTest : DatabaseTest
     {
         await using var context = church.Context();
         return await context.Roles.Where(r => r.Name == name).Select(r => r.Id).SingleAsync();
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in providers)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
     }
 }
 

@@ -17,11 +17,13 @@ namespace ChurchConnections.Domain.PersonPage;
 /// <param name="contexts">Makes the context.</param>
 /// <param name="currentAccess">Says there is a current Login.</param>
 /// <param name="fieldAccess">Makes the privacy step.</param>
+/// <param name="timelineLength">Reads the Timeline length from Settings.</param>
 /// <param name="time">The clock, for the day to treat as today.</param>
 public sealed class GetPersonTimelineService(
     IDbContextFactory<ChurchConnectionsContext> contexts,
     IGetCurrentAccessProcessor currentAccess,
     IGetFieldAccessProcessor fieldAccess,
+    IGetTimelineLengthService timelineLength,
     TimeProvider time) : IGetPersonTimelineService
 {
     /// <inheritdoc />
@@ -36,8 +38,7 @@ public sealed class GetPersonTimelineService(
         }
 
         var today = ChurchDay.Today(time);
-        var months = await context.Churches.AsNoTracking()
-            .Where(c => c.Id == context.CurrentChurchId).Select(c => c.TimelineMonths).SingleAsync(cancellationToken);
+        var months = await timelineLength.GetAsync(cancellationToken);
         var from = today.AddMonths(-months);
         var scope = await fieldAccess.GetAsync(FieldContext.Screen, cancellationToken);
 

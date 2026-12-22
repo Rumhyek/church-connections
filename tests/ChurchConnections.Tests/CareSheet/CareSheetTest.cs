@@ -18,8 +18,6 @@ namespace ChurchConnections.Tests.CareSheet;
 /// </summary>
 public abstract class CareSheetTest : CareListTest
 {
-    private readonly List<ServiceProvider> sheetProviders = [];
-
     /// <summary>A Committee Team of Ada (its Coordinator), Ben and Cara, with a Login for each kind of caller.</summary>
     protected sealed record CommitteeScene(
         TestChurch Church, int Team, int Ada, int Ben, int Cara, int CoordinatorLogin, int ViewerLogin, int OtherCoordinatorLogin, int OtherTeam);
@@ -30,19 +28,7 @@ public abstract class CareSheetTest : CareListTest
     /// <summary>Makes a scope for a Login with every Service the Care sheet and its comparisons need.</summary>
     protected IServiceProvider Sheets(TestChurch church, int loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddSingleton<ISendEmailProcessor>(Email);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsSettings();
-        services.AddChurchConnectionsCareList();
-        services.AddChurchConnectionsMyVisits();
-        services.AddChurchConnectionsCareSheet();
-        var provider = services.BuildServiceProvider();
-        sheetProviders.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Gets the sheets for a Team as a Login.</summary>
@@ -171,16 +157,5 @@ public abstract class CareSheetTest : CareListTest
         await using var context = church.Context();
         context.Kinds.Add(new Kind { Name = name, Picture = picture, Color = KindColor.Olive, SortOrder = 99 });
         await context.SaveChangesAsync();
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in sheetProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
     }
 }

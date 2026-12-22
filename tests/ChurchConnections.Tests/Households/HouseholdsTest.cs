@@ -19,21 +19,10 @@ namespace ChurchConnections.Tests.Households;
 /// </summary>
 public abstract class HouseholdsTest : MyVisitsTest
 {
-    private readonly List<ServiceProvider> householdsProviders = [];
-
     /// <summary>Makes a scope for a Login with the Households Services registered, as the host does.</summary>
     protected IServiceProvider Households(TestChurch church, int? loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsSettings();
-        services.AddChurchConnectionsHouseholds();
-        var provider = services.BuildServiceProvider();
-        householdsProviders.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Gets the Households page of the scene's Team as a Login.</summary>
@@ -71,16 +60,5 @@ public abstract class HouseholdsTest : MyVisitsTest
             .Where(s => s.TeamId == teamId && s.HouseholdId == householdId)
             .Select(s => (int?)s.CaregiverId)
             .SingleOrDefaultAsync();
-    }
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in householdsProviders)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
     }
 }

@@ -21,24 +21,13 @@ namespace ChurchConnections.Tests.Timelines;
 /// </summary>
 public abstract class TimelinesTest : DatabaseTest
 {
-    private readonly List<ServiceProvider> providers = [];
-
     /// <summary>The day the clock starts on.</summary>
     protected static readonly DateOnly Today = new(2026, 12, 20);
 
     /// <summary>Makes a scope whose current Login is the one given.</summary>
     protected IServiceProvider As(TestChurch church, int? loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddDevelopmentEmail();
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsTimelines();
-        var provider = services.BuildServiceProvider();
-        providers.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Makes a scope for the church's Admin Login.</summary>
@@ -168,15 +157,4 @@ public abstract class TimelinesTest : DatabaseTest
     /// <summary>Reads a table as the scope's Login.</summary>
     protected static async Task<TimelineTable> TableAsync(IServiceProvider scope, TimelineSet set, int span = 12) =>
         await scope.GetRequiredService<IGetTimelinesService>().GetAsync(set, span) ?? throw new Xunit.Sdk.XunitException("Expected a table.");
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in providers)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
-    }
 }

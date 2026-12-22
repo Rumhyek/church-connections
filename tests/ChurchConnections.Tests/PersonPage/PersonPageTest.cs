@@ -20,24 +20,13 @@ namespace ChurchConnections.Tests.PersonPage;
 /// </summary>
 public abstract class PersonPageTest : DatabaseTest
 {
-    private readonly List<ServiceProvider> providers = [];
-
     /// <summary>The day the clock starts on, which is the day a new church's Rules take effect.</summary>
     protected static readonly DateOnly Today = new(2026, 12, 20);
 
     /// <summary>Makes a scope whose current Login is the one given.</summary>
     protected IServiceProvider As(TestChurch church, int? loginId)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<TimeProvider>(Clock);
-        services.AddSingleton<IGetCurrentChurchAndLoginProcessor>(new FixedChurchAndLoginProcessor(church.Id, loginId));
-        services.AddChurchConnectionsDomain(Database.ConnectionString);
-        services.AddDevelopmentEmail();
-        services.AddChurchConnectionsAccess();
-        services.AddChurchConnectionsPersonPage();
-        var provider = services.BuildServiceProvider();
-        providers.Add(provider);
-        return provider.CreateScope().ServiceProvider;
+        return ServicesFor(church.Id, loginId);
     }
 
     /// <summary>Makes a scope for the church's Admin Login.</summary>
@@ -142,15 +131,4 @@ public abstract class PersonPageTest : DatabaseTest
     /// <summary>Reads a Person's page as the scope's Login.</summary>
     protected static async Task<PersonDetail> PageAsync(IServiceProvider scope, int personId) =>
         await scope.GetRequiredService<IGetPersonService>().GetAsync(personId) ?? throw new Xunit.Sdk.XunitException("Expected a Person.");
-
-    /// <inheritdoc />
-    public override async Task DisposeAsync()
-    {
-        foreach (var provider in providers)
-        {
-            await provider.DisposeAsync();
-        }
-
-        await base.DisposeAsync();
-    }
 }
