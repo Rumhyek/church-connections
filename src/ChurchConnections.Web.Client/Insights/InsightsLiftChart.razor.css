@@ -66,9 +66,11 @@
     background: var(--color-muted);
 }
 
+/* The right-hand margin leaves room for the value written at the end of the longest bar. */
 .lift-track {
     position: relative;
     height: var(--space-6);
+    margin-right: var(--target-min);
 }
 
 .zero {
@@ -103,6 +105,7 @@
 /* The Lift scale under the bars. */
 .ticks {
     position: relative;
+    margin-right: var(--target-min);
     height: var(--space-5);
     font-size: var(--font-size-small);
     line-height: var(--line-height-heading);
