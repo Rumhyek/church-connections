@@ -167,8 +167,19 @@ internal static class FineTuningDefinitions
             ? $"Small numbers mislead. The default is {FineTuningValues.Defaults.InsightsMinimumConnectionsWithMood} Connections with Mood."
             : null;
 
-    private static FineTuningNumber ToNumber(FineTuningNumberDefinition n, int current) =>
-        new(n.Label, n.Unit, n.Range.Lowest, n.Range.Highest, n.Range.Step, n.Read(FineTuningValues.Defaults), current);
+    private static FineTuningNumber ToNumber(FineTuningNumberDefinition n, int current)
+    {
+        var range = n.Range;
+        var defaultValue = n.Read(FineTuningValues.Defaults);
+        var steps = range.Step > 1 ? $", in steps of {range.Step}" : "";
+        return new(
+            n.Label, n.Unit, range.Lowest, range.Highest, range.Step, defaultValue, current,
+            $"{(n.Unit == "%" ? $"{range.Lowest}%" : $"{range.Lowest}")} to {WithUnit(n, range.Highest)}{steps}",
+            WithUnit(n, defaultValue));
+    }
+
+    // A number with its unit: "25%" or "30 days".
+    private static string WithUnit(FineTuningNumberDefinition n, int value) => n.Unit == "%" ? $"{value}%" : $"{value} {n.Unit}";
 
     private static string Days(int days) => days == 1 ? "1 day" : $"{days} days";
 

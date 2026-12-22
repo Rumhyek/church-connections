@@ -9,7 +9,7 @@ public static class FineTuningWords
     /// <summary>Writes an entry's defaults in a line: "25%, 2 days, 30 days".</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>The defaults, with their units, separated by commas.</returns>
-    public static string DefaultNumbers(FineTuningEntry entry) => string.Join(", ", entry.Numbers.Select(n => n.Show(n.Default)));
+    public static string DefaultNumbers(FineTuningEntry entry) => string.Join(", ", entry.Numbers.Select(n => n.DefaultText));
 
     /// <summary>Reads what an Admin typed as a whole number.</summary>
     /// <param name="text">The text in the field.</param>
