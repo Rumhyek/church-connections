@@ -78,7 +78,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-1) 0.3em;
+    gap: var(--space-1) var(--space-2);
     font-size: var(--font-size-h2);
     line-height: var(--line-height-heading);
 }
@@ -100,7 +100,7 @@
     max-width: 100%;
     min-height: var(--target-min);
     margin: 0;
-    padding: var(--space-1) var(--space-1) 2px;
+    padding: var(--space-1) var(--space-1) 0;
     background: none;
     border: none;
     border-bottom: 3px solid var(--color-primary);
@@ -136,7 +136,7 @@
     appearance: none;
     max-width: 100%;
     min-height: var(--target-min);
-    padding: var(--space-1) calc(var(--space-5) + var(--space-1)) 2px var(--space-1);
+    padding: var(--space-1) calc(var(--space-5) + var(--space-1)) 0 var(--space-1);
     background: none;
     border: none;
     border-bottom: 3px solid var(--color-primary);

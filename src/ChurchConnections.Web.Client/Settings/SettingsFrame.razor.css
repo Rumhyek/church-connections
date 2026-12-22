@@ -85,7 +85,7 @@
 .sa-text {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-1);
     min-width: 0;
 }
 
@@ -190,7 +190,7 @@
 
 /* ---------- Phone and small tablet: the list is the first screen; a section opens over it ---------- */
 
-@media (max-width: 899px) {
+@media not all and (min-width: 900px) {
     .sa:not(.has-section) .sa-pane {
         display: none;
     }
