@@ -89,7 +89,7 @@ public sealed class GetMyVisitsService(
             teamId, teamName, today.ToString("MMMM yyyy", CultureInfo.InvariantCulture), mayAct,
             all.FirstOrDefault(l => l.CaregiverId == mainId), mainId is not null && mainId == ownId,
             all.Where(l => l.CaregiverId != mainId).ToList(), nobody,
-            months, today, ownId is not null, mayAct);
+            months, today, snapshot.Rules.Count(r => r.TeamId == teamId && !r.IsDeleted), ownId is not null, mayAct);
     }
 
     private sealed record KeptNeeds(int? CaregiverId, IReadOnlyList<CareRow> Rows);

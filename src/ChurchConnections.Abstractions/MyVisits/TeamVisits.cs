@@ -103,6 +103,7 @@ public sealed record MyVisitsList(int? CaregiverId, string CaregiverName, MyVisi
 /// <param name="NoCaregiver">The rows no Caregiver holds yet, or <see langword="null"/> when there are none.</param>
 /// <param name="TimelineMonths">The Timeline length set in Settings.</param>
 /// <param name="Today">The day the page was read for, so the Timeline can draw Today.</param>
+/// <param name="RuleCount">How many Rules the Team has. With more than one, a row names its Rule; with one it is left out.</param>
 /// <param name="MayLogOwn">Whether the signed-in user may log on their own list: a Caregiver on the Team, whatever their Role.</param>
 /// <param name="MayLogForOthers">Whether the signed-in user may log on another Caregiver's behalf: this Team's Coordinator or an Admin.</param>
 public sealed record TeamVisits(
@@ -116,5 +117,6 @@ public sealed record TeamVisits(
     MyVisitsList? NoCaregiver,
     int TimelineMonths,
     DateOnly Today,
+    int RuleCount,
     bool MayLogOwn,
     bool MayLogForOthers);
