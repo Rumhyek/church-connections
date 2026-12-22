@@ -2,8 +2,8 @@
    column, the Last column and twelve months of --cell-min share a scroll box about a thousand pixels wide. */
 .scroll {
     --name-w: 140px;
-    --last-w: 84px;
-    --cell-min: 65px;
+    --last-w: 100px;
+    --cell-min: 62px;
     --mark-w: 20px;
     --row-h: var(--target-min);
     --band-step: calc(var(--space-5) - var(--space-1));
