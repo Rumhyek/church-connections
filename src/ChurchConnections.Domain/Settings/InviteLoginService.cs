@@ -27,7 +27,9 @@ public sealed class InviteLoginService(
         await authorize.RequireChangeSettingsAsync(cancellationToken);
 
         var address = (request.Email ?? string.Empty).Trim();
-        if (!MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
+        // MailAddress accepts "name@example", which no mail server delivers to: the domain must have a dot inside it.
+        if (!MailAddress.TryCreate(address, out var parsed) || parsed.Address != address
+            || parsed.Host.Trim('.').Length != parsed.Host.Length || !parsed.Host.Contains('.'))
         {
             return new InviteLoginResult(InviteLoginOutcome.EmailNotValid);
         }

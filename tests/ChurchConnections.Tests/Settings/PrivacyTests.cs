@@ -75,6 +75,30 @@ public class PrivacyTests : SettingsSectionsTest
     }
 
     [Fact]
+    public async Task A_draft_that_names_a_field_twice_is_refused_and_adds_no_second_row()
+    {
+        var church = await NewChurchAsync();
+        int definitionId;
+        await using (var context = church.Context())
+        {
+            var definition = new CustomFieldDefinition { Name = "Allergies", DataType = CustomFieldDataType.Text };
+            context.CustomFieldDefinitions.Add(definition);
+            await context.SaveChangesAsync();
+            definitionId = definition.Id;
+        }
+
+        var admin = CallAsAdmin(church);
+        var settings = await PrivacyAsync(admin);
+        var custom = settings.Fields.Single(f => f.CustomFieldDefinitionId == definitionId);
+
+        var result = await SaveAsync(admin, new PrivacySettingsDraft(false, settings.Fields.Append(custom with { MayPrint = true }).ToList()));
+
+        Assert.False(result.IsSaved);
+        await using var check = church.Context();
+        Assert.Equal(0, await check.FieldPrivacies.CountAsync(f => f.CustomFieldDefinitionId == definitionId));
+    }
+
+    [Fact]
     public async Task A_field_ticked_for_a_Role_is_seen_by_it_and_absent_again_once_unticked()
     {
         var church = await NewChurchAsync();

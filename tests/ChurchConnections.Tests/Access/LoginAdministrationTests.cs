@@ -60,13 +60,17 @@ public class LoginAdministrationTests : AccessTest
         Assert.Equal(first, result.LoginId);
     }
 
-    [Fact]
-    public async Task An_email_that_is_not_an_address_is_not_valid_and_sends_nothing()
+    [Theory]
+    [InlineData("not an email")]
+    [InlineData("name@example")]
+    [InlineData("name@.example")]
+    [InlineData("name@example.")]
+    public async Task An_email_that_is_not_an_address_is_not_valid_and_sends_nothing(string email)
     {
         var church = await NewChurchAsync();
 
         var result = await AsAdmin(church).GetRequiredService<IInviteLoginService>()
-            .InviteAsync(new InviteLoginRequest("not an email", await RoleIdAsync(church, "Viewer")));
+            .InviteAsync(new InviteLoginRequest(email, await RoleIdAsync(church, "Viewer")));
 
         Assert.Equal(InviteLoginOutcome.EmailNotValid, result.Outcome);
         Assert.Empty(Email.Sent);
