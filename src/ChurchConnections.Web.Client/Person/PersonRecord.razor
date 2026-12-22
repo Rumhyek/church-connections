@@ -47,19 +47,11 @@
                                    Width="@Math.Max(1000, Timeline.Months * 80)" NameHeading="@($"Last {Timeline.Months} months")"
                                    SelectedConnectionId="selectedConnectionId" OnMarkSelected="SelectMark" />
                 </div>
-                @if (SelectedMark is { } mark)
+                @if (selectedConnectionId is { } selected)
                 {
-                    <section class="card selected" aria-label="The Connection selected on the Timeline">
-                        <h3 class="selected-h">@mark.KindName on @PersonSentences.Date(mark.Date, Page.Today)</h3>
-                        <p>
-                            @mark.Outcome.ToString().ToLowerInvariant() by @mark.CaregiverName
-                            @if (mark.MoodRecorded)
-                            {
-                                <span class="muted"> · Mood recorded</span>
-                            }
-                        </p>
-                        <button type="button" class="btn btn-quiet start" @onclick="() => selectedConnectionId = null">Close</button>
-                    </section>
+                    <div class="selected">
+                        <ConnectionDetail ConnectionId="selected" OnClose="() => selectedConnectionId = null" />
+                    </div>
                 }
             }
         </section>
@@ -447,8 +439,6 @@
     private bool CanRaise => !string.IsNullOrWhiteSpace(needText) && needTeamId != 0 && needReasonId != 0;
 
     private PreferenceKind? CurrentChoice => namedChosen ? PreferenceKind.NamedCaregiver : Page.Preference?.Kind;
-
-    private TimelineMark? SelectedMark => Timeline?.Marks.FirstOrDefault(m => m.ConnectionId == selectedConnectionId);
 
     // The chart gets a little room right of Today so the newest mark is not cut in half.
     private DateOnly ChartEnd => Timeline is null ? Page.Today : Timeline.To.AddDays(Math.Max(4, (Timeline.To.DayNumber - Timeline.From.DayNumber) / 30));

@@ -19,6 +19,7 @@ public class EnumLookupTests : DatabaseTest
         typeof(RemoveLoginOutcome), typeof(ChangeLoginRoleOutcome), typeof(LinkLoginToPersonOutcome),
         typeof(AddRoleOutcome), typeof(RemoveRoleOutcome), typeof(Abstractions.Person.PersonEditOutcome),
         typeof(SettingsSection), typeof(Abstractions.People.PeopleAttentionFilter), typeof(TeamTypeChangeEffect), typeof(ConfiguredList),
+        typeof(Abstractions.Timelines.TimelineSetKind),
     ];
 
     public static TheoryData<string> StoredEnums()

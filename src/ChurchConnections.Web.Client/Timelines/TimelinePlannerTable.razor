@@ -1,0 +1,167 @@
+@* The Timelines table, a wall planner: one row per Person, one column per month, a final column "Last". A real table with
+   a hidden caption, column headers for the months and a row header for each Person, inside a scrolling region that can
+   take focus. The month row and the name column stay in place while it scrolls. A cell holds that month's marks on one
+   line (three, then "+N" which opens the whole month over the row); an empty month is a faint dot; a Circumstance is a thin
+   band along the bottom of its months, named once. The Mood dot is drawn only where the Service said it may be.
+   It makes no privacy decision: it draws exactly what it is given. On a phone it opens scrolled to the newest month. *@
+@using System.Globalization
+@using ChurchConnections.Web.Client.Person
+
+<div class="scroll" tabindex="0" role="region" aria-labelledby="@HeadingId">
+    <table class="planner" style="--months: @Months.Count">
+        <caption class="visually-hidden">Connections each month with @SetLabel, @MonthName(Months[0]) to @MonthName(Months[^1])</caption>
+        <colgroup>
+            <col class="c-name" />
+            @foreach (var _ in Months)
+            {
+                <col />
+            }
+            <col class="c-last" />
+        </colgroup>
+        <thead>
+            <tr>
+                <th scope="col" class="h-name">Person</th>
+                @for (var i = 0; i < Months.Count; i++)
+                {
+                    var month = Months[i];
+                    var isNow = i == Months.Count - 1;
+                    <th scope="col" class="h-month @(isNow ? "now" : "")">
+                        <span class="visually-hidden">@MonthName(month)@(isNow ? ", this month" : "")</span>
+                        <span class="mn" aria-hidden="true">@month.ToString("MMM", CultureInfo.InvariantCulture)</span>
+                        <span class="yr" aria-hidden="true">@(isNow ? "now" : i == 0 || month.Month == 1 ? month.Year.ToString(CultureInfo.InvariantCulture) : "")</span>
+                    </th>
+                }
+                <th scope="col" class="h-last">Last<span class="visually-hidden"> completed Connection</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Rows)
+            {
+                var cells = TimelinePlanner.Cells(row, Months);
+                var bands = TimelinePlanner.PlaceBands(row, Months);
+                var quiet = TimelinePlanner.IsQuiet(row, Months);
+                <tr style="--bands: @bands.Count" @key="row.PersonId">
+                    <th scope="row" class="name">
+                        <a class="who" href="@PersonAddress(row.PersonId)" title="@row.FullName">
+                            <span class="nm">@row.FullName</span>
+                            <span class="hh">@row.HouseholdName household</span>
+                        </a>
+                    </th>
+                    @for (var column = 0; column < Months.Count; column++)
+                    {
+                        var index = column;
+                        var cell = cells[index];
+                        var key = (row.PersonId, index);
+                        var open = Expanded.Contains(key);
+                        var extra = cell.Count - TimelinePlanner.MaxMarksShown;
+                        var crowded = extra > 0;
+                        <td class="cell @(index == Months.Count - 1 ? "now" : "")">
+                            @if (cell.Count == 0)
+                            {
+                                <span class="none" aria-hidden="true"></span>
+                                <span class="visually-hidden">None</span>
+                            }
+                            else
+                            {
+                                <div class="marks @(crowded && !open ? "crowded" : "") @(open ? "open" : "") @(open && index >= Months.Count - 4 ? "to-left" : "")">
+                                    @foreach (var mark in open ? cell : cell.Take(TimelinePlanner.MaxMarksShown))
+                                    {
+                                        var thisMark = mark;
+                                        var label = MarkLabel(mark);
+                                        <button type="button" class="mk" aria-pressed="@(mark.ConnectionId == SelectedConnectionId ? "true" : "false")"
+                                                aria-label="@label" title="@label" @onclick="() => OnMarkSelected.InvokeAsync(thisMark.ConnectionId)">
+                                            <svg width="20" height="20" viewBox="-14 -14 28 28" aria-hidden="true" focusable="false">
+                                                <KindMark Picture="mark.KindPicture" Color="mark.KindColor" Outcome="mark.Outcome" />
+                                                @if (mark.MoodRecorded)
+                                                {
+                                                    <circle class="mood" cx="9" cy="-9" r="3.5" />
+                                                }
+                                            </svg>
+                                        </button>
+                                    }
+                                    @if (crowded)
+                                    {
+                                        <button type="button" class="more" aria-expanded="@(open ? "true" : "false")" @onclick="() => OnMonthToggled.InvokeAsync(key)">
+                                            @if (open)
+                                            {
+                                                <Icon Name="close" Size="16" />
+                                                <span class="visually-hidden">Show fewer for @MonthName(Months[index])</span>
+                                            }
+                                            else
+                                            {
+                                                <span aria-hidden="true">+@extra</span>
+                                                <span class="visually-hidden">Show @extra more in @MonthName(Months[index])</span>
+                                            }
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            @foreach (var band in bands)
+                            {
+                                if (index >= band.StartColumn && index <= band.EndColumn)
+                                {
+                                    var first = index == band.StartColumn;
+                                    var from = first ? band.StartFraction : 0;
+                                    var to = index == band.EndColumn ? 1 - band.EndFraction : 0;
+                                    <span class="band @(first ? "band-start" : "")" style="left: @Percent(from); right: @Percent(to); --lvl: @band.Level" aria-hidden="true"></span>
+                                    if (first)
+                                    {
+                                        <span class="band-label" style="left: @Percent(from); width: calc(@Percent(band.EndColumn - band.StartColumn + band.EndFraction - band.StartFraction) - var(--space-1)); --lvl: @band.Level">
+                                            <span class="visually-hidden">Circumstance: </span>@band.Label
+                                        </span>
+                                    }
+                                }
+                            }
+                        </td>
+                    }
+                    <td class="last @(quiet ? "is-quiet" : "")">
+                        <span class="last-in" title="@LastTitle(row)">@TimelinePlanner.LastInWords(row.LastCompleted, Today)</span>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    /// <summary>The rows to draw, already in order and with the quiet filter applied.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TimelinePerson> Rows { get; set; } = [];
+
+    /// <summary>The first day of each month column, oldest first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<DateOnly> Months { get; set; } = [];
+
+    /// <summary>The day the table was read for, which "Last" counts from.</summary>
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>What the table is about, for its caption.</summary>
+    [Parameter, EditorRequired] public string SetLabel { get; set; } = "";
+
+    /// <summary>The id of the heading over the table, which names the scrolling region.</summary>
+    [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
+
+    /// <summary>The selected Connection, drawn ringed, or <see langword="null"/>.</summary>
+    [Parameter] public int? SelectedConnectionId { get; set; }
+
+    /// <summary>The months whose "+N" is open, as a Person's identifier and a column.</summary>
+    [Parameter] public IReadOnlySet<(int PersonId, int Column)> Expanded { get; set; } = new HashSet<(int, int)>();
+
+    /// <summary>Raised with a Connection's identifier when its mark is pressed.</summary>
+    [Parameter] public EventCallback<int> OnMarkSelected { get; set; }
+
+    /// <summary>Raised with a Person and a column when its "+N" or its close control is pressed.</summary>
+    [Parameter] public EventCallback<(int PersonId, int Column)> OnMonthToggled { get; set; }
+
+    private static string PersonAddress(int personId) => $"/people/{personId}";
+
+    private static string MonthName(DateOnly month) => month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+    private static string Percent(double fraction) => (fraction * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private string? LastTitle(TimelinePerson row) =>
+        row.LastCompleted is { } last ? $"{last.KindName} on {PersonSentences.Date(last.Date, Today)}" : null;
+
+    // Kind, Outcome, date and Caregiver name the mark for assistive technology and its tooltip.
+    private string MarkLabel(TimelineMark mark) =>
+        $"{mark.KindName}, {mark.Outcome.ToString().ToLowerInvariant()}, {PersonSentences.Date(mark.Date, Today)}, by {mark.CaregiverName}"
+        + (mark.MoodRecorded ? ", mood recorded" : "");
+}

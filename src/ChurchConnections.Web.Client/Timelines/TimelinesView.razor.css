@@ -1,0 +1,82 @@
+/* The Timelines page. At laptop width the key card sits beside the planner; below it the card falls under the table so the
+   table keeps the full width. */
+
+.tb {
+    max-width: calc(var(--target-min) * 37);
+    gap: var(--space-4);
+}
+
+.tb-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+/* A restrained page title: the h1 at section size. */
+.tb-h1 {
+    font-size: var(--font-size-h2);
+}
+
+.tb-main {
+    --side-w: 252px;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.tb-table-sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.rows-h {
+    font-size: var(--font-size-h3);
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* The side card: the key until a mark is selected, then the Connection. */
+.side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+/* The selected Connection is a card itself; the side is only its place. */
+.side-detail {
+    padding: 0;
+    border: none;
+    background: none;
+}
+
+@media (min-width: 1200px) {
+    .tb-main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-w);
+        align-items: start;
+    }
+
+    .side {
+        position: sticky;
+        top: calc(var(--target-min) + var(--space-6) + var(--space-3));
+        max-height: calc(100vh - var(--target-min) - var(--space-6) * 2);
+        overflow-y: auto;
+    }
+}

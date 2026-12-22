@@ -1,0 +1,118 @@
+.controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.ctl-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+/* Order, span and the quiet chip on one line, well apart. */
+.ctl-row-spread {
+    column-gap: var(--space-6);
+}
+
+/* A label with its chips; they wrap together. */
+.grp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+}
+
+/* Quiet group labels. */
+.label {
+    margin: 0;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+/* A toggle chip. */
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: 0 var(--space-4);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.chip-btn:hover {
+    border-color: var(--color-primary);
+}
+
+/* Pressed: filled, a dark edge and a check mark (the check is in the markup), so it is not color alone. */
+.chip-btn[aria-pressed=true] {
+    background: var(--color-primary);
+    border-color: var(--color-ink);
+    color: var(--color-on-primary);
+}
+
+/* The count on a chip: a small quiet badge. */
+.n {
+    display: inline-flex;
+    justify-content: center;
+    min-width: var(--space-5);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--line-height-body);
+}
+
+.chip-btn[aria-pressed=true] .n {
+    background: var(--color-surface);
+}
+
+.other {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.other select {
+    font-size: var(--font-size-small);
+    max-width: 18rem;
+}
+
+.result {
+    margin: 0;
+    min-height: var(--space-5);
+}
+
+@media (max-width: 699px) {
+    .other {
+        flex-wrap: wrap;
+    }
+
+    .ctl-row-spread {
+        column-gap: var(--space-3);
+    }
+}

@@ -7,6 +7,7 @@ using ChurchConnections.Domain.People;
 using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.MyVisits;
 using ChurchConnections.Domain.Settings;
+using ChurchConnections.Domain.Timelines;
 using ChurchConnections.Web;
 using ChurchConnections.Web.Access;
 using ChurchConnections.Web.Client.LogConnection;
@@ -64,6 +65,9 @@ builder.Services.AddChurchConnectionsMyVisits();
 
 // The People page's Services.
 builder.Services.AddChurchConnectionsPeople();
+
+// The Timelines page's Services and the Connection detail view's.
+builder.Services.AddChurchConnectionsTimelines();
 
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:
 // until a real implementation of ISendEmailProcessor is registered here, nobody can sign in to a deployed application.

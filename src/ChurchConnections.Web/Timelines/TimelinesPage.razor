@@ -1,4 +1,6 @@
 @page "/timelines"
 @attribute [Authorize(Policy = Policies.SeeTimelines)]
 
-<PageNotBuilt Title="Timelines" />
+@* The host of the Timelines page. The page is interactive, so choosing a set, an order or a span does not reload it. *@
+
+<TimelinesView @rendermode="InteractiveServer" />
