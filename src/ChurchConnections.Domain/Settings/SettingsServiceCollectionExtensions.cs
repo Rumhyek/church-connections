@@ -30,12 +30,14 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<IRestoreRuleService, RestoreRuleService>();
 
         // Teams.
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetTeamsSectionSummaryProcessor>();
         services.AddScoped<IGetTeamsService, GetTeamsService>();
         services.AddScoped<IGetTeamCaregiverCandidatesService, GetTeamCaregiverCandidatesService>();
         services.AddScoped<IPreviewTeamTypeChangeService, PreviewTeamTypeChangeService>();
         services.AddScoped<ISaveTeamService, SaveTeamService>();
 
         // Lists.
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetListsSectionSummaryProcessor>();
         services.AddScoped<IGetListsService, GetListsService>();
         services.AddScoped<IPreviewListRenameService, PreviewListRenameService>();
         services.AddScoped<IGetKindMarkChoicesService, GetKindMarkChoicesService>();
@@ -45,12 +47,15 @@ public static class SettingsServiceCollectionExtensions
         services.AddScoped<ISaveCircumstanceTypesService, SaveCircumstanceTypesService>();
 
         // Mood and Timeline length.
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetMoodSectionSummaryProcessor>();
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetTimelineSectionSummaryProcessor>();
         services.AddScoped<IGetMoodSettingsService, GetMoodSettingsService>();
         services.AddScoped<ISaveMoodSettingsService, SaveMoodSettingsService>();
         services.AddScoped<IGetTimelineLengthService, GetTimelineLengthService>();
         services.AddScoped<ISaveTimelineLengthService, SaveTimelineLengthService>();
 
         // Privacy.
+        services.AddScoped<IGetSettingsSectionSummaryProcessor, GetPrivacySectionSummaryProcessor>();
         services.AddScoped<IGetPrivacySettingsService, GetPrivacySettingsService>();
         services.AddScoped<ISavePrivacySettingsService, SavePrivacySettingsService>();
         return services;
