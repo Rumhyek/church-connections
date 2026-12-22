@@ -52,8 +52,10 @@ public sealed class ChangeStandingAssignmentsService(
                 .ToListAsync(cancellationToken))
             .ToLookup(s => s.HouseholdId!.Value);
 
+        // A Household whose Caregiver has since left the Team reads as having none, as the page showed it, so it can be given
+        // to someone: the kept row of the one who left is ended with the change.
         var notAsExpected = changes
-            .Where(c => current[c.HouseholdId].Select(s => (int?)s.CaregiverId).SingleOrDefault() != c.ExpectedCaregiverId)
+            .Where(c => current[c.HouseholdId].Select(s => team.CaregiverIds.Contains(s.CaregiverId) ? (int?)s.CaregiverId : null).SingleOrDefault() != c.ExpectedCaregiverId)
             .Select(c => c.HouseholdId)
             .ToList();
         if (notAsExpected.Count > 0)

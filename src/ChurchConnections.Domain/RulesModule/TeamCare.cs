@@ -159,8 +159,11 @@ public static class TeamCare
 
     private static (int? CaregiverId, GoingSource Source) Standing(CareIndex index, int teamId, Func<StandingAssignmentInput, bool> matches)
     {
+        // A Standing assignment holds only while its Caregiver is still on the Team. One kept for someone since removed holds
+        // nothing, so what it covered reads as "No Caregiver yet" and reaches a list and a sheet again.
+        var caregivers = index.TeamsById.GetValueOrDefault(teamId)?.CaregiverIds ?? [];
         var found = index.Snapshot.StandingAssignments
-            .Where(a => !a.IsDeleted && a.TeamId == teamId && matches(a))
+            .Where(a => !a.IsDeleted && a.TeamId == teamId && caregivers.Contains(a.CaregiverId) && matches(a))
             .OrderByDescending(a => a.Id)
             .FirstOrDefault();
         return found is null ? (null, GoingSource.NoOne) : (found.CaregiverId, GoingSource.StandingAssignment);
