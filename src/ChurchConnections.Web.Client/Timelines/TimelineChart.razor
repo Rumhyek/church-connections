@@ -6,21 +6,24 @@
 
 <div class="scroll" tabindex="0" role="region" aria-label="Timeline, scrolls sideways" style="--plot-width: @(Width)px@(ShowNames ? "" : "; --name-width: 0px")">
     <div class="chart">
-        <div class="row axis">
-            @if (ShowNames)
-            {
-                <div class="name small muted">@NameHeading</div>
-            }
-            <svg width="@Width" height="@AxisHeight" aria-hidden="true">
-                @foreach (var month in Months())
+        @if (ShowAxis)
+        {
+            <div class="row axis">
+                @if (ShowNames)
                 {
-                    <g>
-                        <line class="grid" x1="@F(X(month))" x2="@F(X(month))" y1="0" y2="@AxisHeight" />
-                        <text class="month" x="@F(X(month) + MonthLabelOffset)" y="@MonthLabelBaseline">@MonthLabel(month)</text>
-                    </g>
+                    <div class="name small muted">@NameHeading</div>
                 }
-            </svg>
-        </div>
+                <svg width="@Width" height="@AxisHeight" aria-hidden="true">
+                    @foreach (var month in Months())
+                    {
+                        <g>
+                            <line class="grid" x1="@F(X(month))" x2="@F(X(month))" y1="0" y2="@AxisHeight" />
+                            <text class="month" x="@F(X(month) + MonthLabelOffset)" y="@MonthLabelBaseline">@MonthLabel(month)</text>
+                        </g>
+                    }
+                </svg>
+            </div>
+        }
 
         @foreach (var row in Rows)
         {
@@ -163,6 +166,12 @@
 
     /// <summary>Draws each row shorter, leaving no room for Circumstance bands. Use it for a chart that gives none.</summary>
     [Parameter] public bool Compact { get; set; }
+
+    /// <summary>
+    /// Whether the month labels are drawn above the rows. A page that draws many one-row charts one under another turns
+    /// it off and gives one key for all of them, since the gridlines still mark each month.
+    /// </summary>
+    [Parameter] public bool ShowAxis { get; set; } = true;
 
     private int RowHeight => Compact ? 56 : 90;
 

@@ -2,12 +2,14 @@
 @attribute [Authorize(Policy = Policies.SeeCareLists)]
 @using ChurchConnections.Abstractions.CareList
 @using ChurchConnections.Web.Client.CareList
+@using ChurchConnections.Web.Client.MyVisits
 @inject IGetCareListTeamsService TeamsService
 
 @* Plan, Care list. Without ?team= it is the Team chooser. With ?team=<id> it is that Team's screen, and the Team's type,
    which an Admin sets in Settings, decides which: a Committee Team gets its Care list and a Standing Team gets My visits.
    Both screens share this address on purpose, so the trail's "Care list" always leads back to the chooser.
-   My visits is built by its own ticket: it replaces the placeholder in the Standing branch below and nothing else here. *@
+   My visits is MyVisitsScreen in the Standing branch below. ?caregiver=<id> opens it for one named Caregiver, which the
+   Service honors only for the Team's Coordinator and Admins. *@
 
 @if (chooser is null)
 {
@@ -39,7 +41,8 @@ else
     }
     else
     {
-        <PageNotBuilt Title="@($"My visits - {team.Name}")" />
+        <PageTitle>My visits - @team.Name - Church Connections</PageTitle>
+        <MyVisitsScreen @rendermode="new InteractiveServerRenderMode(prerender: false)" TeamId="team.TeamId" CaregiverId="CaregiverId" />
     }
 }
 
@@ -49,6 +52,9 @@ else
 
     /// <summary>The Team whose screen is shown, from <c>?team=</c>. Without it the Team chooser is shown.</summary>
     [SupplyParameterFromQuery(Name = "team")] public int? TeamId { get; set; }
+
+    /// <summary>A Caregiver of a Standing Team, from <c>?caregiver=</c>: opens My visits with that Caregiver's list as the main list.</summary>
+    [SupplyParameterFromQuery(Name = "caregiver")] public int? CaregiverId { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {

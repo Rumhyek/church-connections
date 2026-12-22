@@ -1,0 +1,235 @@
+@* A Standing Team's My visits: the signed-in Caregiver's Households in one ranked list, then the Team's other Caregivers as
+   collapsed lines. It is interactive because "Visited today" saves at once and the counts and the row follow without a
+   reload. It reads the page once, keeps the order it first received for as long as it is open, and refreshes each row's
+   content in place, so a row just logged stays where it is and says "Logged today". Nothing ranks or compares Caregivers. *@
+@using ChurchConnections.Abstractions.MyVisits
+@implements IDisposable
+@inject IGetMyVisitsService GetMyVisits
+@inject ILogConnectionService LogConnection
+@inject ConnectionLoggedNotifier Logged
+
+@if (loadError is not null)
+{
+    <div class="page"><p role="alert">@loadError</p></div>
+}
+else if (visits is null)
+{
+    <div class="page"><p class="muted" aria-live="polite">Loading My visits.</p></div>
+}
+else
+{
+    <div class="page mv-page">
+        <header class="head">
+            <h1>@MyVisitsWords.Heading(visits)</h1>
+            <p class="muted">@visits.TeamName · @visits.Period</p>
+            <div class="head-actions">
+                @if (visits.MayAssign)
+                {
+                    <a class="btn btn-quiet" href="/care-list/households?team=@TeamId"><Icon Name="people" /> Assign Households</a>
+                }
+                <a class="btn btn-quiet" href="/care-sheet?team=@TeamId"><Icon Name="print" /> Print Care sheets</a>
+            </div>
+        </header>
+
+        @if (actionError is not null)
+        {
+            <p class="problem" role="alert">@actionError</p>
+        }
+
+        @if (visits.Main is { } main)
+        {
+            <section class="mine" aria-label="@MyVisitsWords.Heading(visits)">
+                <MyVisitsSummary List="main" />
+                @Key
+                @if (main.Rows.Count == 0)
+                {
+                    <p class="empty">@(visits.MainIsSignedInUser ? "Nobody is on your list yet." : "Nobody is on this list.")</p>
+                }
+                else
+                {
+                    <ol class="rows">
+                        @foreach (var row in Ordered(main))
+                        {
+                            @RowOf(visits, main, row, visits.MainIsSignedInUser)
+                        }
+                    </ol>
+                }
+            </section>
+        }
+        else
+        {
+            <p class="note">@MyVisitsWords.NotACaregiver(visits)</p>
+            @Key
+        }
+
+        @if (OtherLists.Count > 0)
+        {
+            <section class="others" aria-labelledby="others-h">
+                <h2 id="others-h" class="@(visits.Main is null ? "visually-hidden" : "section-h")">@(visits.Main is null ? "Caregivers' lists" : "Other Caregivers")</h2>
+                <ul class="cg-list">
+                    @foreach (var other in OtherLists)
+                    {
+                        var list = other;
+                        <MyVisitsCaregiverLine @key="list.CaregiverId" List="list" IsOpen="open.Contains(list.CaregiverId ?? 0)" OnToggle="() => Toggle(list.CaregiverId ?? 0)">
+                            @foreach (var row in Ordered(list))
+                            {
+                                @RowOf(visits, list, row, false)
+                            }
+                        </MyVisitsCaregiverLine>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private TeamVisits? visits;
+    private string? loadError;
+    private string? actionError;
+    private readonly Dictionary<string, int> position = [];
+    private readonly HashSet<int> open = [];
+    private readonly HashSet<string> busyKeys = [];
+
+    /// <summary>The Standing Team whose My visits is shown.</summary>
+    [Parameter, EditorRequired] public int TeamId { get; set; }
+
+    /// <summary>A Caregiver of the Team to show as the main list. Honored by the Service only for the Team's Coordinator and Admins.</summary>
+    [Parameter] public int? CaregiverId { get; set; }
+
+    // The other Caregivers in Team order, then the rows nobody holds yet.
+    private IReadOnlyList<MyVisitsList> OtherLists =>
+        visits is null ? [] : visits.NoCaregiver is { } nobody ? [.. visits.Others, nobody] : visits.Others;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A Connection saved in the Log dialog over this page shows on the list at once, without losing the page's place.
+        Logged.ConnectionLogged += OnConnectionLogged;
+        try
+        {
+            var first = await GetMyVisits.GetAsync(TeamId, CaregiverId);
+            Remember(first);
+            visits = first;
+
+            // Not a Caregiver here and none named: the first Caregiver's list starts open.
+            if (first.Main is null && first.Others.Count > 0)
+            {
+                open.Add(first.Others[0].CaregiverId ?? 0);
+            }
+        }
+        catch (ArgumentException)
+        {
+            loadError = "That Team's My visits could not be found.";
+        }
+    }
+
+    private void OnConnectionLogged() => _ = InvokeAsync(async () =>
+    {
+        if (visits is not null)
+        {
+            await RefreshAsync();
+        }
+    });
+
+    /// <summary>Stops listening for saved Connections.</summary>
+    public void Dispose() => Logged.ConnectionLogged -= OnConnectionLogged;
+
+    /// <summary>
+    /// Reads the page again and refreshes each row's content in place. The order stays as it was when the page opened;
+    /// a Need that a Connection made today has closed is asked for by key and kept.
+    /// </summary>
+    /// <returns>A task that completes once the rows are replaced.</returns>
+    public async Task RefreshAsync()
+    {
+        var latest = await GetMyVisits.GetAsync(TeamId, CaregiverId, position.Keys.ToList());
+        Remember(latest);
+        visits = latest;
+        StateHasChanged();
+    }
+
+    private void Remember(TeamVisits page)
+    {
+        var lists = new[] { page.Main }.Concat(page.Others).Append(page.NoCaregiver);
+        foreach (var row in lists.Where(l => l is not null).SelectMany(l => l!.Rows))
+        {
+            position.TryAdd(row.Key, position.Count);
+        }
+    }
+
+    private IEnumerable<MyVisitsRow> Ordered(MyVisitsList list) => list.Rows.OrderBy(r => position.GetValueOrDefault(r.Key, int.MaxValue));
+
+    private void Toggle(int id)
+    {
+        if (!open.Remove(id))
+        {
+            open.Add(id);
+        }
+    }
+
+    private async Task QuickLogAsync(MyVisitsList list, MyVisitsRow row)
+    {
+        if (row.QuickLog is not { } quick || list.CaregiverId is not { } caregiver || visits is null || !busyKeys.Add(row.Key))
+        {
+            return;
+        }
+
+        actionError = null;
+        try
+        {
+            await LogConnection.LogAsync(new LogConnectionRequest(
+                quick.VisiteeIds, caregiver, visits.Today, quick.KindId, quick.ReasonId, Outcome.Completed, null, null, null, row.Target.RuleId, null, null));
+        }
+        catch (NotPermittedException)
+        {
+            actionError = "You may not log a visit on this list.";
+        }
+        catch (InvalidConnectionException)
+        {
+            actionError = "That visit could not be saved. Use Log a visit instead.";
+        }
+        finally
+        {
+            busyKeys.Remove(row.Key);
+        }
+
+        await RefreshAsync();
+    }
+
+    private MyVisitsRowItem.RowActions ActionsOn(TeamVisits page, bool isOwnList) =>
+        isOwnList && page.MayLogOwn ? MyVisitsRowItem.RowActions.Own
+        : page.MayLogForOthers ? MyVisitsRowItem.RowActions.ForOthers
+        : MyVisitsRowItem.RowActions.None;
+
+    private RenderFragment RowOf(TeamVisits page, MyVisitsList list, MyVisitsRow row, bool isOwnList) =>
+        @<MyVisitsRowItem @key="row.Key" Row="row" ListCaregiverId="list.CaregiverId" CaregiverName="@list.CaregiverName"
+                          Actions="ActionsOn(page, isOwnList)" ShowRuleName="page.RuleCount > 1" Today="page.Today"
+                          TimelineStart="TimelineStart(page)" TimelineEnd="TimelineEnd(page)" Months="page.TimelineMonths"
+                          Busy="busyKeys.Contains(row.Key)" OnQuickLog="r => QuickLogAsync(list, r)" />;
+
+    // Every row's Timeline is drawn on one scale: the Timeline length, and a little ahead of Today for the Due line.
+    private static DateOnly TimelineStart(TeamVisits page) => page.Today.AddMonths(-page.TimelineMonths);
+
+    private static DateOnly TimelineEnd(TeamVisits page)
+    {
+        var start = TimelineStart(page);
+        return page.Today.AddDays(Math.Max(21, (page.Today.DayNumber - start.DayNumber) / 8));
+    }
+
+    // The key, once above the lists, for the marks on every row's Timeline.
+    private RenderFragment Key =>
+        @<p class="key small muted">
+            <span class="key-lead">Last @visits!.TimelineMonths months:</span>
+            @foreach (var kind in KindsInUse)
+            {
+                <span class="key-item"><KindMark Picture="kind.KindPicture" Color="kind.KindColor" />@kind.KindName</span>
+            }
+            <span class="key-item"><KindMark Picture="KindPicture.House" Color="KindColor.Indigo" Outcome="Outcome.Attempted" />Hollow: attempted</span>
+            <span class="key-item"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><line class="today-key" x1="10" x2="10" y1="1" y2="19" /></svg>Today</span>
+            <span class="key-item"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><line class="due-key" x1="10" x2="10" y1="1" y2="19" /></svg>Due</span>
+        </p>;
+
+    private IEnumerable<ChurchConnections.Abstractions.Timelines.TimelineMark> KindsInUse =>
+        new[] { visits!.Main }.Concat(visits.Others).Append(visits.NoCaregiver)
+            .Where(l => l is not null).SelectMany(l => l!.Rows).SelectMany(r => r.Connections)
+            .DistinctBy(c => c.KindName).OrderBy(c => c.KindName);
+}
