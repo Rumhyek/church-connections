@@ -20,11 +20,13 @@ public partial class ChurchConnectionsContext
             // DatabaseConstraints adds the composite foreign key on the Need's identifier and Team.
             connection.HasOne(c => c.Team).WithMany().HasForeignKey(c => c.TeamId).IsRequired();
             connection.HasOne(c => c.Need).WithMany().HasForeignKey(c => c.NeedId).IsRequired(false);
+            connection.HasOne(c => c.Rule).WithMany().HasForeignKey(c => c.RuleId).IsRequired(false);
             connection.HasMany(c => c.Visitees).WithOne(v => v.Connection).HasForeignKey(v => v.ConnectionId).IsRequired();
             connection.HasOne<Login>().WithMany().HasForeignKey(c => c.LoggedByLoginId).IsRequired();
             connection.HasIndex(c => new { c.CaregiverId, c.Date });
             connection.HasIndex(c => new { c.TeamId, c.Date });
             connection.HasIndex(c => c.NeedId);
+            connection.HasIndex(c => c.RuleId);
             connection.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Connections_ArrivalFace", "\"ArrivalFace\" IS NULL OR \"ArrivalFace\" BETWEEN 1 AND 5");

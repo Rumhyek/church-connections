@@ -71,6 +71,15 @@ public class Connection : IChurchScoped, ISoftDeletable, IAuditedRecord
     /// <summary>The Need it was logged from.</summary>
     public Need? Need { get; set; }
 
+    /// <summary>
+    /// The Rule of the Care list row it was logged from, or <see langword="null"/>. It says only that the Team was taken
+    /// from the Rule, so a correction keeps that Team; it plays no part in whether the Connection counts toward a Rule.
+    /// </summary>
+    public int? RuleId { get; set; }
+
+    /// <summary>The Rule it was logged from.</summary>
+    public Rule? Rule { get; set; }
+
     /// <summary>The Login that logged it.</summary>
     public int LoggedByLoginId { get; set; }
 
