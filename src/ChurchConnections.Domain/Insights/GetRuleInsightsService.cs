@@ -45,13 +45,27 @@ public sealed class GetRuleInsightsService(
         var continuity = InsightsGroups.Continuity(entries, fineTuning, months);
         var interval = InsightsGroups.Interval(entries, fineTuning, months);
 
+        var first = months[0].Start;
+        var counts = await context.RuleCoverageCounts.AsNoTracking().Where(c => c.RuleId == ruleId && c.Month >= first).ToListAsync(cancellationToken);
+        var uncovered = await context.UncoveredCounts.AsNoTracking().Where(c => c.Month >= first).ToListAsync(cancellationToken);
+        var coverage = months.Select(m =>
+        {
+            var count = counts.FirstOrDefault(c => c.Month == m.Start);
+            return new CoverageMonth(
+                m.Start,
+                count is { CoveredCount: > 0 } ? (int)Math.Round(100.0 * count.CurrentCount / count.CoveredCount, MidpointRounding.AwayFromZero) : null,
+                uncovered.FirstOrDefault(u => u.Month == m.Start)?.Count);
+        }).ToList();
+
         var sentence = RuleSentences.Compose(saved.Draft, world.Lookups);
         var team = world.Lookups.Teams.First(t => t.Id == saved.Draft.TeamId);
         return new RuleInsights(
             ruleId, saved.Draft.Name, $"{sentence.Text} {sentence.ReasonText}", team.Name, AskedPattern(saved.Draft.Continuity),
             fineTuning.InsightsMinimumConnectionsWithMood, fineTuning.InsightsLittleLatePercent, fineTuning.ContinuityWindowConnections,
             anchors, months, continuity, interval, InsightsGroups.ScaleOf(continuity.Concat(interval)),
-            "", "", "", "", [], "", "");
+            InsightsSentences.Lift(continuity), InsightsSentences.Trend(continuity, months.Count, anchors),
+            InsightsSentences.Lift(interval), InsightsSentences.Trend(interval, months.Count, anchors),
+            coverage, InsightsSentences.CoveragePercent(coverage, counts.Select(c => c.Month).ToHashSet()), InsightsSentences.Uncovered(coverage));
     }
 
     private static InsightsPattern? AskedPattern(Continuity continuity) => continuity switch
