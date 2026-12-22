@@ -213,7 +213,8 @@ These commands need the .NET 10 SDK or runtime on your machine. `ASPNETCORE_ENVI
 
 | What you see | Why, and what to do |
 | --- | --- |
-| The site sends everyone to sign-in, and the sign-in page fails. The log shows `The development email implementation ... must not be used in production.` | No email provider is registered. See "Before the first release". |
+| The sign-in page shows "Something went wrong". The log shows `The development email implementation ... must not be used in production.` | No email provider is registered. See "Before the first release". |
+| "Something went wrong" on any other page | Look in the log for a `fail:` entry at that time. The error and where it happened follow it. The Request ID on the page is not written to the log. |
 | The app does not start, with `The connection string 'ChurchConnections' is not set.` | The `ConnectionStrings__ChurchConnections` app setting is missing or misspelled. It needs two underscores. |
 | Timeouts connecting to the database | From the app: "Allow public access from any Azure service" is off. From your machine: your firewall rule is missing, or your address changed. |
 | Pages load, but buttons do nothing, or a "reconnecting" message keeps showing | Web sockets are off. |
@@ -221,5 +222,3 @@ These commands need the .NET 10 SDK or runtime on your machine. `ASPNETCORE_ENVI
 | A month is missing from the Coverage counts in Insights | The app was asleep for that whole month. Turn on Always On. |
 | The invitation email gives no address to sign in at | `Access__SignInAddress` is not set. |
 | `relation "..." does not exist` in the log | The release was deployed without running `migrate`. Run it. |
-
-Known issue: in production, the error page itself requires sign-in. A visitor who is signed out and hits an error is sent to the sign-in page instead of seeing "Something went wrong".
