@@ -1,3 +1,4 @@
+using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
@@ -42,6 +43,9 @@ builder.Services.AddChurchConnectionsAccess();
 
 // Log a Connection: the form, the Visitee search, and saving, changing and removing a Connection.
 builder.Services.AddChurchConnectionsLogConnection();
+
+// The Person page's Services.
+builder.Services.AddChurchConnectionsPersonPage();
 
 // The Care list pages: the Team chooser, the Committee Care list and Assignments.
 builder.Services.AddChurchConnectionsCareList();

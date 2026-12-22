@@ -1,0 +1,419 @@
+/* "Keep the record": one reading column. The Timeline first, then two quietly labelled clusters of groups that open and
+   close (native details and summary, a 48 pixel summary line with a chevron, a count or the current answer on the line,
+   the open body a white card beneath). On a phone the whole record waits behind one large button. */
+
+/* Small quiet labels for form fields. */
+.label {
+    display: block;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    color: var(--color-muted);
+}
+
+.record {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.record-h {
+    font-size: var(--font-size-body);
+}
+
+/* The heading's two faces: a big disclosure button on a phone, words for a screen reader on a large screen. */
+.record-title {
+    display: none;
+}
+
+.record-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: calc(var(--target-min) + var(--space-4));
+    padding: var(--space-3) var(--space-4);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-bold);
+    text-align: left;
+    cursor: pointer;
+}
+
+.record-toggle:hover,
+.record-toggle[aria-expanded=true] {
+    border-color: var(--color-primary);
+}
+
+.record-words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.record-hint {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+}
+
+.chev {
+    display: inline-flex;
+    flex: none;
+    color: var(--color-primary);
+    transition: transform 0.15s;
+}
+
+.record-toggle[aria-expanded=true] .chev {
+    transform: rotate(90deg);
+}
+
+/* One column: the Timeline, then the two clusters, with generous room between them. */
+.record-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+/* On a phone the record waits behind its button. */
+.record:not(.is-open) .record-body {
+    display: none;
+}
+
+.message {
+    padding: var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    background: var(--color-surface);
+}
+
+/* ---------- The Timeline ---------- */
+
+.tl-sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.tl-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+}
+
+.tl-h {
+    font-size: var(--font-size-h3);
+}
+
+/* Says the chart scrolls, and which way the past lies. */
+.tl-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+/* Open at the newest months without script: the scroller runs right to left, so it starts at its right end; the chart
+   inside runs left to right as usual. */
+.tl-wrap {
+    min-width: 0;
+}
+
+.tl-wrap ::deep .scroll {
+    direction: rtl;
+}
+
+.tl-wrap ::deep .chart {
+    direction: ltr;
+}
+
+.selected {
+    gap: var(--space-2);
+}
+
+.selected-h {
+    font-size: var(--font-size-body);
+}
+
+/* ---------- Clusters and groups ---------- */
+
+.cluster {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* A quiet label over each cluster. */
+.cluster-h {
+    padding-bottom: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+.groups {
+    display: flex;
+    flex-direction: column;
+    border-top: var(--border);
+}
+
+/* A group: a 48 pixel summary line, a rule under it; open, its body is a white card beneath. */
+.group {
+    border-bottom: var(--border);
+}
+
+.group > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-1) 0;
+    list-style: none;
+    cursor: pointer;
+}
+
+.group > summary::-webkit-details-marker {
+    display: none;
+}
+
+.group[open] > summary .chev {
+    transform: rotate(90deg);
+}
+
+.g-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    font-size: var(--font-size-body);
+}
+
+.group > summary:hover .g-name {
+    text-decoration: underline;
+}
+
+.g-count {
+    display: inline-flex;
+    justify-content: center;
+    min-width: var(--space-6);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    border: var(--border);
+    font-size: var(--font-size-small);
+    line-height: var(--line-height-body);
+    font-variant-numeric: tabular-nums;
+}
+
+.g-count-need {
+    background: var(--color-highlight);
+    border-color: var(--color-highlight);
+    color: var(--color-on-highlight);
+}
+
+/* The current answer on the summary line: the Preference, the phone number, the Teams. */
+.g-answer {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+}
+
+.g-answer.text-overdue {
+    color: var(--state-overdue);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+}
+
+.g-phone {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The open body: a white card, plainly a different block from the closed lines. */
+.g-body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-4);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius-card);
+}
+
+.sub-h {
+    margin: 0;
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.start {
+    align-self: flex-start;
+}
+
+.links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.member {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+/* Rows inside the card: lines between, no boxes of their own. */
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) 0;
+}
+
+.row + .row {
+    border-top: var(--border);
+}
+
+.row-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+.row-actions .btn,
+.change {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-small);
+}
+
+/* Add a Circumstance, raise a Need: a quiet panel on the page ground, inside the white card. */
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border);
+    border-radius: var(--radius-row);
+    background: var(--color-ground);
+}
+
+.form input,
+.form select {
+    width: 100%;
+}
+
+.form-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-top: var(--space-1);
+}
+
+.choices {
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+}
+
+.choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--space-3) var(--space-5);
+}
+
+dt {
+    color: var(--color-muted);
+    font-size: var(--font-size-small);
+}
+
+dd {
+    font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Large screen: the record is always open on the right ---------- */
+
+@media (min-width: 900px) {
+    .record-toggle {
+        display: none;
+    }
+
+    /* The Timeline heads the column; "Keep the record" stays for a screen reader only. */
+    .record {
+        gap: 0;
+    }
+
+    .record .record-body,
+    .record:not(.is-open) .record-body {
+        display: flex;
+    }
+
+    .record-title {
+        display: block;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 699px) {
+    .g-body {
+        padding: var(--space-3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chev {
+        transition: none;
+    }
+}

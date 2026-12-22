@@ -1,0 +1,51 @@
+/* The Person page's two columns. A phone is one column: the top and the briefing, then the record behind its button. A
+   large screen puts the briefing on the left, narrower and in view, and the record on the right. */
+
+.pf {
+    gap: var(--space-5);
+}
+
+.none-h {
+    font-size: var(--font-size-h2);
+}
+
+.cols {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+@media (min-width: 900px) {
+    .cols {
+        display: grid;
+        grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+        gap: var(--space-6);
+        align-items: start;
+    }
+
+    /* Stays in view below the shell's sticky top bar; scrolls on its own if it is taller than the window. */
+    .left {
+        position: sticky;
+        top: calc(var(--target-min) * 2);
+        max-height: calc(100vh - var(--target-min) * 2 - var(--space-4));
+        overflow-y: auto;
+        padding: 0 var(--space-1) var(--space-1);
+    }
+}
+
+@media (max-width: 699px) {
+    .pf {
+        gap: var(--space-4);
+    }
+
+    .left {
+        gap: var(--space-3);
+    }
+}

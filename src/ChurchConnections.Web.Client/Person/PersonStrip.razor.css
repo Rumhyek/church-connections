@@ -1,0 +1,36 @@
+.strip-wrap {
+    overflow-x: auto;
+    padding: 0 var(--space-3) 0 var(--space-2);
+}
+
+.strip {
+    display: block;
+    /* 240px: the width the code side judges month labels at. */
+    min-width: calc(var(--target-min) * 5);
+    overflow: visible;
+}
+
+.strip text {
+    font-family: var(--font-family);
+    font-size: var(--font-size-small);
+}
+
+.axis,
+.tick {
+    stroke: var(--color-line);
+    stroke-width: 2;
+}
+
+.month {
+    fill: var(--color-muted);
+}
+
+.today {
+    stroke: var(--color-ink);
+    stroke-width: 2;
+}
+
+.line-label {
+    fill: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+}
