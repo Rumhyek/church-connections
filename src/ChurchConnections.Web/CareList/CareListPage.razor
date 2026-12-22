@@ -1,4 +1,58 @@
 @page "/care-list"
 @attribute [Authorize(Policy = Policies.SeeCareLists)]
+@using ChurchConnections.Abstractions.CareList
+@using ChurchConnections.Web.Client.CareList
+@inject IGetCareListTeamsService TeamsService
 
-<PageNotBuilt Title="Care list" />
+@* Plan, Care list. Without ?team= it is the Team chooser. With ?team=<id> it is that Team's screen, and the Team's type,
+   which an Admin sets in Settings, decides which: a Committee Team gets its Care list and a Standing Team gets My visits.
+   Both screens share this address on purpose, so the trail's "Care list" always leads back to the chooser.
+   My visits is built by its own ticket: it replaces the placeholder in the Standing branch below and nothing else here. *@
+
+@if (chooser is null)
+{
+    <PageTitle>Care list - Church Connections</PageTitle>
+}
+else if (TeamId is null)
+{
+    <PageTitle>Care list - Church Connections</PageTitle>
+    <CareListTeamCards Chooser="chooser" />
+}
+else if (team is null)
+{
+    <PageTitle>Care list - Church Connections</PageTitle>
+    <div class="page">
+        <div class="page-title">
+            <h1>Care list</h1>
+            <p>That Team could not be found.</p>
+        </div>
+        <p><a class="btn btn-quiet" href="/care-list">Choose a Team</a></p>
+    </div>
+}
+else
+{
+    <PageTrail Steps="[new TrailStep(team.Name, null)]" />
+    @if (team.Type == TeamType.Committee)
+    {
+        <PageTitle>Care list - @team.Name - Church Connections</PageTitle>
+        <CommitteeCareListMeeting @rendermode="new InteractiveServerRenderMode(prerender: false)" TeamId="team.TeamId" />
+    }
+    else
+    {
+        <PageNotBuilt Title="@($"My visits - {team.Name}")" />
+    }
+}
+
+@code {
+    private CareListTeamChooser? chooser;
+    private CareListTeamCard? team;
+
+    /// <summary>The Team whose screen is shown, from <c>?team=</c>. Without it the Team chooser is shown.</summary>
+    [SupplyParameterFromQuery(Name = "team")] public int? TeamId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        chooser = await TeamsService.GetAsync();
+        team = TeamId is { } id ? chooser.YourTeams.Concat(chooser.OtherTeams).FirstOrDefault(t => t.TeamId == id) : null;
+    }
+}
