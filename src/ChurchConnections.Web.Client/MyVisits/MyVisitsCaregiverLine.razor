@@ -1,0 +1,70 @@
+@* One of the Team's other Caregivers: a single collapsed line with their counts, opened in place to read their list. Any
+   number may be open. Nothing here ranks or compares Caregivers; the Team's order is kept. *@
+@using ChurchConnections.Abstractions.MyVisits
+
+<li class="cg">
+    <h3 class="cg-h">
+        <button type="button" class="cg-toggle" aria-expanded="@(IsOpen ? "true" : "false")" aria-controls="@BodyId" @onclick="() => OnToggle.InvokeAsync()">
+            <span class="chev" aria-hidden="true"><Icon Name="forward" Size="20" /></span>
+            <span class="cg-name">@MyVisitsWords.CaregiverTitle(List)</span>
+            <span class="cg-counts">
+                @if (List.Rows.Count == 0)
+                {
+                    <span class="small muted">Nobody on this list</span>
+                }
+                else
+                {
+                    @if (List.Counts.Needs > 0)
+                    {
+                        <span class="chip chip-highlight">Need <span class="count">@List.Counts.Needs</span></span>
+                    }
+
+                    @if (List.Counts.Overdue > 0)
+                    {
+                        <StateChip State="CareState.Overdue" Count="@List.Counts.Overdue" />
+                    }
+
+                    @if (List.Counts.DueSoon > 0)
+                    {
+                        <StateChip State="CareState.DueSoon" Count="@List.Counts.DueSoon" />
+                    }
+
+                    @if (List.Counts.Current > 0)
+                    {
+                        <StateChip State="CareState.Current" Count="@List.Counts.Current" />
+                    }
+                }
+            </span>
+        </button>
+    </h3>
+
+    @if (IsOpen)
+    {
+        <div id="@BodyId" class="cg-body">
+            @if (List.Rows.Count == 0)
+            {
+                <p class="empty">Nobody is on this list.</p>
+            }
+            else
+            {
+                <ol class="rows">@ChildContent</ol>
+            }
+        </div>
+    }
+</li>
+
+@code {
+    /// <summary>The Caregiver's list, or the rows nobody holds yet.</summary>
+    [Parameter, EditorRequired] public MyVisitsList List { get; set; } = default!;
+
+    /// <summary>Whether the line is open.</summary>
+    [Parameter] public bool IsOpen { get; set; }
+
+    /// <summary>Raised when the line is pressed.</summary>
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    /// <summary>The rows, drawn when the line is open.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string BodyId => $"cg-{List.CaregiverId?.ToString() ?? "none"}";
+}

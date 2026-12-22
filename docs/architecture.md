@@ -104,6 +104,15 @@ How a Service learns who is calling, and what it may do. Behaviour is in [concep
 - **Signing in during development.** Run `migrate` and `load-invented-church`, start the application, and sign in as `admin@example.org` (Admin) or `viewer@example.org` (Viewer). The code is in the application log.
 - **The first Admin.** `dotnet run --project src/ChurchConnections.Web -- create-first-admin` with `Access:FirstAdminEmail` set creates the first church (named by `Access:FirstChurchName`) if there is none, and an Admin Login for that email if the church has no Login. It is a separate step beside `migrate` and never runs at application start.
 
+## Settings
+
+The Settings page is a frame (`Web.Client/Settings/SettingsFrame.razor`) that lists the nine sections and draws the chosen one. It knows nothing of any section.
+
+- **Adding a section's page.** Write the section as a component in `Web.Client/Settings` that starts with `<SettingsHeading Title="..." />`, then replace that section's `null` in `SettingsSections.cs` with `typeof(YourSection)`. The component takes no parameters; it reads the cascaded `SettingsFrameContext` (`ReportChangeAsync` shows the confirmation and refreshes the list's summary lines; `RuleKey` is the address's `rule` value). `SettingsCallout` draws warnings and hints.
+- **Adding a section's summary line.** Write an `IGetSettingsSectionSummaryProcessor` for the section (see `GetRulesSectionSummaryProcessor`) and register it in `AddChurchConnectionsSettings`, with the section's Services. `IGetSettingsSummaryService` collects the lines; a section with none shows no line.
+- **Addresses.** `SettingsAddress` makes them: `/settings?section=rules&rule=2`. Moving between them loads the page afresh, so a confirmation that must survive is passed with `ReportChangeAsync(text, carryToNextPage: true)`.
+- **Rules.** The Rule Services (`IGetRulesService`, `IGetRuleService`, `IGetRuleChoicesService`, `IPreviewRuleService`, `ISaveRuleService`, `IRetireRuleService`, `IRestoreRuleService`) read through `ILoadRuleWorldProcessor`, which wraps the rules module's snapshot. A Rule's sentence is composed only in `RuleSentences`. Every Settings Service starts with `RequireChangeSettingsAsync`.
+
 ## The Care list pages
 
 - **One address, two screens.** `/care-list` is the Team chooser. `/care-list?team=<id>` is that Team's screen, and the Team's type decides which: `CareListPage` (in `Web/CareList`) shows `CommitteeCareListMeeting` for a Committee Team and My visits for a Standing Team. Both screens share the address so the trail's "Care list" always returns to the chooser. A card's link comes from `CareListTeamCards.AddressOf`.
@@ -111,6 +120,21 @@ How a Service learns who is calling, and what it may do. Behaviour is in [concep
 - **Assignments** are ended, not erased: replacing or clearing sets `IsDeleted` on the old row. A completed Connection ends one on its own, which `TeamCare` works out on read. Making or clearing one needs the Team's Coordinator or an Admin, checked in the Service.
 - **Meeting progress** (decided, skipped, position) is `AgendaWalk` and lives in the page. A page that reads the list again passes the keys it holds, so a row that a Connection made today has satisfied comes back marked "Logged today" instead of vanishing.
 - **Logged** on a row is a link to `/log` carrying `person` or `household` and `rule` or `need`; the Log form owns saving. See `CareListWords.LogAddress`.
+
+## My visits
+
+- **One address.** A Standing Team's screen is `/care-list?team=<id>`, drawn by `MyVisitsScreen` (`Web.Client/MyVisits`); `?caregiver=<id>` opens it for one named Caregiver, which the Service honors only for the Team's Coordinator and Admins. Page, rows, the "Who to see next" summary and the collapsible Caregiver line are `MyVisitsScreen`, `MyVisitsRowItem`, `MyVisitsSummary` and `MyVisitsCaregiverLine`; the words are `MyVisitsWords`.
+- **Service.** `IGetMyVisitsService` (`Abstractions/MyVisits`, implemented by `GetMyVisitsService` in `Domain/MyVisits`, registered by `AddChurchConnectionsMyVisits`) returns a `TeamVisits`: the main list, every other Caregiver in Team order, the rows no Caregiver holds yet, and what the user may do. It writes nothing. A page that reads again passes the keys it holds, so a Need that a Connection made today has closed comes back marked logged today.
+- **Whose list a row is on** is the Standing assignment alone; the Team's type decides that a Team has lists, not its Rules' Continuity. The lists, their rank, counts and pace are `StandingVisits` in the rules module (built on `TeamCare`); row details come from the `DetailLoader` the Committee Care list uses, so a row reads the same on both.
+- **Logging.** "Log a visit" links to `/log` with `LogLink` from a row's Rule or Need. "Visited today" calls `ILogConnectionService` from the component with the row's `MyVisitsQuickLog` (the Rule's first accepted Kind in the church's order, the Rule's first accepted Reason or else the first that is not Sensitive, and the Household's members as Visitees); the page then reads again. A Connection records the Team of the Rule or Need it was logged from.
+
+## The People page
+
+- **Two Services, one directory.** `IGetPeopleListService` (the Households to show and the counts of the result) and `IGetPeopleFiltersService` (the numbers on the chips) are in `Abstractions/People`, registered by `AddChurchConnectionsPeople`. Both read `ILoadPeopleDirectoryProcessor`, which asks the rules module for every Person's worst state (`RuleStates.WorstStateByPerson`), Uncovered (`RuleCoverage.Uncovered`) and Up for review (`CircumstanceReviews.UpForReview`, using the church's Fine tuning lead time), and passes every Circumstance through `FieldAccess`. A chip's number is therefore the number of Persons the chip lists.
+- **Open to every signed-in Role.** There is no permission to hold. Anything a Role may not see is absent or its neutral label. Flagged by Import is for the built-in Admin Role only: the filters Service returns no count for anyone else, and the list Service refuses a query that asks for it. A Circumstance type is offered as a filter by the Role alone (a Person being on a Team the caller coordinates changes the label on that row, not the chips), and asking for one that is not offered is refused.
+- **Inactive Persons.** A Person whose Membership status does not count as active is not listed, counted or matched unless `IncludeInactive` is on. It widens the list and is not a filter, so it is not part of `PeopleListQuery.IsNarrowed`.
+- **Name search.** `PersonNameSearch` is the one name search: every word of the text must be in the first or last name, in any case. The Log form's Visitee search (`IFindVisiteeService`) uses it too, so the two never disagree.
+- **The page.** `Web/People/PeoplePage` reads `?q=` and `?filter=` (`uncovered`, `review` or `import`) and hosts the interactive `Web.Client/People/PeopleDirectoryPage`, which takes the two values up again whenever the address changes. The Look up search field and Home link to it this way.
 
 ## The Person page
 

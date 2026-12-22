@@ -1,0 +1,464 @@
+@using System.Globalization
+@using ChurchConnections.Abstractions.People
+@implements IDisposable
+@inject IGetPeopleListService GetList
+@inject IGetPeopleFiltersService GetFilters
+
+@* People: one list of Households, narrowed by typing or by pressing chips. There is no separate search-results mode.
+   It is interactive because the list is fetched again as the text changes and as chips are pressed. Every decision
+   (who matches, the order, the states, privacy) is made behind the two Services; this component only draws what it
+   receives. Reference: the prototype's "Households, with chips". *@
+
+<div class="page pa">
+    <h1 class="pa-h1">People</h1>
+
+    @if (loadError is not null)
+    {
+        <p role="alert">@loadError</p>
+    }
+    else if (filters is null)
+    {
+        <p class="muted" aria-live="polite">Loading People.</p>
+    }
+    else
+    {
+        <div class="pa-grid">
+            @* ---------- Top: search, the one chip row, the phone's More filters panel ---------- *@
+            <div class="top">
+                <div class="search" role="search">
+                    <label for="pa-q" class="visually-hidden">Search by name</label>
+                    <span class="search-icon"><Icon Name="search" /></span>
+                    <input id="pa-q" type="search" placeholder="Search by name" autocomplete="off" value="@text" @oninput="OnTyping" />
+                </div>
+
+                <ul class="chip-row" aria-label="Filters">
+                    <li>@Chip(PeopleAttentionFilter.Uncovered, "Uncovered", filters.UncoveredCount)</li>
+                    <li>@Chip(PeopleAttentionFilter.UpForReview, "Up for review", filters.UpForReviewCount)</li>
+                    @if (filters.FlaggedByImportCount is { } flagged)
+                    {
+                        <li>@Chip(PeopleAttentionFilter.FlaggedByImport, "Flagged by Import", flagged)</li>
+                    }
+                    @foreach (var state in StateOrder)
+                    {
+                        var current = state;
+                        var on = states.Contains(current);
+                        <li class="@(current == CareState.Overdue ? "sep-before" : "")">
+                            <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => FlipAsync(states, current)">
+                                @if (on)
+                                {
+                                    <Icon Name="check" Size="18" />
+                                }
+                                <span class="@StateChip.TextClass(current) shape-wrap">@Shape(current)</span>
+                                <span>@StateChip.Word(current)</span>
+                            </button>
+                        </li>
+                    }
+                    <li class="sep-before">
+                        <button type="button" class="chip-btn" aria-pressed="@Pressed(includeInactive)" @onclick="ToggleInactiveAsync">
+                            @if (includeInactive)
+                            {
+                                <Icon Name="check" Size="18" />
+                            }
+                            <span>Include inactive</span>
+                        </button>
+                    </li>
+                    <li class="more-li">
+                        <button type="button" class="chip-btn more-btn" aria-expanded="@Pressed(moreOpen)" aria-controls="pa-more" @onclick="() => moreOpen = !moreOpen">
+                            <Icon Name="settings" Size="18" />
+                            <span>More filters</span>
+                            @if (MoreCount > 0)
+                            {
+                                <span class="n">@MoreCount<span class="visually-hidden"> on</span></span>
+                            }
+                            <span class="chev"><Icon Name="forward" Size="18" /></span>
+                        </button>
+                    </li>
+                </ul>
+
+                <div id="pa-more" class="more-panel" hidden="@(!moreOpen)">
+                    <h2 class="visually-hidden">More filters</h2>
+                    @FilterGroups("pa-ph")
+                </div>
+
+                <div class="result">
+                    <p class="result-text" role="status" aria-live="polite">
+                        @if (list is not null)
+                        {
+                            <strong>@list.HouseholdCount @(list.HouseholdCount == 1 ? "Household" : "Households"), @list.PersonCount @(list.PersonCount == 1 ? "Person" : "Persons")</strong>
+                        }
+                    </p>
+                    @if (AnyOn)
+                    {
+                        <button type="button" class="btn btn-quiet clear" @onclick="ClearAsync">
+                            <Icon Name="close" Size="18" />
+                            <span>Clear filters</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @* ---------- Laptop: the More filters groups, always open ---------- *@
+            <aside class="side" aria-labelledby="pa-side-h">
+                <h2 id="pa-side-h" class="side-h">More filters</h2>
+                @FilterGroups("pa-lg")
+            </aside>
+
+            @* ---------- The list: Households ---------- *@
+            <section class="list" aria-labelledby="pa-list-h">
+                <h2 id="pa-list-h" class="visually-hidden">Households</h2>
+
+                @if (list is not null && list.HouseholdCount == 0)
+                {
+                    <div class="empty">
+                        <p>No one matches. Try fewer filters.</p>
+                        <button type="button" class="btn btn-quiet" @onclick="ClearAsync">Clear filters</button>
+                    </div>
+                }
+                else if (list is not null)
+                {
+                    <ul class="households">
+                        @foreach (var household in list.Households)
+                        {
+                            <li class="hh">
+                                <div class="hh-head">
+                                    <h3 class="hh-h">The @household.Name household</h3>
+                                    @if (household.Address is not null)
+                                    {
+                                        <span class="small muted">@household.Address</span>
+                                    }
+                                    @if (narrowed && household.MatchCount < household.Members.Count)
+                                    {
+                                        <span class="small muted">@household.MatchCount of @household.Members.Count @(household.MatchCount == 1 ? "matches" : "match")</span>
+                                    }
+                                </div>
+                                <ul class="members">
+                                    @foreach (var member in household.Members)
+                                    {
+                                        <li>
+                                            <a class="member @(narrowed ? (member.Matches ? "hit" : "quiet") : "")" href="@PersonHref(member)">
+                                                <span class="m-name">@member.Name</span>
+                                                <span class="m-meta">
+                                                    @if (member.State is { } state)
+                                                    {
+                                                        <StateChip State="state" />
+                                                    }
+                                                    else if (member.IsUncovered)
+                                                    {
+                                                        <span class="m-uncovered"><Icon Name="warning" Size="18" /><span>Uncovered</span></span>
+                                                    }
+                                                    @foreach (var circumstance in member.Circumstances)
+                                                    {
+                                                        <span class="chip chip-line m-chip">@CircumstanceText(circumstance)</span>
+                                                    }
+                                                    @if (member.MembershipStatus != "Member")
+                                                    {
+                                                        <span class="muted">@member.MembershipStatus</span>
+                                                    }
+                                                    @if (attention.Contains(PeopleAttentionFilter.FlaggedByImport) && member.ImportFlagText is { } flag)
+                                                    {
+                                                        <span class="muted">Import: @flag</span>
+                                                    }
+                                                    @foreach (var team in member.CaregiverOnTeamNames)
+                                                    {
+                                                        <span class="muted">Caregiver, @team</span>
+                                                    }
+                                                </span>
+                                            </a>
+                                        </li>
+                                    }
+                                </ul>
+                            </li>
+                        }
+                    </ul>
+
+                    @if (list.HouseholdCount > list.Households.Count)
+                    {
+                        <div class="page-more">
+                            <p class="small muted">Showing @list.Households.Count of @list.HouseholdCount Households</p>
+                            <button type="button" class="btn btn-quiet" @onclick="ShowMoreAsync">Show @Math.Min(PageSize, list.HouseholdCount - list.Households.Count) more Households</button>
+                        </div>
+                    }
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private const int PageSize = 15;
+
+    // How long after the last keystroke the list is fetched again. A search button is not wanted; a short wait is.
+    private static readonly TimeSpan TypingDelay = TimeSpan.FromMilliseconds(250);
+
+    private static readonly CareState[] StateOrder = [CareState.Overdue, CareState.DueSoon, CareState.Current];
+
+    private readonly HashSet<PeopleAttentionFilter> attention = [];
+    private readonly HashSet<CareState> states = [];
+    private readonly HashSet<int> membership = [];
+    private readonly HashSet<int> circumstances = [];
+    private readonly HashSet<int> teams = [];
+    private readonly CancellationTokenSource disposed = new();
+
+    private PeopleFilters? filters;
+    private PeopleList? list;
+    private string text = "";
+    private bool includeInactive;
+    private bool moreOpen;
+    private bool narrowed;
+    private int toShow = PageSize;
+    private string? loadError;
+    private string? appliedQ;
+    private string? appliedFilter;
+    private bool initialized;
+    private int latestRequest;
+    private CancellationTokenSource? typing;
+
+    /// <summary>The search to start with, from <c>/people?q=</c>. The Look up search field sends it. Taken up again whenever it changes.</summary>
+    [Parameter] public string? Q { get; set; }
+
+    /// <summary>
+    /// An attention filter to start with, from <c>/people?filter=</c>: <c>uncovered</c>, <c>review</c> or <c>import</c>.
+    /// <c>import</c> is ignored for anyone but an Admin. Taken up again whenever it changes.
+    /// </summary>
+    [Parameter] public string? Filter { get; set; }
+
+    private bool AnyOn => text.Trim().Length > 0 || attention.Count > 0 || states.Count > 0 || includeInactive || MoreCount > 0;
+
+    private int MoreCount => membership.Count + circumstances.Count + teams.Count;
+
+    /// <summary>The address of a Person's page. The Person page is built by its own ticket.</summary>
+    private static string PersonHref(PeopleListMember member) => $"/people/{member.PersonId}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            filters = await GetFilters.GetAsync(includeInactive, disposed.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            loadError = "People could not be loaded. Please try again.";
+        }
+    }
+
+    // Honour ?q= and ?filter= as the starting state, and again whenever another page links here with new ones.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (filters is null)
+        {
+            return;
+        }
+
+        var changed = !initialized;
+        if (!initialized || Q != appliedQ)
+        {
+            text = Q ?? "";
+            appliedQ = Q;
+            changed = true;
+        }
+
+        if (!initialized || Filter != appliedFilter)
+        {
+            attention.Clear();
+            if (AttentionOf(Filter) is { } start && (start != PeopleAttentionFilter.FlaggedByImport || filters.FlaggedByImportCount is not null))
+            {
+                attention.Add(start);
+            }
+
+            appliedFilter = Filter;
+            changed = true;
+        }
+
+        initialized = true;
+        if (changed)
+        {
+            toShow = PageSize;
+            await RefreshAsync();
+        }
+    }
+
+    private static PeopleAttentionFilter? AttentionOf(string? value) => value switch
+    {
+        "uncovered" => PeopleAttentionFilter.Uncovered,
+        "review" => PeopleAttentionFilter.UpForReview,
+        "import" => PeopleAttentionFilter.FlaggedByImport,
+        _ => null,
+    };
+
+    private async Task RefreshAsync()
+    {
+        var request = ++latestRequest;
+        var query = new PeopleListQuery(
+            text, attention.ToHashSet(), states.ToHashSet(), membership.ToHashSet(), circumstances.ToHashSet(), teams.ToHashSet(), includeInactive, toShow);
+        try
+        {
+            var answer = await GetList.GetAsync(query, disposed.Token);
+            if (request == latestRequest)
+            {
+                list = answer;
+                narrowed = query.IsNarrowed;
+                loadError = null;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            loadError = "People could not be loaded. Please try again.";
+        }
+    }
+
+    private async Task OnTyping(ChangeEventArgs e)
+    {
+        text = e.Value?.ToString() ?? "";
+        toShow = PageSize;
+        typing?.Cancel();
+        var mine = typing = CancellationTokenSource.CreateLinkedTokenSource(disposed.Token);
+        try
+        {
+            await Task.Delay(TypingDelay, mine.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await RefreshAsync();
+    }
+
+    private async Task FlipAsync<T>(HashSet<T> set, T value)
+    {
+        if (!set.Remove(value))
+        {
+            set.Add(value);
+        }
+
+        toShow = PageSize;
+        await RefreshAsync();
+    }
+
+    private async Task ToggleInactiveAsync()
+    {
+        includeInactive = !includeInactive;
+        filters = await GetFilters.GetAsync(includeInactive, disposed.Token);
+
+        // A chip the new counts no longer offer (an inactive Membership status) cannot stay pressed unseen.
+        membership.IntersectWith(filters.MembershipStatuses.Select(s => s.Id));
+        toShow = PageSize;
+        await RefreshAsync();
+    }
+
+    private async Task ShowMoreAsync()
+    {
+        toShow += PageSize;
+        await RefreshAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        var wasInactive = includeInactive;
+        text = "";
+        attention.Clear();
+        states.Clear();
+        membership.Clear();
+        circumstances.Clear();
+        teams.Clear();
+        includeInactive = false;
+        toShow = PageSize;
+        if (wasInactive)
+        {
+            filters = await GetFilters.GetAsync(false, disposed.Token);
+        }
+
+        await RefreshAsync();
+    }
+
+    // With "Up for review" on, a Circumstance up for review says when: "In hospital · review was due 18 Dec".
+    private string CircumstanceText(PeopleListCircumstance circumstance)
+    {
+        if (!attention.Contains(PeopleAttentionFilter.UpForReview) || circumstance.ReviewDate is not { } review)
+        {
+            return circumstance.Label;
+        }
+
+        var when = circumstance.ReviewDateHasPassed ? "was due" : "due";
+        return $"{circumstance.Label} · review {when} {review.ToString("d MMM", CultureInfo.InvariantCulture)}";
+    }
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private RenderFragment Chip(PeopleAttentionFilter filter, string label, int count) => @<button type="button" class="chip-btn" aria-pressed="@Pressed(attention.Contains(filter))" @onclick="() => FlipAsync(attention, filter)">
+        @if (attention.Contains(filter))
+        {
+            <Icon Name="check" Size="18" />
+        }
+        <span>@label</span>
+        <span class="n">@count</span>
+    </button>;
+
+    // A state as its shape alone (the word sits beside it): filled circle Current, half circle Due soon, open ring Overdue.
+    private RenderFragment Shape(CareState s) => @<svg class="shape" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+        @switch (s)
+        {
+            case CareState.Current:
+                <circle cx="10" cy="10" r="8" fill="currentColor" />
+                break;
+            case CareState.DueSoon:
+                <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+                <path d="M10 3 A7 7 0 0 0 10 17 Z" fill="currentColor" />
+                break;
+            default:
+                <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3" />
+                break;
+        }
+    </svg>;
+
+    // The More filters groups, rendered twice: in the phone's panel and in the laptop's side panel (CSS shows one).
+    private RenderFragment FilterGroups(string prefix) => @<div class="groups">
+        @if (filters!.MembershipStatuses.Count > 0)
+        {
+            @ChipGroup(prefix + "-ms", "Membership status", filters.MembershipStatuses, membership)
+        }
+        @if (filters.CircumstanceTypes.Count > 0)
+        {
+            @ChipGroup(prefix + "-ci", "Circumstance", filters.CircumstanceTypes, circumstances)
+        }
+        @if (filters.Teams.Count > 0)
+        {
+            @ChipGroup(prefix + "-tm", "Team (as Caregiver)", filters.Teams, teams)
+        }
+    </div>;
+
+    // One labelled group of pressable chips, each with a quiet count of Persons.
+    private RenderFragment ChipGroup(string id, string label, IReadOnlyList<PeopleFilterChoice> items, HashSet<int> set) => @<div class="fgroup">
+        <p class="label" id="@id">@label</p>
+        <ul class="chips" aria-labelledby="@id">
+            @foreach (var item in items)
+            {
+                var choice = item;
+                var on = set.Contains(choice.Id);
+                <li>
+                    <button type="button" class="chip-btn" aria-pressed="@Pressed(on)" @onclick="() => FlipAsync(set, choice.Id)">
+                        @if (on)
+                        {
+                            <Icon Name="check" Size="18" />
+                        }
+                        <span>@choice.Label</span>
+                        <span class="n">@choice.PersonCount</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </div>;
+}

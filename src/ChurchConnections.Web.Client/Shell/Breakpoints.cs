@@ -20,4 +20,10 @@ public static class Breakpoints
     /// shell does not.
     /// </summary>
     public const int LogDialogMinWidth = 900;
+
+    /// <summary>
+    /// The narrowest width at which Settings shows its section list and the chosen section side by side. Below it the list
+    /// is the first screen and a section opens over it. Used by <c>SettingsFrame</c>.
+    /// </summary>
+    public const int SettingsTwoColumnMinWidth = 900;
 }
