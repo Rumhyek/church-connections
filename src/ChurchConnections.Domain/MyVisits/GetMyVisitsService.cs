@@ -56,7 +56,7 @@ public sealed class GetMyVisitsService(
         var lists = StandingVisits.Build(snapshot, loaded.FineTuning, today, teamId);
         var kept = KeepNeedsClosedToday(snapshot, teamId, today, keepRowKeys ?? []);
 
-        var mayAct = now.IsAdmin || now.CoordinatedTeamIds.Contains(teamId);
+        var mayAct = now.CanActForTeam(teamId);
         var ownId = now.PersonId is { } me && team.CaregiverIds.Contains(me) ? me : (int?)null;
         var mainId = mayAct && caregiverId is { } asked && team.CaregiverIds.Contains(asked) ? asked : ownId;
 

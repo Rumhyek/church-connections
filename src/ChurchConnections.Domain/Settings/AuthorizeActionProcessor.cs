@@ -21,7 +21,7 @@ public sealed class AuthorizeActionProcessor(
 
     /// <inheritdoc />
     public async Task<bool> MayActForTeamAsync(int teamId, CancellationToken cancellationToken = default) =>
-        await access.GetAsync(cancellationToken) is { } now && (now.IsAdmin || now.CoordinatedTeamIds.Contains(teamId));
+        await access.GetAsync(cancellationToken) is { } now && now.CanActForTeam(teamId);
 
     /// <inheritdoc />
     public async Task<bool> MayLogConnectionAsync(int caregiverId, int teamId, CancellationToken cancellationToken = default)
@@ -54,9 +54,9 @@ public sealed class AuthorizeActionProcessor(
     /// <inheritdoc />
     public async Task<bool> MayCorrectConnectionAsync(int caregiverId, int teamId, CancellationToken cancellationToken = default) =>
         await access.GetAsync(cancellationToken) is { } now
-        && (now.IsAdmin || now.PersonId == caregiverId || now.CoordinatedTeamIds.Contains(teamId));
+        && (now.PersonId == caregiverId || now.CanActForTeam(teamId));
 
     /// <inheritdoc />
     public async Task<bool> MayChangeCircumstanceOrPreferenceAsync(CancellationToken cancellationToken = default) =>
-        await access.GetAsync(cancellationToken) is { } now && (now.IsAdmin || now.CoordinatedTeamIds.Count > 0);
+        await access.GetAsync(cancellationToken) is { } now && now.CanActForSomeTeam;
 }

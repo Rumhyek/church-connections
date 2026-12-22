@@ -252,6 +252,18 @@ public class CommitteeCareListTests : CareListTest
     }
 
     [Fact]
+    public async Task Who_may_log_from_a_row_is_this_Teams_Coordinator_Caregivers_and_Admins_and_not_a_Caregiver_of_another_Team()
+    {
+        var scene = await SceneAsync();
+
+        Assert.True((await ListAsync(Call(scene.Church, scene.CoordinatorLogin), scene.Team)).MayLog);
+        Assert.True((await ListAsync(Call(scene.Church, scene.BenLogin), scene.Team)).MayLog);
+        Assert.True((await ListAsync(CallAsAdmin(scene.Church), scene.Team)).MayLog);
+        Assert.False((await ListAsync(Call(scene.Church, scene.OtherCoordinatorLogin), scene.Team)).MayLog);
+        Assert.False((await ListAsync(Call(scene.Church, scene.ViewerLogin), scene.Team)).MayLog);
+    }
+
+    [Fact]
     public async Task The_header_names_the_Team_the_month_and_the_Timeline_length()
     {
         var scene = await SceneAsync();

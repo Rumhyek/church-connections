@@ -109,7 +109,7 @@ public sealed class GetPersonService(
                     row.GoingCaregiverId is { } going ? NameOf(going) : null,
                     row.GoingCaregiverId is { } g && g == caller.PersonId,
                     suggested,
-                    caller.IsAdmin || caller.CoordinatedTeamIds.Contains(need.TeamId));
+                    caller.CanActForTeam(need.TeamId));
             })
             .ToList();
 
@@ -262,8 +262,8 @@ public sealed class GetPersonService(
     {
         var mayChange = await authorize.MayChangeCircumstanceOrPreferenceAsync(cancellationToken);
         var mayChangeSettings = await authorize.MayChangeSettingsAsync(cancellationToken);
-        var canLog = caller.IsAdmin || (caller.PersonId is not null && caller.CaregiverTeamIds.Count > 0);
-        var canRaise = caller.IsAdmin || caller.CoordinatedTeamIds.Count > 0;
+        var canLog = caller.MayLogConnections;
+        var canRaise = caller.CanActForSomeTeam;
         return new PersonPermissions(canLog, mayChange, mayChange, canRaise, mayChangeSettings);
     }
 
@@ -277,7 +277,7 @@ public sealed class GetPersonService(
         PersonPageNames names,
         CancellationToken cancellationToken)
     {
-        var mayChange = caller.IsAdmin || caller.CoordinatedTeamIds.Count > 0;
+        var mayChange = caller.CanActForSomeTeam;
 
         // Circumstance types, Reasons and Caregivers are offered by name to a caller who may use the form: they must be
         // able to choose one, so the privacy of the Reason and Circumstance fields does not hide a choice, except that a

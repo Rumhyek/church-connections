@@ -71,12 +71,12 @@ public sealed class GetCareListService(
             loggedBy.GetValueOrDefault(row.Key),
             loggedBy.ContainsKey(row.Key))).ToList();
 
-        var mayAct = now.IsAdmin || now.CoordinatedTeamIds.Contains(teamId);
+        var mayAct = now.CanActForTeam(teamId);
         return new CommitteeCareList(
             teamId, await TeamNameAsync(context, teamId, cancellationToken), today.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
             list.NeedCount, list.OverdueCount, list.DueSoonCount,
             careRows, caregivers, months, today,
-            mayAct, mayAct || (now.PersonId is not null && now.CaregiverTeamIds.Count > 0));
+            mayAct, now.MayLogOnTeam(teamId));
     }
 
     private static Task<string> TeamNameAsync(ChurchConnectionsContext context, int teamId, CancellationToken cancellationToken) =>
