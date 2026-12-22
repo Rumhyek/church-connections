@@ -169,6 +169,7 @@ public sealed class GetPersonService(
             names.Households.GetValueOrDefault(person.HouseholdId, (string.Empty, null)).Address,
             person.Phone,
             person.Email,
+            person.BirthDate,
             today,
             timelineMonths,
             members,

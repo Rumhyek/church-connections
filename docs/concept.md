@@ -27,7 +27,7 @@ The app is built for one congregation. Data is scoped to a church so that others
 
 ### 1. People and Households
 
-- Every Person comes from the Source system by Import. The Source system is the master for names, addresses and phone numbers.
+- Every Person comes from the Source system by Import. The Source system is the master for names, addresses, phone numbers, email addresses and birth dates.
 - This app adds what the Source system does not hold: Membership status as this app uses it, Circumstances, Preference, Team membership, Standing assignments.
 - A Person belongs to one Household.
 - Each Person has exactly one Membership status and any number of Circumstances.
