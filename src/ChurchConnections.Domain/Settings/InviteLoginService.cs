@@ -33,6 +33,9 @@ public sealed class InviteLoginService(
         }
 
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
+
+        // Under the church's Login lock, so a Role cannot be removed between the check that it exists and the save.
+        await using var transaction = await LoginAdministration.BeginGuardedChangeAsync(context, cancellationToken);
         if (!await context.Roles.AnyAsync(r => r.Id == request.RoleId, cancellationToken))
         {
             return new InviteLoginResult(InviteLoginOutcome.RoleOrPersonNotFound);
@@ -106,6 +109,7 @@ public sealed class InviteLoginService(
         login.InvitedAt = now;
         login.InvitedByLoginId = invitedBy;
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         await mail.SendAsync(
             new EmailMessage(EmailKind.Invitation, address, settings.Value.ApplicationName, SignInAddress: settings.Value.SignInAddress),

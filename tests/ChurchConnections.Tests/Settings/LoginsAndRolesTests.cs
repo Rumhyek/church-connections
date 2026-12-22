@@ -484,6 +484,32 @@ public class LoginsAndRolesTests : AccessTest
     }
 
     [Fact]
+    public async Task Removing_a_Role_and_giving_the_Role_to_someone_wait_for_each_other_so_a_Login_never_holds_a_removed_Role()
+    {
+        var church = await NewChurchAsync();
+        var elders = await AddCustomRoleAsync(church, "Elders", Permission.SeeCareLists);
+
+        // Another Admin is part-way through an invitation or Role change: it holds the church's Login lock.
+        await using var holder = Context(church.Id, church.AdminLoginId);
+        await using var held = await holder.Database.BeginTransactionAsync();
+        await holder.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({1805}, {church.Id})");
+
+        var removal = AsAdmin(church).GetRequiredService<IRemoveRoleService>().RemoveAsync(elders);
+        var invitation = AsAdmin(church).GetRequiredService<IInviteLoginService>().InviteAsync(new InviteLoginRequest("elder@example.org", elders));
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.False(removal.IsCompleted);
+        Assert.False(invitation.IsCompleted);
+
+        await held.CommitAsync();
+        var outcomes = (await removal, (await invitation).Outcome);
+
+        // Whichever went first, the other saw it: a Role in use is not removed and a removed Role is not given.
+        Assert.True(
+            outcomes is (RemoveRoleOutcome.InUse, InviteLoginOutcome.Invited) or (RemoveRoleOutcome.Removed, InviteLoginOutcome.RoleOrPersonNotFound),
+            outcomes.ToString());
+    }
+
+    [Fact]
     public async Task Removing_a_Role_is_refused_to_a_Viewer()
     {
         var church = await NewChurchAsync();
