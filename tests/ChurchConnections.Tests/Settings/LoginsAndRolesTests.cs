@@ -439,6 +439,31 @@ public class LoginsAndRolesTests : AccessTest
     }
 
     [Fact]
+    public async Task Inviting_changing_a_Role_and_removing_a_Login_are_refused_to_a_Viewer_a_custom_Role_and_a_Teams_Coordinator()
+    {
+        var church = await NewChurchAsync();
+        var viewer = await AddLoginAsync(church, "viewer.logins@example.org");
+        var customRole = await AddCustomRoleAsync(church, "Everything but Settings", Permission.SeeCareLists, Permission.SeeTimelines, Permission.SeeInsights);
+        var custom = await AddLoginAsync(church, "custom.logins@example.org", roleId: customRole);
+        var coordinator = await church.AddPersonAsync("Cory", "Coordinator");
+        await church.AddTeamAsync("Coordinated Team", TeamType.Committee, coordinator);
+        var coordinating = await AddLoginAsync(church, "coordinator.logins@example.org", personId: coordinator);
+        var viewerRole = await RoleIdAsync(church, "Viewer");
+
+        foreach (var login in new[] { viewer, custom, coordinating })
+        {
+            var scope = As(church.Id, login);
+            await Assert.ThrowsAsync<NotPermittedException>(() => scope.GetRequiredService<IInviteLoginService>().InviteAsync(new InviteLoginRequest("someone@example.org", viewerRole)));
+            await Assert.ThrowsAsync<NotPermittedException>(() => scope.GetRequiredService<IChangeLoginRoleService>().ChangeAsync(viewer, customRole));
+            await Assert.ThrowsAsync<NotPermittedException>(() => scope.GetRequiredService<IRemoveLoginService>().RemoveAsync(viewer));
+        }
+
+        var read = await ReadAsync(AsAdmin(church));
+        Assert.DoesNotContain(read.Logins, l => l.Email == "someone@example.org");
+        Assert.Equal(viewerRole, read.Logins.Single(l => l.LoginId == viewer).RoleId);
+    }
+
+    [Fact]
     public async Task Adding_a_Role_is_refused_to_a_Viewer()
     {
         var church = await NewChurchAsync();
