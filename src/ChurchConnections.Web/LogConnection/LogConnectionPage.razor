@@ -1,3 +1,23 @@
 @page "/log"
+@using ChurchConnections.Abstractions.LogConnection
 
-<PageNotBuilt Title="Log a Connection" />
+@* Log a Connection as its own page: the whole screen on a phone, and at any width when opened by its address. On a wide
+   window a link to Log opens the same form as LogDialog instead. The starting point is in the query: person, household, rule, need
+   or connection (see LogLink). *@
+<PageTitle>Log a Connection - Church Connections</PageTitle>
+
+<LogForm @rendermode="InteractiveServer" Start="start" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "person")] private int? PersonId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "household")] private int? HouseholdId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "rule")] private int? RuleId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "need")] private int? NeedId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "connection")] private int? ConnectionId { get; set; }
+
+    private LogStart start => new(PersonId, RuleId, NeedId, ConnectionId, HouseholdId);
+}

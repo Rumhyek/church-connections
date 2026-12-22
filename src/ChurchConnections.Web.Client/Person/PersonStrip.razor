@@ -1,0 +1,115 @@
+@* The one-line strip under "Last seen": the Timeline's marks for the Timeline length on a single line, with month ticks
+   and a Today line. Positions are fractions of the width, drawn as percentages, so marks and words keep their true size
+   at any width. It is not the Timeline chart: it is sized to the narrow briefing and has no names or bands. *@
+@using System.Globalization
+@using ChurchConnections.Abstractions.Person
+
+<div class="strip-wrap">
+    <svg class="strip" width="100%" height="72" role="img" aria-label="@Label">
+        <line class="axis" x1="0" x2="100%" y1="46" y2="46" />
+        @foreach (var tick in Ticks)
+        {
+            <g>
+                <line class="tick" x1="@P(tick.Fraction)" x2="@P(tick.Fraction)" y1="46" y2="52" />
+                @if (tick.ShowLabel)
+                {
+                    <g><text class="month" x="@P(tick.Fraction)" dx="4" y="67">@tick.Label</text></g>
+                }
+            </g>
+        }
+        <line class="today" x1="@P(TodayFraction)" x2="@P(TodayFraction)" y1="16" y2="46" />
+        <g><text class="line-label" x="@P(TodayFraction)" dx="-4" y="13" text-anchor="end">Today</text></g>
+        @foreach (var mark in Marks)
+        {
+            @* A nested svg is the only way to put a drawing at a percentage; the mark is drawn around its origin. *@
+            <svg x="@P(mark.Fraction)" y="32" width="1" height="1" overflow="visible">
+                <title>@mark.Tip</title>
+                <KindMark Picture="mark.Mark.KindPicture" Color="mark.Mark.KindColor" Outcome="mark.Mark.Outcome" Scale="0.8" />
+            </svg>
+        }
+    </svg>
+</div>
+<p class="small muted">@Caption</p>
+
+@code {
+    // The strip's narrowest width, in pixels: the CSS min-width. Month labels are judged at this width so they never overlap.
+    private const double NominalWidth = 240;
+
+    // Rough width of one 16 pixel character.
+    private const double CharacterWidth = 9;
+
+    private sealed record Tick(double Fraction, string Label, bool ShowLabel);
+
+    private sealed record PlacedMark(double Fraction, TimelineMark Mark, string Tip);
+
+    private IReadOnlyList<Tick> Ticks => ticks;
+    private IReadOnlyList<PlacedMark> Marks => marks;
+    private double TodayFraction => todayFraction;
+    private string Caption => caption;
+    private string Label => label;
+
+    private List<Tick> ticks = [];
+    private List<PlacedMark> marks = [];
+    private double todayFraction;
+    private string caption = "";
+    private string label = "";
+
+    /// <summary>The Person's Timeline: the marks and span the strip draws.</summary>
+    [Parameter, EditorRequired] public PersonTimeline Timeline { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        var today = Timeline.To;
+        var from = Timeline.From;
+
+        // A little room right of Today so the newest mark is not cut in half.
+        var past = today.DayNumber - from.DayNumber;
+        var to = today.AddDays(Math.Max(4, past / 30));
+        double span = Math.Max(1, to.DayNumber - from.DayNumber);
+        double Fraction(DateOnly day) => Math.Clamp((day.DayNumber - from.DayNumber) / span, 0, 1);
+        todayFraction = Fraction(today);
+
+        // Every month gets a tick; a label only where it fits and stays clear of the end.
+        ticks = [];
+        var labelEnd = double.MinValue;
+        var month = new DateOnly(from.Year, from.Month, 1);
+        if (month <= from)
+        {
+            month = month.AddMonths(1);
+        }
+
+        for (; month <= to; month = month.AddMonths(1))
+        {
+            var fraction = Fraction(month);
+            var text = month.ToString(month.Month == 1 ? "MMM yyyy" : "MMM", CultureInfo.InvariantCulture);
+            var x = fraction * NominalWidth + 4;
+            var width = text.Length * CharacterWidth;
+            var show = x >= labelEnd + 8 && x + width <= NominalWidth;
+            if (show)
+            {
+                labelEnd = x + width;
+            }
+
+            ticks.Add(new Tick(fraction, text, show));
+        }
+
+        // Oldest first, so the newest sits on top.
+        var ordered = Timeline.Marks.OrderBy(m => m.Date).ToList();
+        marks = ordered
+            .Select(m => new PlacedMark(
+                Fraction(m.Date),
+                m,
+                $"{m.KindName} by {m.CaregiverName}, {m.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}, {m.Outcome.ToString().ToLowerInvariant()}"))
+            .ToList();
+
+        var completed = ordered.Count(m => m.Outcome == Abstractions.LogConnection.Outcome.Completed);
+        var months = Timeline.Months;
+        caption = ordered.Count == 0
+            ? $"No Connections in the last {months} months."
+            : $"Last {months} months, every Team: {completed} completed{(ordered.Count > completed ? $", {ordered.Count - completed} not" : "")}.";
+        label = $"Connections in the last {months} months: {ordered.Count}, of which {completed} completed.";
+    }
+
+    private static string P(double fraction) => (fraction * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

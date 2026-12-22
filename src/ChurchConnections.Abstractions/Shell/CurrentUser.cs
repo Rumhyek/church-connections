@@ -27,6 +27,12 @@ public sealed record CurrentUser(
     /// <summary>Whether the Role holds See Insights, so the Insights choice is shown under Plan.</summary>
     public bool CanSeeInsights => Permissions.Contains(Permission.SeeInsights);
 
+    /// <summary>
+    /// Whether to offer the Log verb: the person is an Admin, a Caregiver with a Login, or a Team's Coordinator. A Viewer who
+    /// is none of these has no way into Log.
+    /// </summary>
+    public bool CanLog => IsAdmin || (PersonId is not null && CaregiverTeamIds.Count > 0) || CoordinatedTeamIds.Count > 0;
+
     /// <summary>Whether the person may open Settings, so the Settings link is shown. Only an Admin may.</summary>
     public bool CanSeeSettings => Permissions.Contains(Permission.ChangeSettings);
 

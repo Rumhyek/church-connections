@@ -1,10 +1,13 @@
+using ChurchConnections.Domain.PersonPage;
 using ChurchConnections.Abstractions.Settings;
 using ChurchConnections.Domain.CareList;
 using ChurchConnections.Domain.Data;
 using ChurchConnections.Domain.People;
+using ChurchConnections.Domain.LogConnection;
 using ChurchConnections.Domain.Settings;
 using ChurchConnections.Web;
 using ChurchConnections.Web.Access;
+using ChurchConnections.Web.Client.LogConnection;
 using ChurchConnections.Web.Client.Shell;
 using ChurchConnections.Web.Development;
 using Microsoft.AspNetCore.Antiforgery;
@@ -22,6 +25,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PageTrailState>();
+builder.Services.AddScoped<ConnectionLoggedNotifier>();
 
 // The database. Migrations are never applied here: they are applied by the explicit "migrate" command.
 var connectionString = builder.Configuration.GetConnectionString("ChurchConnections");
@@ -38,8 +42,16 @@ builder.Services.AddChurchConnectionsDomain(connectionString);
 builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection(AccessOptions.SectionName));
 builder.Services.AddChurchConnectionsAccess();
 
+// Log a Connection: the form, the Visitee search, and saving, changing and removing a Connection.
+builder.Services.AddChurchConnectionsLogConnection();
+
+// The Person page's Services.
+builder.Services.AddChurchConnectionsPersonPage();
+
 // The Care list pages: the Team chooser, the Committee Care list and Assignments.
 builder.Services.AddChurchConnectionsCareList();
+
+// The People page's Services.
 builder.Services.AddChurchConnectionsPeople();
 
 // Email. The provider is not chosen, so only the development implementation exists, and it refuses to run in production:

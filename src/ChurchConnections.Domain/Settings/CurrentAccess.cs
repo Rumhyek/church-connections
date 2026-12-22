@@ -31,6 +31,12 @@ public sealed record CurrentAccess(
     IReadOnlySet<int> CoordinatedTeamIds)
 {
     /// <summary>
+    /// Whether the caller may log a Connection for anyone at all: an Admin, a Login linked to a Caregiver, or a Team's
+    /// Coordinator. A Viewer who is no Caregiver may not, and is offered no way into Log.
+    /// </summary>
+    public bool MayLogConnections => IsAdmin || (PersonId is not null && CaregiverTeamIds.Count > 0) || CoordinatedTeamIds.Count > 0;
+
+    /// <summary>
     /// Whether the Role is the built-in Admin. Only that Role carries the Admin's reach over every Team and over
     /// Settings, Import and Membership status; a custom Role never does, whatever it holds.
     /// </summary>

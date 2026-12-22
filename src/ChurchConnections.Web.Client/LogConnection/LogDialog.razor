@@ -1,0 +1,132 @@
+@using Microsoft.JSInterop
+@* The Log a Connection dialog: on a wide window every link to Log opens the same form in the platform's modal dialog over
+   the page the user is on, with that page dimmed behind it and left exactly as it was. A small script cancels the link's
+   navigation so the page behind does not change; focus moving in on opening and back on closing, and Escape, are the
+   platform's own behavior. On a narrow window the link goes to the Log page as usual, and opening /log by its address
+   always shows the full page. Mounted once, in the shell's layout. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject ConnectionLoggedNotifier Logged
+
+<dialog @ref="dialog" class="log-dialog" aria-labelledby="lc-heading">
+    @if (open)
+    {
+        <button type="button" class="btn btn-quiet close" @onclick="CloseAsync">
+            <Icon Name="close" />
+            <span>Close</span>
+        </button>
+        <div class="body">
+            <LogForm @key="opened" Start="start" IsDialog="true" OnClose="CloseAsync" OnSaved="OnSaved" />
+        </div>
+    }
+</dialog>
+
+@code {
+    private ElementReference dialog;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<LogDialog>? self;
+    private bool open;
+    private bool saved;
+    private int opened;
+    private LogStart start = LogStart.Empty;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        self = DotNetObjectReference.Create(this);
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/ChurchConnections.Web.Client/LogConnection/LogDialog.razor.js");
+        await module.InvokeVoidAsync("attach", dialog, self, Breakpoints.LogDialogMinWidth);
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    /// <summary>Called by the script when a link to Log was clicked on a wide window and its navigation was cancelled.</summary>
+    /// <param name="address">The link's path and query, for example <c>/log?person=12</c>.</param>
+    [JSInvokable]
+    public async Task OpenAsync(string address)
+    {
+        start = LogLink.FromUri(Navigation.ToAbsoluteUri(address));
+        saved = false;
+        opened++;
+        open = true;
+        StateHasChanged();
+        await module!.InvokeVoidAsync("show", dialog);
+    }
+
+    /// <summary>Called by the script when the dialog closed by itself: the Escape key, or selecting the dimmed page.</summary>
+    [JSInvokable]
+    public async Task ClosedAsync()
+    {
+        open = false;
+        StateHasChanged();
+        await RefreshPageBehindAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        await module!.InvokeVoidAsync("close", dialog);
+    }
+
+    // After a save the page behind shows the new Connection. A page that holds its own data subscribes to the notifier and
+    // reads it again at once, keeping its place; a server-rendered one that listens to nothing is refreshed here, in place.
+    private Task RefreshPageBehindAsync()
+    {
+        if (saved)
+        {
+            saved = false;
+            if (!Logged.HasSubscribers)
+            {
+                Navigation.Refresh();
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void OnSaved() => saved = true;
+
+    // A link inside the dialog that goes somewhere, such as the Person's page, closes it.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (!open)
+        {
+            return;
+        }
+
+        saved = false;
+        _ = InvokeAsync(async () =>
+        {
+            open = false;
+            StateHasChanged();
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("close", dialog);
+            }
+        });
+    }
+
+    /// <summary>Stops listening and lets the script go.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        if (module is not null)
+        {
+            try
+            {
+                await module.InvokeVoidAsync("detach", dialog);
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is gone, and so is the page.
+            }
+        }
+
+        self?.Dispose();
+    }
+}
