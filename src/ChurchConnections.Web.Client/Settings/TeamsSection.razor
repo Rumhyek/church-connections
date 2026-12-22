@@ -1,0 +1,345 @@
+@inject IGetTeamsService TeamsService
+@inject IGetTeamCaregiverCandidatesService CandidatesService
+@inject IPreviewTeamTypeChangeService PreviewService
+@inject ISaveTeamService SaveService
+
+@* The Teams section: one Team per row, read as facts, with Edit turning one Team into its form in place (docs/workflows.md,
+   "8. Settings"; the prototype's Settings variant A is the reference). Only one Team is edited at a time, and the form works
+   on a copy so Cancel leaves the Team as it was. The Coordinator is chosen here and nowhere else. *@
+
+<section class="sec">
+    <SettingsHeading Title="Teams" Description="Who belongs to each Team, who coordinates it, and how it works. Standing assignments are made on each Team's Households page.">
+        <button type="button" class="btn btn-primary" disabled="@(form is not null)" @onclick="StartNew"><Icon Name="plus" /> Add a Team</button>
+    </SettingsHeading>
+
+    @if (teams is null)
+    {
+        <p class="muted">Loading the Teams.</p>
+    }
+    else
+    {
+        <div class="team-list">
+            @foreach (var team in teams)
+            {
+                if (form is not null && form.Id == team.Id)
+                {
+                    @TeamForm()
+                    continue;
+                }
+
+                <section class="card team-card" aria-labelledby="@($"team-{team.Id}")">
+                    <div class="team-top">
+                        <h3 id="@($"team-{team.Id}")" class="card-h">@team.Name</h3>
+                        <button type="button" class="btn btn-quiet" disabled="@(form is not null)" @onclick="() => StartEdit(team)">
+                            Edit<span class="visually-hidden"> @team.Name</span>
+                        </button>
+                    </div>
+                    <dl class="team-facts">
+                        <div>
+                            <dt>Team type</dt>
+                            <dd><strong>@TeamWords.Label(team.Type).</strong> @TeamWords.Meaning(team.Type)</dd>
+                        </div>
+                        <div>
+                            <dt>Coordinator</dt>
+                            <dd>@(team.Coordinator?.Name ?? "No Coordinator yet")</dd>
+                        </div>
+                        <div>
+                            <dt>Caregivers <span class="count">@team.Caregivers.Count</span></dt>
+                            <dd>
+                                @if (team.Caregivers.Count == 0)
+                                {
+                                    <span class="muted">No Caregivers yet.</span>
+                                }
+                                else
+                                {
+                                    <ul class="cg-list">
+                                        @foreach (var caregiver in team.Caregivers)
+                                        {
+                                            <li>@caregiver.Name</li>
+                                        }
+                                    </ul>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                    <ul class="links">
+                        <li><a href="@TeamWords.HouseholdsAddress(team.Id)">Standing assignments for @team.Name</a> <span class="small muted">on its Households page</span></li>
+                        <li><a href="@SettingsAddress.ForSection(SettingsSection.Rules)">@RuleWords.Count(team.RuleCount, "Rule", "Rules") for @team.Name</a></li>
+                    </ul>
+                </section>
+            }
+
+            @if (form is not null && form.Id is null)
+            {
+                @TeamForm()
+            }
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>The Team form's own state, copied from a Team so Cancel can drop it.</summary>
+    private sealed class TeamEdit
+    {
+        public int? Id { get; init; }
+        public string Name { get; set; } = "";
+        public TeamType Type { get; set; } = TeamType.Committee;
+        public int? CoordinatorId { get; set; }
+        public List<int> CaregiverIds { get; init; } = [];
+        public int PickId { get; set; }
+        public TeamType OriginalType { get; init; } = TeamType.Committee;
+    }
+
+    private IReadOnlyList<TeamDetails>? teams;
+    private IReadOnlyList<TeamPerson> candidates = [];
+    private readonly Dictionary<int, string> names = [];
+    private TeamEdit? form;
+    private string originalName = "";
+    private IReadOnlyList<string> problems = [];
+    private TeamTypeChangePreview? typePreview;
+    private bool focusName;
+    private ElementReference nameInput;
+
+    /// <summary>The frame's context, for confirming a saved Team.</summary>
+    [CascadingParameter] public SettingsFrameContext? Frame { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusName)
+        {
+            focusName = false;
+            try
+            {
+                await nameInput.FocusAsync();
+            }
+            catch (Exception)
+            {
+                // Focus is a courtesy; the circuit may be gone.
+            }
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        teams = await TeamsService.GetAsync();
+        candidates = await CandidatesService.GetAsync();
+        names.Clear();
+        foreach (var person in candidates.Concat(teams.SelectMany(t => t.Caregivers)))
+        {
+            names[person.PersonId] = person.Name;
+        }
+    }
+
+    private string NameOf(int personId) => names.TryGetValue(personId, out var name) ? name : "Someone";
+
+    private void StartNew()
+    {
+        form = new TeamEdit();
+        originalName = "";
+        problems = [];
+        typePreview = null;
+        focusName = true;
+    }
+
+    private void StartEdit(TeamDetails team)
+    {
+        form = new TeamEdit
+        {
+            Id = team.Id,
+            Name = team.Name,
+            Type = team.Type,
+            OriginalType = team.Type,
+            CoordinatorId = team.Coordinator?.PersonId,
+            CaregiverIds = team.Caregivers.Select(c => c.PersonId).ToList(),
+        };
+        originalName = team.Name;
+        problems = [];
+        typePreview = null;
+        focusName = true;
+    }
+
+    private void Cancel()
+    {
+        form = null;
+        problems = [];
+        typePreview = null;
+    }
+
+    private async Task ChooseTypeAsync(TeamType type)
+    {
+        if (form is null)
+        {
+            return;
+        }
+
+        form.Type = type;
+        typePreview = form.Id is { } id ? await PreviewService.PreviewAsync(id, type) : null;
+    }
+
+    private void ChooseCoordinator(ChangeEventArgs e)
+    {
+        if (form is not null)
+        {
+            form.CoordinatorId = int.TryParse(e.Value?.ToString(), out var id) && id > 0 ? id : null;
+        }
+    }
+
+    private void AddCaregiver()
+    {
+        if (form is null || form.PickId == 0 || form.CaregiverIds.Contains(form.PickId))
+        {
+            return;
+        }
+
+        form.CaregiverIds.Add(form.PickId);
+        // The first Caregiver of a Team with no Coordinator becomes its Coordinator, so a new Team is never left without one.
+        form.CoordinatorId ??= form.PickId;
+        form.PickId = 0;
+    }
+
+    private void RemoveCaregiver(int personId)
+    {
+        if (form is not null && personId != form.CoordinatorId)
+        {
+            form.CaregiverIds.Remove(personId);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (form is null)
+        {
+            return;
+        }
+
+        var wasNew = form.Id is null;
+        var result = await SaveService.SaveAsync(new TeamDraft(form.Id, form.Name, form.Type, form.CoordinatorId, form.CaregiverIds));
+        if (!result.IsSaved)
+        {
+            problems = result.Problems;
+            return;
+        }
+
+        var name = form.Name.Trim();
+        form = null;
+        problems = [];
+        typePreview = null;
+        await LoadAsync();
+        if (Frame is not null)
+        {
+            await Frame.ReportChangeAsync(wasNew
+                ? $"Added \u201c{name}\u201d. A Team with no Rules does nothing yet: give it one under Rules."
+                : $"Saved \u201c{name}\u201d.");
+        }
+    }
+
+    private RenderFragment TeamForm() => __builder =>
+    {
+        var edit = form!;
+        <form class="card team-card team-edit" aria-labelledby="team-edit-h" @onsubmit="SaveAsync">
+            <h3 id="team-edit-h" class="card-h">@(edit.Id is null ? "Add a Team" : $"Edit {originalName}")</h3>
+
+            <label class="field">
+                <span class="field-label">Team name</span>
+                <input type="text" autocomplete="off" placeholder="For example: Prayer chain" @ref="nameInput" @bind="edit.Name" @bind:event="oninput" />
+            </label>
+
+            <fieldset class="choices">
+                <legend>Team type</legend>
+                <div class="type-options">
+                    @foreach (var type in TeamWords.Types)
+                    {
+                        var option = type;
+                        <label class="option type-option">
+                            <input type="radio" name="team-type" checked="@(edit.Type == option)" @onchange="() => ChooseTypeAsync(option)" />
+                            <span><strong>@TeamWords.Label(option)</strong><span class="small muted">@TeamWords.Meaning(option)</span></span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            @if (typePreview is { Message: not null })
+            {
+                <SettingsCallout Kind="@(typePreview.Effect == TeamTypeChangeEffect.SetsAsideStanding ? SettingsCalloutKind.Warning : SettingsCalloutKind.Hint)">
+                    <p><strong>@typePreview.Message</strong></p>
+                </SettingsCallout>
+            }
+
+            <label class="field">
+                <span class="field-label">Coordinator</span>
+                <select value="@(edit.CoordinatorId ?? 0)" @onchange="ChooseCoordinator" disabled="@(edit.CaregiverIds.Count == 0)">
+                    @if (edit.CoordinatorId is null)
+                    {
+                        <option value="0">@(edit.CaregiverIds.Count == 0 ? "Add a Caregiver first" : "Choose a Coordinator")</option>
+                    }
+                    @foreach (var id in edit.CaregiverIds)
+                    {
+                        <option value="@id">@NameOf(id)</option>
+                    }
+                </select>
+            </label>
+
+            <table class="tbl">
+                <caption class="visually-hidden">Caregivers in this Team</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Caregivers <span class="count">@edit.CaregiverIds.Count</span></th>
+                        <th scope="col" class="end"><span class="visually-hidden">Remove</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (edit.CaregiverIds.Count == 0)
+                    {
+                        <tr><td colspan="2" class="muted">No Caregivers yet.</td></tr>
+                    }
+                    @foreach (var id in edit.CaregiverIds)
+                    {
+                        var personId = id;
+                        <tr>
+                            <th scope="row" class="row-name">@NameOf(personId)</th>
+                            <td class="end">
+                                @if (personId == edit.CoordinatorId)
+                                {
+                                    <span class="chip chip-line">Coordinator</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-quiet btn-row" @onclick="() => RemoveCaregiver(personId)">Remove<span class="visually-hidden"> @NameOf(personId)</span></button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="add-row">
+                <label class="field grow">
+                    <span class="field-label">Add a Caregiver</span>
+                    <select @bind="edit.PickId">
+                        <option value="0">Choose a Person</option>
+                        @foreach (var person in candidates.Where(c => !edit.CaregiverIds.Contains(c.PersonId)))
+                        {
+                            <option value="@person.PersonId">@person.Name</option>
+                        }
+                    </select>
+                </label>
+                <button type="button" class="btn btn-quiet" disabled="@(edit.PickId == 0)" @onclick="AddCaregiver"><Icon Name="plus" /> Add</button>
+            </div>
+            <p class="small muted">Removing a Caregiver keeps their past Connections. To change the Coordinator, choose another Caregiver above.</p>
+
+            @foreach (var problem in problems)
+            {
+                <p class="error"><Icon Name="warning" Size="20" /> <span>@problem</span></p>
+            }
+
+            <div class="actions">
+                <button type="submit" class="btn btn-primary"><Icon Name="check" /> Save</button>
+                <button type="button" class="btn btn-quiet" @onclick="Cancel">Cancel</button>
+            </div>
+        </form>
+    };
+}

@@ -1,0 +1,238 @@
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+/* One Team per row, read as facts; Edit turns that row into its form in place. */
+.team-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.team-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+}
+
+.card-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--font-size-h3);
+}
+
+.count {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.team-facts {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.team-facts > div {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    column-gap: var(--space-4);
+}
+
+.team-facts dt {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-muted);
+}
+
+.team-facts dd {
+    margin: 0;
+}
+
+.cg-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-1) var(--space-4);
+}
+
+.team-edit {
+    border: 2px solid var(--color-primary);
+}
+
+.type-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: var(--space-3);
+}
+
+.option {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border);
+    border-radius: var(--radius-button);
+    background: var(--color-surface);
+}
+
+.option:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.type-option {
+    align-items: flex-start;
+}
+
+.type-option .small {
+    font-weight: var(--font-weight-normal);
+}
+
+.type-option > span {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.links {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-2) 0 0;
+    border-top: var(--border);
+    display: flex;
+    flex-direction: column;
+}
+
+.links li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+}
+
+.links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+}
+
+/* ---------- Fields, tables and actions ---------- */
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.field-label {
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+}
+
+.field input[type=text] {
+    width: 100%;
+    max-width: 28rem;
+}
+
+.choices {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.choices legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-weight: var(--font-weight-bold);
+}
+
+.add-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.grow {
+    flex: 1 1 220px;
+}
+
+.grow select {
+    width: 100%;
+}
+
+.tbl th,
+.tbl td {
+    vertical-align: middle;
+}
+
+.tbl thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+    white-space: nowrap;
+}
+
+.row-name {
+    font-weight: var(--font-weight-normal);
+}
+
+.tbl .end {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.btn-row {
+    padding: var(--space-2) var(--space-4);
+}
+
+.btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.error ::deep .icon {
+    flex: none;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+    .team-facts > div {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .actions .btn {
+        flex: 1 1 auto;
+    }
+}

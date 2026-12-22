@@ -29,15 +29,15 @@ public static class SettingsSections
     [
         new(SettingsSection.Rules, "rules", "Rules", typeof(RulesSection)),
 
-        new(SettingsSection.Teams, "teams", "Teams", null),
+        new(SettingsSection.Teams, "teams", "Teams", typeof(TeamsSection)),
 
-        new(SettingsSection.Lists, "lists", "Lists", null),
+        new(SettingsSection.Lists, "lists", "Lists", typeof(ListsSection)),
 
-        new(SettingsSection.Mood, "mood", "Mood", null),
+        new(SettingsSection.Mood, "mood", "Mood", typeof(MoodSection)),
 
-        new(SettingsSection.TimelineLength, "timeline", "Timeline length", null),
+        new(SettingsSection.TimelineLength, "timeline", "Timeline length", typeof(TimelineLengthSection)),
 
-        new(SettingsSection.Privacy, "privacy", "Privacy", null),
+        new(SettingsSection.Privacy, "privacy", "Privacy", typeof(PrivacySection)),
 
         new(SettingsSection.LoginsAndRoles, "logins", "Logins and Roles", null),
 

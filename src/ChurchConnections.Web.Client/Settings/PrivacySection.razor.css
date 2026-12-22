@@ -1,0 +1,102 @@
+.sec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.card-h {
+    font-size: var(--font-size-h3);
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target-min);
+}
+
+.check input {
+    flex: none;
+}
+
+.scroll {
+    overflow-x: auto;
+}
+
+.tbl th,
+.tbl td {
+    vertical-align: middle;
+}
+
+.tbl thead th {
+    font-size: var(--font-size-small);
+    color: var(--color-muted);
+}
+
+.row-name {
+    font-weight: var(--font-weight-normal);
+}
+
+.tbl .c {
+    text-align: center;
+}
+
+.matrix .c {
+    white-space: nowrap;
+}
+
+/* The Team Coordinator column is set apart from the Roles, and says under its heading that it is not one. */
+.matrix .coordinator {
+    border-left: var(--border);
+    white-space: normal;
+    min-width: 12rem;
+}
+
+.column-note {
+    display: block;
+    font-weight: var(--font-weight-normal);
+}
+
+.matrix .prints {
+    border-left: var(--border);
+}
+
+.matrix .is-off th,
+.matrix .is-off td {
+    background: var(--color-ground);
+    color: var(--color-muted);
+}
+
+.cell-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--state-overdue);
+    font-weight: var(--font-weight-bold);
+}
+
+.error ::deep .icon {
+    flex: none;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+    .actions .btn {
+        flex: 1 1 auto;
+    }
+}
