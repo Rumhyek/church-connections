@@ -6,9 +6,39 @@ It is not an app for the whole congregation. A few people keep it up to date and
 
 ## Status
 
-Discovery. The concept is written down; there is no code yet. The next step is a clickable prototype of the whole site to test with the congregation's leaders. Work is ordered by a backlog in GitHub Issues, driven by what the church asks for.
+First version built, not yet deployed. Every page in the site map works:
 
-It is being built for one congregation first, and shaped so that other churches can be added later.
+- Home and My visits
+- the Care list and its printed Care sheet
+- Households
+- People and the Person page
+- Log a Connection
+- Timelines
+- Insights
+- Settings, with all nine of its sections
+
+The site has sign-in by email code, Roles and field privacy. It runs on PostgreSQL and is covered by automated tests.
+
+Before the first deployment:
+
+- An email provider must be chosen. Until then, sign-in codes are only written to the log in development.
+- The pages still need to be checked by eye with the congregation's leaders.
+- The Import mapping needs the real column names from the church's directory export.
+
+Work is ordered by a backlog in GitHub Issues, driven by what the church asks for. It is being built for one congregation first, and shaped so that other churches can be added later.
+
+## Running it locally
+
+You need the .NET 10 SDK and Docker. [docs/local-development.md](docs/local-development.md) covers starting the database, loading the invented church or creating a first Admin, and signing in. In short:
+
+```
+docker run -d --name churchconnections-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 -v churchconnections-data:/var/lib/postgresql/data postgres:17-alpine
+dotnet run --project src/ChurchConnections.Web -- migrate
+dotnet run --project src/ChurchConnections.Web -- load-invented-church
+dotnet run --project src/ChurchConnections.Web
+```
+
+Then open <http://localhost:5069> and sign in as `admin@example.org`. The code is printed in the console.
 
 ## How it works
 
@@ -38,6 +68,7 @@ Every feature should serve at least one of these, and none should work against a
 | [docs/workflows.md](docs/workflows.md) | The site map, then each page and its sections, with desktop and phone notes. Written for prototyping. |
 | [docs/design.md](docs/design.md) | The theme: color, type, spacing and shape, with the values in [docs/design/theme.css](docs/design/theme.css). |
 | [docs/architecture.md](docs/architecture.md) | The technology, the five projects, and how data is handled. |
+| [docs/local-development.md](docs/local-development.md) | Running it on your machine: the database, the invented church, the first Admin, and signing in. |
 | [docs/coding-standards.md](docs/coding-standards.md) | Naming, documentation comments, and data conventions for all code. |
 | [docs/adr/](docs/adr/) | Short records of decisions that would be hard to reverse. |
 | [docs/agents/](docs/agents/) | Conventions for AI agents working in this repo. |
